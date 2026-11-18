@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { getAuthorizedUser } from "@/lib/auth";
 import { startOfDay } from "date-fns";
 import { InventoryService } from "@/services/inventoryService";
+import { ownedShelfLifeBatchScope } from "@/lib/shelfLifeScope";
 
 export async function GET() {
   try {
@@ -15,17 +16,6 @@ export async function GET() {
     const today = startOfDay(now);
     await prisma.$transaction((tx) => InventoryService.reconcileShelfLifeBatchesForUser(tx, user.id));
 
-    const isSuperAdmin = user.role === "SUPER_ADMIN";
-    const userScope = isSuperAdmin
-      ? {}
-      : {
-          OR: [
-            { userId: user.id },
-            { product: { userId: user.id } },
-            { shopProduct: { shop: { userId: user.id } } },
-          ],
-        };
-
     // 获取所有开启了保质期的批次
     const allBatches = await prisma.productBatch.findMany({
       where: {
@@ -36,7 +26,7 @@ export async function GET() {
             { shopProductId: null, product: { deletedAt: null } },
           ] },
         ],
-        ...userScope,
+        ...ownedShelfLifeBatchScope(user.id),
       },
       include: {
         product: {

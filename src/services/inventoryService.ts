@@ -1,4 +1,5 @@
 import { Prisma } from "../../prisma/generated-client";
+import { ownedShelfLifeBatchScope } from "@/lib/shelfLifeScope";
 
 type OutboundFifoItemSnapshot = {
   quantity: number;
@@ -32,11 +33,7 @@ export class InventoryService {
   ) {
     const batches = await tx.productBatch.findMany({
       where: {
-        OR: [
-          { userId },
-          { product: { userId } },
-          { shopProduct: { shop: { userId } } },
-        ],
+        ...ownedShelfLifeBatchScope(userId),
         purchaseOrderItemId: { not: null },
       },
       select: {

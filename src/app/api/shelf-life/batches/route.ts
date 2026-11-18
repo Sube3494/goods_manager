@@ -5,6 +5,9 @@ import { addDays, parseISO, startOfDay } from "date-fns";
 import { getStorageStrategy } from "@/lib/storage";
 import { InventoryService } from "@/services/inventoryService";
 import type { Prisma } from "../../../../../prisma/generated-client";
+import { ownedShelfLifeBatchScope } from "@/lib/shelfLifeScope";
+
+class BatchNotFoundError extends Error {}
 
 export async function GET(request: NextRequest) {
   try {
@@ -28,19 +31,6 @@ export async function GET(request: NextRequest) {
     const criticalThreshold = addDays(today, 15);
     const warningThreshold = addDays(today, 45);
 
-    const isSuperAdmin = user.role === "SUPER_ADMIN";
-
-    // 用户数据隔离范围：超级管理员看全部，普通用户看自身创建批次、名下商品或名下店铺批次
-    const userScope = isSuperAdmin
-      ? {}
-      : {
-          OR: [
-            { userId: user.id },
-            { product: { userId: user.id } },
-            { shopProduct: { shop: { userId: user.id } } },
-          ],
-        };
-
     // 构建查询条件
     const filters: Prisma.ProductBatchWhereInput[] = [{
       OR: [
@@ -51,7 +41,7 @@ export async function GET(request: NextRequest) {
     const where: Prisma.ProductBatchWhereInput = {
       remainingStock: { gt: 0 },
       AND: filters,
-      ...userScope,
+      ...ownedShelfLifeBatchScope(user.id),
     };
 
     if (shopId !== "all") {
@@ -223,8 +213,17 @@ export async function POST(request: NextRequest) {
         }
       });
 
-      if (!orderItem || (user.role !== "SUPER_ADMIN" && orderItem.purchaseOrder.userId !== user.id)) {
+      if (!orderItem || orderItem.purchaseOrder.userId !== user.id) {
         return NextResponse.json({ error: "找不到指定的到货记录" }, { status: 404 });
+      }
+      if (orderItem.shopProductId) {
+        const ownedProduct = await prisma.shopProduct.findFirst({
+          where: { id: orderItem.shopProductId, shop: { userId: user.id } },
+          select: { id: true },
+        });
+        if (!ownedProduct) {
+          return NextResponse.json({ error: "找不到指定的到货记录" }, { status: 404 });
+        }
       }
 
       // 获取保质期天数：优先请求体指定 -> shopProduct -> product
@@ -307,7 +306,7 @@ export async function POST(request: NextRequest) {
     }
 
     const shopProduct = await prisma.shopProduct.findFirst({
-      where: { id: shopProductId, ...(user.role === "SUPER_ADMIN" ? {} : { shop: { userId: user.id } }) },
+      where: { id: shopProductId, shop: { userId: user.id } },
     });
 
     if (!shopProduct || !shopProduct.isShelfLife || !shopProduct.shelfLifeDays) {
@@ -362,15 +361,12 @@ export async function PUT(request: NextRequest) {
       const oldBatch = await tx.productBatch.findFirst({
         where: {
           id: batchId,
-          OR: [
-            { shopProduct: { shop: { userId: user.id } } },
-            { shopProductId: null, product: { userId: user.id } },
-          ],
+          ...ownedShelfLifeBatchScope(user.id),
         }
       });
 
       if (!oldBatch) {
-        throw new Error("找不到指定的批次记录");
+        throw new BatchNotFoundError("找不到指定的批次记录");
       }
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -419,6 +415,9 @@ export async function PUT(request: NextRequest) {
       batch: updatedBatch
     });
   } catch (error) {
+    if (error instanceof BatchNotFoundError) {
+      return NextResponse.json({ error: error.message }, { status: 404 });
+    }
     console.error("Failed to update product batch:", error);
     return NextResponse.json({ 
       error: error instanceof Error ? error.message : "更新批次失败" 
