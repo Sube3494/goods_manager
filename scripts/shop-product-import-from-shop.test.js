@@ -46,19 +46,26 @@ beforeEach(() => {
   target = [];
 });
 
-test("保留商品资料和配件关系，平台 ID、共享商品关联和库存使用默认值", async () => {
+test("保留商品资料、主库来源和配件关系，平台 ID、共享商品关联和库存使用默认值", async () => {
   expect(await (await importProducts({ all: true })).json()).toEqual({ imported: 2, skipped: 0 });
   const [bundle, part] = target;
   expect(bundle).toMatchObject({
-    shopId: "target", sku: "B01", productName: "套装",
+    shopId: "target", sku: "B01", productName: "套装", sourceProductId: "catalog",
     productImage: "cover.jpg", categoryId: "category", categoryName: "套装", specs: { size: "L" },
     costPrice: 12, remark: "备注", shelfLifeDays: 90, isShelfLife: true, sortNumber: 2,
     bundleItems: [{ id: part.id, shopProductId: part.id, productId: null, quantity: 2 }],
   });
-  for (const field of ["jdSkuId", "meituanSkuId", "taobaoSkuId", "doudianSkuId", "productId", "sourceProductId", "stock"]) {
+  for (const field of ["jdSkuId", "meituanSkuId", "taobaoSkuId", "doudianSkuId", "productId", "stock"]) {
     expect(bundle).not.toHaveProperty(field);
   }
   expect(await (await importProducts({ all: true })).json()).toEqual({ imported: 0, skipped: 2 });
+});
+
+test("目标店仅保留来源标识时仍跳过相同主库商品，编码不同也不重复导入", async () => {
+  source[0].sourceProductId = "original-catalog";
+  target = [{ id: "existing", sku: "changed", productId: null, sourceProductId: "original-catalog" }];
+  expect(await (await importProducts({ productIds: ["bundle"] })).json()).toEqual({ imported: 0, skipped: 1 });
+  expect(target).toHaveLength(1);
 });
 
 test("组合商品只能引用目标店已有或本次同时导入的配件", async () => {

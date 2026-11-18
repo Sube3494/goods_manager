@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/catalogPrisma";
+import basePrisma from "@/lib/prisma";
+import { resolveShopProductOrigins } from "@/lib/shopProductOrigin";
 import { getAuthorizedUser } from "@/lib/auth";
 import { getStorageStrategy } from "@/lib/storage";
 import { normalizeJdSkuIds } from "@/lib/productJdSku";
@@ -223,12 +225,13 @@ export async function GET(
     if (templateIdsOnly) {
       const templateItems = await prisma.shopProduct.findMany({
         where: { shopId },
-        select: { productId: true, sourceProductId: true },
+        select: { id: true, productId: true, sourceProductId: true },
       });
+      const origins = await resolveShopProductOrigins(basePrisma, shopId, shop.userId || user.id, templateItems);
       const ids = Array.from(
         new Set(
           templateItems
-            .flatMap((i) => [i.productId, i.sourceProductId])
+            .flatMap((i) => [i.productId, i.sourceProductId, origins.get(i.id)])
             .filter((id): id is string => Boolean(id && typeof id === "string" && id.trim().length > 0))
         )
       );
@@ -826,7 +829,6 @@ export async function POST(
       return NextResponse.json({ error: "没有可加入店铺的公开商品" }, { status: 404 });
     }
 
-    const productSourceIds = products.map((product) => product.id);
     const productSkus = Array.from(
       new Set(
         products
@@ -839,12 +841,9 @@ export async function POST(
       prisma.shopProduct.findMany({
         where: {
           shopId,
-          OR: [
-            { productId: { in: productSourceIds } },
-            { sourceProductId: { in: productSourceIds } },
-          ],
         },
         select: {
+          id: true,
           productId: true,
           sourceProductId: true,
         },
@@ -861,8 +860,9 @@ export async function POST(
           })
         : Promise.resolve([]),
     ]);
+    const origins = await resolveShopProductOrigins(basePrisma, shopId, shop.userId || user.id, existingAssignments);
     const existingAssignmentSet = new Set(
-      existingAssignments.flatMap((item) => [item.productId, item.sourceProductId]).filter((value): value is string => Boolean(value))
+      existingAssignments.flatMap((item) => [item.productId, item.sourceProductId, origins.get(item.id)]).filter((value): value is string => Boolean(value))
     );
 
     const targetUserId = shop.userId || user.id;

@@ -26,7 +26,7 @@ interface PurchaseOrderModalProps {
   onSubmit: (data: PurchaseOrder) => void | Promise<void>;
   onExport?: (po: PurchaseOrder) => void;
   onOverview?: (po: PurchaseOrder) => void;
-  initialData?: PurchaseOrder | null;
+  initialData?: (PurchaseOrder & { isDraft?: boolean }) | null;
   readOnly?: boolean;
   costBackfillItemId?: string | null;
   defaultType?: "Purchase" | "Inbound";
@@ -412,7 +412,8 @@ export function PurchaseOrderModal({
 
   // Only 'Received' status or system-generated records are truly read-only for core product/price info
   const effectiveReadOnly = readOnly || formData.status === "Received" || (initialData?.status === "Received");
-  const isNewPurchase = (!initialData || Boolean((initialData as any)?.isDraft)) && formData.type === "Purchase";
+  const isNewPurchase = (!initialData || Boolean(initialData.isDraft)) && formData.type === "Purchase";
+  const isPurchaseShopLocked = formData.type === "Purchase" && !isNewPurchase;
   
   // Derived: system-generated records (auto-created from outbound returns) are always locked
   const isSystemGenerated =
@@ -659,11 +660,12 @@ export function PurchaseOrderModal({
                 (item) => item.product?.name
             );
             const defaultAddress = activeShippingAddresses.find((address) => address.isDefault) || activeShippingAddresses[0];
+            const canUseDefaultAddress = initialData.type !== "Purchase" || Boolean(initialData.isDraft);
             setFormData({
               ...initialData,
               items: sortedItems,
-              shippingAddress: initialData.shippingAddress || defaultAddress?.address || "",
-              shopName: initialData.shopName || defaultAddress?.label || "",
+              shippingAddress: initialData.shippingAddress || (canUseDefaultAddress ? defaultAddress?.address : "") || "",
+              shopName: initialData.shopName || (canUseDefaultAddress ? defaultAddress?.label : "") || "",
             });
             setShippingFeeInput(initialData.shippingFees?.toString() || "0");
             setExtraFeeInput(initialData.extraFees?.toString() || "0");
@@ -701,6 +703,7 @@ export function PurchaseOrderModal({
 
   // Auto-select default address if empty and list is available
   useEffect(() => {
+    if (isPurchaseShopLocked) return;
     if (formData.type === "Purchase" && !formData.shippingAddress && addressList.length > 0) {
       const defaultAddr = addressList.find(a => a.isDefault)?.address || addressList[0].address;
       if (defaultAddr && defaultAddr !== formData.shippingAddress) {
@@ -711,19 +714,21 @@ export function PurchaseOrderModal({
         return () => cancelAnimationFrame(handle);
       }
     }
-  }, [formData.type, formData.shippingAddress, addressList]);
+  }, [formData.type, formData.shippingAddress, addressList, isPurchaseShopLocked]);
 
   // Auto-sync shopName if address changes and matches a known label
   useEffect(() => {
+    if (isPurchaseShopLocked) return;
     if (formData.shippingAddress && addressList.length > 0 && !formData.shopName) {
         const matched = addressList.find(a => a.address === formData.shippingAddress);
         if (matched) {
             setFormData(prev => ({ ...prev, shopName: matched.label }));
         }
     }
-  }, [formData.shippingAddress, addressList, formData.shopName]);
+  }, [formData.shippingAddress, addressList, formData.shopName, isPurchaseShopLocked]);
 
   useEffect(() => {
+    if (isPurchaseShopLocked) return;
     if (!formData.shopName || formData.shippingAddress || addressList.length === 0) {
       return;
     }
@@ -738,7 +743,7 @@ export function PurchaseOrderModal({
         ? prev
         : { ...prev, shippingAddress: matched.address }
     ));
-  }, [formData.shopName, formData.shippingAddress, addressList]);
+  }, [formData.shopName, formData.shippingAddress, addressList, isPurchaseShopLocked]);
 
 
   const calculateTotal = useCallback(() => {
@@ -1169,7 +1174,7 @@ export function PurchaseOrderModal({
                   ) : (
                       <div className="flex items-center gap-2 truncate">
                           <ShoppingBag size={20} className="text-secondary shrink-0 sm:w-6 sm:h-6" />
-                          <span className="truncate">{effectiveReadOnly ? "采购详情" : (initialData && !(initialData as any)?.isDraft ? "编辑采购单" : "新建采购单")}</span>
+                          <span className="truncate">{effectiveReadOnly ? "采购详情" : (initialData && !initialData.isDraft ? "编辑采购单" : "新建采购单")}</span>
                       </div>
                   )}
                 </h2>
@@ -1192,7 +1197,7 @@ export function PurchaseOrderModal({
                     <span className="sm:hidden">新建</span>
                   </button>
                 ) : null}
-                {initialData && !(initialData as any)?.isDraft && (
+                {initialData && !initialData.isDraft && (
                   <div className="flex items-center gap-1.5 sm:gap-2 mr-1 sm:mr-2 border-r border-border/60 dark:border-white/10 pr-2 sm:pr-4">
                     {onOverview && (
                       <button 
@@ -1261,11 +1266,11 @@ export function PurchaseOrderModal({
 
                                 <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
                                     <label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                                        <MapPin size={13} className="text-primary/70" /> 收货地址
+                                        <MapPin size={13} className="text-primary/70" /> 收货店铺 / 地址
                                     </label>
-                                    {effectiveReadOnly ? (
+                                    {effectiveReadOnly || isPurchaseShopLocked ? (
                                         <div className="h-10 px-4 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 flex items-center text-xs sm:text-sm font-semibold text-foreground shadow-2xs truncate">
-                                            {formData.shippingAddress || "未设置地址"}
+                                            {[formData.shopName, formData.shippingAddress].filter(Boolean).join(" · ") || "未设置店铺及地址"}
                                         </div>
                                     ) : (
                                         <CustomSelect 
@@ -1291,6 +1296,9 @@ export function PurchaseOrderModal({
                                             onAddNew={() => router.push("/profile#address-library")}
                                             addNewLabel="管理地址"
                                         />
+                                    )}
+                                    {isPurchaseShopLocked && !effectiveReadOnly && (
+                                        <p className="text-xs text-muted-foreground">保存后不可更换收货店铺或地址，如需换店请新建采购单。</p>
                                     )}
                                 </div>
                             </div>

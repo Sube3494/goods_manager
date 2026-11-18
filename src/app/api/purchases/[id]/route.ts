@@ -11,6 +11,8 @@ import { resolvePurchaseOrderResponse } from "../route";
 import { getFreshSession } from "@/lib/auth";
 import { hasPermission, SessionUser } from "@/lib/permissions";
 
+class PurchaseShopLockedError extends Error {}
+
 function calculateRevertedCostPrice(currentStock: number, currentCost: number, revertQty: number, revertCost: number) {
   const nextStock = currentStock - revertQty;
   if (nextStock <= 0) {
@@ -189,6 +191,15 @@ export async function PUT(
 
       if (!existingPurchase) {
         throw new Error("采购单不存在");
+      }
+
+      // Inventory follows the item shopProductId, so changing the order label
+      // or address cannot move its goods to another shop.
+      if (existingPurchase.type === "Purchase" && (
+        (shopName !== undefined && String(shopName ?? "") !== (existingPurchase.shopName || ""))
+        || (shippingAddress !== undefined && String(shippingAddress ?? "") !== (existingPurchase.shippingAddress || ""))
+      )) {
+        throw new PurchaseShopLockedError("采购单保存后不能更换收货店铺或地址，请为目标店铺新建采购单并重新选择商品");
       }
 
       const previousStatus = existingPurchase.status === "Draft" ? "Confirmed" : existingPurchase.status;
@@ -562,6 +573,9 @@ export async function PUT(
 
     return NextResponse.json(await resolvePurchaseOrderResponse(purchase as any));
   } catch (error) {
+    if (error instanceof PurchaseShopLockedError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     console.error("Failed to update purchase order:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Failed to update purchase order" },

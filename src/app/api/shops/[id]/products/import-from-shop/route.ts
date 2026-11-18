@@ -1,15 +1,9 @@
-import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getAuthorizedUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { ProductService } from "@/services/productService";
+import { importedProductId, resolveShopProductOrigins } from "@/lib/shopProductOrigin";
 import { Prisma } from "../../../../../../../prisma/generated-client";
-
-// Keep imports of products without a shop SKU idempotent as well.
-function importedProductId(shopId: string, sourceId: string) {
-  const hash = createHash("sha256").update(JSON.stringify([shopId, sourceId])).digest("hex");
-  return `c${hash.slice(0, 24)}`;
-}
 
 function remapBundleItems(
   items: Prisma.JsonValue,
@@ -110,19 +104,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
       const targetById = new Map(target.map((item) => [item.id, item]));
       const targetBySku = new Map(target.map((item) => [item.sku, item]));
-      const targetByProductId = new Map(target.filter((item) => item.productId).map((item) => [item.productId, item]));
+      const targetOrigins = await resolveShopProductOrigins(tx, shopId, user.id, target);
+      const sourceOrigins = await resolveShopProductOrigins(tx, sourceShopId, user.id, source);
+      const targetByProductId = new Map(target.flatMap((item) => {
+        const origin = targetOrigins.get(item.id);
+        return origin ? [[origin, item] as const] : [];
+      }));
       const references = new Map<string, string>();
       const referencesBySku = new Map<string, string>();
       for (const item of target) {
         if (item.deletedAt) continue;
         references.set(item.id, item.id);
         if (item.productId) references.set(item.productId, item.id);
+        const origin = targetOrigins.get(item.id);
+        if (origin) references.set(origin, item.id);
         if (item.sku) referencesBySku.set(item.sku, item.id);
       }
       const existing = new Set<string>();
       for (const item of source) {
         const id = importedProductId(shopId, item.id);
-        const productId = item.sourceProductId || item.productId;
+        const productId = sourceOrigins.get(item.id);
         const match = targetById.get(id)
           ?? (productId ? targetByProductId.get(productId) : undefined)
           ?? (item.sku ? targetBySku.get(item.sku) : undefined);
@@ -142,6 +143,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         data.push({
           id: importedProductId(shopId, item.id),
           shopId,
+          sourceProductId: sourceOrigins.get(item.id) || null,
           sku: item.sku,
           productName: name,
           pinyin: item.pinyin || ProductService.generatePinyinSearchText(name),
