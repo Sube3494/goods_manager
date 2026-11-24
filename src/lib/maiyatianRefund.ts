@@ -93,6 +93,9 @@ export function resolveMaiyatianRefundStatus(rawPayload: unknown, currentStatus?
   const summary = summarizeMaiyatianRefund(rawPayload, actualPaid);
   if (summary.kind === "full") return "已取消";
   if (summary.kind !== "partial") return currentStatus || undefined;
+  // 部分退款和后续整单取消可以同时存在。只用订单状态确认取消，忽略退款和运单的取消标记。
+  const orderStatus = String(raw.status || "").trim().toLowerCase();
+  if (/^(cancel|cancelled|canceled|close|closed|已取消|订单已取消|已关闭|交易关闭)$/.test(orderStatus)) return "已取消";
   const delivery = record(raw.delivery);
   const text = [raw.status, raw.tips, delivery.track].join(" ");
   const finished = Number(raw.finished_time || delivery.finished_time || 0);
