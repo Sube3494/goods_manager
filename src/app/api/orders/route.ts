@@ -54,6 +54,7 @@ import {
   parseOutboundReturnMeta,
 } from "@/lib/outboundReturnMeta";
 import { isAddressDisabled } from "@/lib/addressBook";
+import { InventoryService } from "@/services/inventoryService";
 import {
   hasRealizedCancelledDeliveryCost,
   resolveCancelledJDDeliveredCommissionLoss,
@@ -66,6 +67,12 @@ import {
 export const dynamic = "force-dynamic";
 
 const UNMATCHED_SHOP_FILTER = "__unmatched__";
+
+function getPurchaseFeeLabel(purchaseOrderId: string, purchaseOrder?: { shippingFees: number; extraFees: number } | null) {
+  if (purchaseOrderId.startsWith("PO-TR-")) return "调拨运费";
+  if (Number(purchaseOrder?.extraFees || 0) <= 0) return "采购运费";
+  return Number(purchaseOrder?.shippingFees || 0) > 0 ? "采购运费及额外费用" : "采购额外费用";
+}
 
 type OutboundLookupRow = {
   id: string;
@@ -1645,13 +1652,7 @@ export async function GET(request: NextRequest) {
         remainingQuantity: poi.remainingQuantity || 0,
         costPrice: poi.costPrice,
         date: poi.purchaseOrder?.date ? poi.purchaseOrder.date.toISOString() : null,
-        feeLabel: poi.purchaseOrderId.startsWith("PO-TR-")
-          ? "调拨运费"
-          : Number(poi.purchaseOrder?.shippingFees || 0) > 0 && Number(poi.purchaseOrder?.extraFees || 0) > 0
-            ? "采购运费及额外费用"
-            : Number(poi.purchaseOrder?.extraFees || 0) > 0
-              ? "采购额外费用"
-              : "采购运费",
+        feeLabel: getPurchaseFeeLabel(poi.purchaseOrderId, poi.purchaseOrder),
       };
 
       if (poi.shopProductId) {
@@ -2410,6 +2411,7 @@ export async function GET(request: NextRequest) {
               status: "Received",
             },
             costPrice: { gte: 0 },
+            remainingQuantity: { gt: 0 },
             OR: [
               { shopProductId: { in: mappedShopProducts.map((item) => item.shopProductId) } },
               {
@@ -2422,15 +2424,20 @@ export async function GET(request: NextRequest) {
             ],
           },
           select: {
+            purchaseOrderId: true,
             productId: true,
             shopProductId: true,
-            remainingQuantity: true,
+            quantity: true,
             costPrice: true,
             shopProduct: {
               select: { shopId: true },
             },
             purchaseOrder: {
-              select: { date: true },
+              select: {
+                shippingFees: true,
+                extraFees: true,
+                items: { select: { id: true, quantity: true, costPrice: true } },
+              },
             },
           },
           orderBy: {
@@ -2464,15 +2471,13 @@ export async function GET(request: NextRequest) {
       if (shopProductId) {
         const shopCandidates = displayPurchaseCostsByShopProduct.get(shopProductId) || [];
         const availableInShop = shopCandidates.find((item) => {
-          if (Number(item.remainingQuantity || 0) <= 0) return false;
           if (targetShopId && item.shopProduct?.shopId && item.shopProduct.shopId !== targetShopId) {
             return false;
           }
           return true;
         });
-        const shopCost = readRecordedCost(availableInShop?.costPrice);
-        if (shopCost !== null) {
-          return shopCost;
+        if (availableInShop) {
+          return availableInShop;
         }
       }
 
@@ -2480,7 +2485,6 @@ export async function GET(request: NextRequest) {
       if (productId) {
         const productCandidates = displayPurchaseCostsByProduct.get(productId) || [];
         const availableInProduct = productCandidates.find((item) => {
-          if (Number(item.remainingQuantity || 0) <= 0) return false;
           if (targetShopId) {
             if (item.shopProduct?.shopId && item.shopProduct.shopId !== targetShopId) {
               return false;
@@ -2488,7 +2492,7 @@ export async function GET(request: NextRequest) {
           }
           return true;
         });
-        return readRecordedCost(availableInProduct?.costPrice);
+        return availableInProduct ?? null;
       }
 
       return null;
@@ -2822,10 +2826,20 @@ export async function GET(request: NextRequest) {
             if (outboundBreakdown.length > 0) {
               return { ...inventory, costPrice: null, costSource: undefined };
             }
-            const purchaseCost = resolvePurchaseDisplayCost(shopProductId, productId, matchedShopId);
-            return purchaseCost !== null
-              ? { ...inventory, costPrice: purchaseCost, costSource: "current" as const }
-              : { ...inventory, costPrice: null, costSource: undefined };
+            const batch = resolvePurchaseDisplayCost(shopProductId, productId, matchedShopId);
+            const costPrice = readRecordedCost(batch?.costPrice);
+            if (!batch || costPrice === null) {
+              return { ...inventory, costPrice: null, costSource: undefined };
+            }
+            const unitCost = InventoryService.resolveBatchUnitCost(batch);
+            return {
+              ...inventory,
+              costPrice,
+              costSource: "current" as const,
+              estimatedPurchaseCost: unitCost > costPrice
+                ? { unitCost, feeLabel: getPurchaseFeeLabel(batch.purchaseOrderId, batch.purchaseOrder) }
+                : undefined,
+            };
           };
           const isSingleOrderItem = order.items.length === 1;
           let outboundItem = outboundBreakdown.length === order.items.length
@@ -3342,6 +3356,7 @@ export async function GET(request: NextRequest) {
       "totalCost",
       "productCost",
       "productCostBreakdown",
+      "estimatedPurchaseCost",
       "costSnapshot",
     ]);
     const redactSensitiveFinancialFields = (value: unknown): unknown => {
@@ -3380,6 +3395,7 @@ export async function GET(request: NextRequest) {
               ...displayItem,
               costPrice: null,
               costSource: undefined,
+              estimatedPurchaseCost: undefined,
             })),
           })),
         }));

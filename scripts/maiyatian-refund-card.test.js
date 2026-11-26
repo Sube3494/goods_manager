@@ -1,8 +1,28 @@
 import { expect, mock, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { InventoryService } from "../src/services/inventoryService";
 mock.module("../src/components/ui/Toast", () => ({ useToast: () => ({ showToast: () => {} }) }));
 const { OrderCard, OrderStatusProfitPreview, getOrderProfitPreviewItems } = await import("../src/app/orders/OrderCard");
+
+test("待配送订单的预计货品成本和明细包含采购运费", () => {
+  const cameraBatch = { quantity: 5, costPrice: 85, purchaseOrder: {
+    shippingFees: 10, items: [{ id: "camera", quantity: 5, costPrice: 85 }],
+  } };
+  const order = { status: "待配送", platform: "美团", items: [
+    { quantity: 1, displayItems: [
+      { name: "相机", quantity: 1, costPrice: 85, estimatedPurchaseCost: {
+        unitCost: InventoryService.resolveBatchUnitCost(cameraBatch), feeLabel: "采购运费",
+      } },
+      { name: "礼袋", quantity: 1, costPrice: 1.13 },
+    ] },
+  ] };
+  const items = getOrderProfitPreviewItems(order);
+  const estimatedCost = Math.round(items.reduce((sum, item) => sum + item.costPrice * item.quantity, 0) * 100);
+  expect(estimatedCost).toBe(8813);
+  expect(items[0].costComposition).toEqual({ baseUnitCost: 8500, additionalFee: 200, feeLabel: "采购运费" });
+  expect(items[1].costComposition).toBeUndefined();
+});
 
 test("买两件退一件仍可悬停预估利润，成本仅计剩余一件", () => {
   const order = { status: "配送中", platform: "美团", actualPaid: 73010, expectedIncome: 34319,

@@ -173,6 +173,8 @@ export interface AutoPickDelivery {
   completedTime?: string;
 }
 
+type EstimatedPurchaseCost = { unitCost: number; feeLabel: string };
+
 export interface AutoPickOrderItem {
   id?: string;
   orderId?: string;
@@ -189,6 +191,7 @@ export interface AutoPickOrderItem {
     image?: string | null;
     quantity: number;
     costPrice?: number | null;
+    estimatedPurchaseCost?: EstimatedPurchaseCost;
     stock?: number | null;
     stockShopName?: string | null;
     costSource?: "outbound" | "current";
@@ -204,6 +207,7 @@ export interface AutoPickOrderItem {
     shopProductId?: string | null;
     productId?: string | null;
     costPrice?: number | null;
+    estimatedPurchaseCost?: EstimatedPurchaseCost;
     stock?: number | null;
     stockShopName?: string | null;
     costSource?: "outbound" | "current";
@@ -336,6 +340,7 @@ export interface AutoPickOrder {
     quantity: number;
     unitCost: number;
     totalCost: number;
+    costComposition?: { baseUnitCost: number; additionalFee: number; feeLabel: string };
     shopProductId?: string | null;
     batches?: Array<{
       purchaseOrderItemId: string;

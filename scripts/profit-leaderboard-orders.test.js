@@ -29,6 +29,7 @@ const db = new Proxy({
   shop: { findMany: async () => shopProducts.map(product => product.shop) },
   shopProduct: { findMany: async () => shopProducts },
   purchaseOrderItem: { findMany: async ({ where }) => purchaseItems.filter(item => {
+    if (where.remainingQuantity?.gt !== undefined && !(item.remainingQuantity > where.remainingQuantity.gt)) return false;
     if (where.costPrice?.gt !== undefined) return item.costPrice > where.costPrice.gt;
     if (where.costPrice?.gte !== undefined) return item.costPrice >= where.costPrice.gte;
     return true;
@@ -119,6 +120,32 @@ test("订单接口从可用采购批次读取零成本，并在出库后保留�
   expect(after.items[0].matchedProduct).toMatchObject({ costPrice: 0, costSource: "outbound" });
   expect(after.productCostStatus).toBe("ready");
   expect(after.pureProfit).toBe(100275);
+});
+
+test("订单接口提供待配送采购运费，且仅有成本权限的用户可见", async () => {
+  const shop = { id: "shop-1", name: "南山店" };
+  order.status = "待配送";
+  try {
+    order.rawPayload = { systemMeta: { resolvedShop: shop } };
+    order.items = [{ id: "camera-item", productName: "相机", productNo: "N046", quantity: 1, rawPayload: {} }];
+    shopProducts = [{ id: "camera", sku: "N046", productName: "相机", stock: 5, shop }];
+    purchaseItems = [{
+      id: "camera-batch", purchaseOrderId: "PO-camera", shopProductId: "camera",
+      quantity: 5, remainingQuantity: 5, costPrice: 85, shopProduct: { shopId: shop.id },
+      purchaseOrder: { shippingFees: 10, extraFees: 0, items: [{ id: "camera-batch", quantity: 5, costPrice: 85 }] },
+    }];
+    const read = async () => {
+      const response = await GET(new NextRequest("http://localhost/api/orders?userId=member-1"));
+      expect(response.status).toBe(200);
+      return (await response.json()).items[0].items[0].matchedProduct;
+    };
+
+    expect(await read()).toMatchObject({ costPrice: 85, estimatedPurchaseCost: { unitCost: 87, feeLabel: "采购运费" } });
+    viewer = { id: "viewer", role: "USER", permissions: { "members:manage": true, "members:orders": true } };
+    expect(await read()).not.toHaveProperty("estimatedPurchaseCost");
+  } finally {
+    order.status = "已完成";
+  }
 });
 
 test("本单替代品优先展示，其他订单仍走平台商品匹配", async () => {

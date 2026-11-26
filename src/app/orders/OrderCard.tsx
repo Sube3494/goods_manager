@@ -206,6 +206,8 @@ export function toCurrency(value: number | null | undefined) {
 }
 
 function getProductCostComposition(item: NonNullable<AutoPickOrder["productCostBreakdown"]>[number]) {
+  if (item.costComposition) return item.costComposition;
+
   const batches = Array.isArray(item.batches) ? item.batches : [];
   const availableBatches = Array.isArray(item.availableBatches) ? item.availableBatches : [];
   if (batches.length === 0 || availableBatches.length === 0) return null;
@@ -829,6 +831,7 @@ export function getOrderItemDisplay(item: AutoPickOrderItem, platform?: string |
       : (platformThumbnail || matchedProduct?.image || item.thumb || rawThumbCandidate),
     quantity: Math.max(1, Number((matchedProduct as any)?.quantity || item.quantity || 1) || 1),
     costPrice: matchedProduct?.costPrice ?? null,
+    estimatedPurchaseCost: matchedProduct?.estimatedPurchaseCost,
     costSource: matchedProduct?.costSource,
     stock: matchedProduct?.stock,
     stockShopName: matchedProduct?.stockShopName,
@@ -857,6 +860,7 @@ export function getExpandedOrderItemDisplays(item: AutoPickOrderItem, platform?:
         : (displayItem.image || (index === 0 ? platformThumbnail : null) || null),
       quantity: displayItem.quantity,
       costPrice: displayItem.costPrice ?? null,
+      estimatedPurchaseCost: displayItem.estimatedPurchaseCost,
       costSource: displayItem.costSource,
       stock: displayItem.stock,
       stockShopName: displayItem.stockShopName,
@@ -1513,7 +1517,19 @@ export function getOrderProfitPreviewItems(order: AutoPickOrder) {
     }, order.rawPayload);
     const remainingRatio = originalQuantity > 0 ? Math.max(0, originalQuantity - refundedQuantity) / originalQuantity : 0;
     return getExpandedOrderItemDisplays(item, order.platform)
-      .map((display) => ({ ...display, quantity: display.quantity * remainingRatio }))
+      .map((display) => {
+        const purchaseCost = display.estimatedPurchaseCost;
+        const baseUnitCost = Math.round(Number(display.costPrice) * 100);
+        const additionalFee = purchaseCost ? Math.round(purchaseCost.unitCost * 100) - baseUnitCost : 0;
+        return {
+          ...display,
+          quantity: display.quantity * remainingRatio,
+          costPrice: purchaseCost?.unitCost ?? display.costPrice,
+          costComposition: purchaseCost && additionalFee > 0
+            ? { baseUnitCost, additionalFee, feeLabel: purchaseCost.feeLabel }
+            : undefined,
+        };
+      })
       .filter((display) => display.quantity > 0);
   });
 }
@@ -1584,6 +1600,7 @@ export function OrderStatusProfitPreview({ order, isProfitUpdating = false, canV
       quantity: item.quantity,
       unitCost: Math.round(Number(item.costPrice) * 100),
       totalCost: Math.round(Number(item.costPrice) * item.quantity * 100),
+      costComposition: item.costComposition,
     })),
   } : order;
   if (isProfitUpdating) return <>{children}</>;
