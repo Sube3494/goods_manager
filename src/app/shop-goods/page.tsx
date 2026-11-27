@@ -2756,6 +2756,7 @@ export default function ShopGoodsPage() {
         onClose={() => setIsPickerOpen(false)}
         onSelect={(products) => { void handleAssignProducts(products); }}
         selectedIds={assignedTemplateIds}
+        pinSelected={false}
         selectedBadgeLabel="当前店铺已复制"
         title={selectedShop ? `复制到 ${selectedShop.name}` : "复制商品"}
         showPlatformSelector={false}
