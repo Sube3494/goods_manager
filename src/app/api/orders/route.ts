@@ -2535,9 +2535,9 @@ export async function GET(request: NextRequest) {
         { preferExplicitExpectedIncome: Boolean(manualAmountOverride) }
       );
       const deleted = isAutoPickOrderDeletedStatus(order.status);
-      const pickup = isAutoPickPickupOrder(order.rawPayload, order.userAddress, order.shopAddress);
+      const pickup = isAutoPickPickupOrder(order);
       const otherPickup = isAutoPickOtherPickupOrder(order.rawPayload);
-      const businessStatus = resolveAutoPickBusinessStatus(order.status, order.rawPayload, order.userAddress, order.shopAddress);
+      const businessStatus = resolveAutoPickBusinessStatus(order);
       const normalized = normalizeAutoPickOrderPayload(order.rawPayload);
       const customerType = rememberedCustomerTypes.has(order.id)
         ? rememberedCustomerTypes.get(order.id) ?? null

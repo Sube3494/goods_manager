@@ -47,7 +47,7 @@ export function queuedSelfDeliveryBlockedReason(order: QueueOrder): string | nul
   if (order.platform === "线下交易" || String(order.platform).toLowerCase() === "other") return "线下订单不支持自动自配";
   if (isAutoPickOrderTerminalStatus(order.status) || hasOrderRefundState(order)) return "订单已结束或退款";
   if (isAutoPickOrderAbnormalStatus(order.status) && !hasCancelledDeliveryProof(order)) return "订单状态异常，请先同步确认配送已取消";
-  if (isAutoPickPickupOrder(order.rawPayload, order.userAddress, order.shopAddress)) return "自提订单不需要自配";
+  if (isAutoPickPickupOrder(order)) return "自提订单不需要自配";
   if (isAutoPickOrderSelfDeliveryActive(order) || isAutoPickOrderDeliveringStatus(order.status) || isAutoPickOrderRiderAssigned(order) || !isDeliveryCancelledOrEmpty(order)) return "订单已有配送任务或骑手已接单";
   return null;
 }

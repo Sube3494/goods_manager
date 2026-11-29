@@ -59,7 +59,7 @@ export async function GET(_: NextRequest, context: { params: Promise<{ id: strin
     if (isAutoPickOrderCompletedStatus(order.status) || isAutoPickOrderCancelledStatus(order.status)) {
       return NextResponse.json({ error: "订单已结束，不能呼叫配送" }, { status: 409 });
     }
-    if (isAutoPickPickupOrder(order.rawPayload, order.userAddress, order.shopAddress)) {
+    if (isAutoPickPickupOrder(order)) {
       return NextResponse.json({ error: "到店自取订单不需要呼叫配送" }, { status: 409 });
     }
     if (isAutoPickOrderSelfDeliveryActive(order) || isAutoPickOrderDeliveringStatus(order.status) || isAutoPickOrderRiderAssigned(order)) {

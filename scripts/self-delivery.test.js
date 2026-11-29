@@ -103,8 +103,10 @@ test("third-party delivering orders remain assigned", () => {
   expect(isAutoPickOrderSelfDeliveryActive(candidate)).toBe(false);
   expect(isAutoPickOrderRiderAssigned(candidate)).toBe(true);
 });
-test("self-delivery started outside the main system can be completed manually", async () => {
+test("self-delivery with pickup wording in the address can be completed manually", async () => {
   order.isMainSystemSelfDelivery = false;
+  order.userAddress = "商场内的门店（店里面自提）";
+  order.rawPayload = { delivery: { track: "待取货" } };
   const response = await completeDelivery(new Request("http://localhost"), { params: Promise.resolve({ id: order.id }) });
   expect(response.status).toBe(200);
   expect(order.status).toBe("已完成");

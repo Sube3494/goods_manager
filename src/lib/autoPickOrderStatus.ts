@@ -325,87 +325,53 @@ export function isAutoPickSelfDeliveryStarted(order: {
   return statusCandidates.some((item) => /自配|商家自配|oneself/i.test(String(item || "").trim()));
 }
 
-export function isAutoPickPickupOrder(
-  rawPayload: unknown,
-  userAddress?: string | null,
-  shopAddress?: string | null,
-) {
-  const candidates = [userAddress, shopAddress];
-  let matchesImplicitPickup = false;
+type PickupOrder = DeliveryStateOrder & {
+  userAddress?: string | null;
+  shopAddress?: string | null;
+};
 
-  if (rawPayload && typeof rawPayload === "object" && !Array.isArray(rawPayload)) {
-    const record = rawPayload as Record<string, unknown>;
-    const delivery = record.delivery && typeof record.delivery === "object" && !Array.isArray(record.delivery)
-      ? record.delivery as Record<string, unknown>
-      : {};
-    const extend = record.extend && typeof record.extend === "object" && !Array.isArray(record.extend)
-      ? record.extend as Record<string, unknown>
-      : {};
-    const channelTag = String(record.channelTag || record.channel_tag || "").trim().toLowerCase();
-    const addressText = [
-      userAddress,
-      record.unencrypted_map_address,
-      record.unencrypted_address,
-      record.map_address,
-      record.address,
-    ].map((item) => String(item || "").trim()).join("");
-    const hasDeliveryObject = Boolean(record.delivery && typeof record.delivery === "object" && !Array.isArray(record.delivery));
-    const deliveryDistance = Number(record.delivery_distance || record.riding_distance || 0);
-    const deliveryId = String(record.delivery_id || "").trim();
+function asDeliveryRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
 
-    matchesImplicitPickup =
-      channelTag === "other"
-      && !hasDeliveryObject
-      && (deliveryId === "" || deliveryId === "0")
-      && (!Number.isFinite(deliveryDistance) || deliveryDistance <= 0)
-      && !addressText;
+export function isAutoPickPickupOrder(order: PickupOrder) {
+  const raw = asDeliveryRecord(order.rawPayload);
+  const delivery = asDeliveryRecord(raw.delivery);
+  const normalizedDelivery = asDeliveryRecord(order.delivery);
+  const types = [
+    raw.deliveryTypeName, raw.delivery_type_name, raw.fulfilmentTypeName, raw.fulfilment_type_name,
+    raw.deliveryType, raw.delivery_type, raw.fulfilmentType, raw.fulfilment_type,
+    delivery.logisticName, delivery.logistic_name, normalizedDelivery.logisticName, normalizedDelivery.logistic_name,
+  ];
+  const statuses = [order.status, raw.status, raw.tips, raw.delivery_status, raw.deliveryStatus];
+  const timeDescriptions = [raw.deliveryTimeRange, raw.delivery_time_range, raw.delivery_time_format];
+  const matches = (values: unknown[], pattern: RegExp) =>
+    values.some((value) => typeof value === "string" && pattern.test(value.trim()));
 
-    candidates.push(
-      String(record.shopAddress || ""),
-      String(record.rawShopAddress || ""),
-      String(record.shop_address_detail || ""),
-      String(record.raw_shop_address || ""),
-      String(record.shop_address || ""),
-      String(record.storeAddress || ""),
-      String(record.store_address || ""),
-      String(record.merchantAddress || ""),
-      String(record.merchant_address || ""),
-      String(record.channel_address || ""),
-      String(record.channelAddress || ""),
-      String(extend.channel_address || ""),
-      String(extend.channelAddress || ""),
-      String(extend.store_address || ""),
-      String(extend.storeAddress || ""),
-      String(extend.merchant_address || ""),
-      String(extend.merchantAddress || ""),
-      String(record.status || ""),
-      String(record.tips || ""),
-      String(record.deliveryTimeRange || ""),
-      String(record.delivery_time_range || ""),
-      String(record.delivery_time_format || ""),
-      String(record.deliveryTypeName || ""),
-      String(record.delivery_type_name || ""),
-      String(record.fulfilmentTypeName || ""),
-      String(record.fulfilment_type_name || ""),
-      String(record.unencrypted_map_address || ""),
-      String(record.unencrypted_address || ""),
-      String(record.user_remark || ""),
-      String(record.address || ""),
-      String(record.map_address || ""),
-      String(record.deliveryType || ""),
-      String(record.delivery_type || ""),
-      String(record.fulfilmentType || ""),
-      String(record.fulfilment_type || ""),
-      String(delivery.pickupTime || ""),
-      String(delivery.pickup_time || ""),
-      String(delivery.track || ""),
-      String(delivery.logisticName || ""),
-      String(delivery.logistic_name || "")
-    );
+  if (hasSelfDeliveryMarker(order)
+    || matches(types, /^(?:配送|delivery|shipping)$|即时配送|预约配送|商家配送|平台配送|骑手配送/i)
+    || matches([...statuses, delivery.track, normalizedDelivery.track], /骑手(?:已接单|已?到店|已?取货)|待骑手|配送中|派送中|配送完成|已送达|^(?:delivering|shipping)$/i)
+    || matches([...statuses, ...timeDescriptions], /预计送达|最晚送达|\d{1,2}[:：]\d{2}\s*前送达/)) {
+    return false;
   }
 
-  return matchesImplicitPickup
-    || candidates.some((item) => /到店自取|门店自取|上门自取|线下自提|到店取货|待取货|取货时间|自提/.test(String(item || "").trim()));
+  if (matches([...types, ...statuses, ...timeDescriptions], /^(?:自提|自取|自提单|自取单)$|(?:到店|门店|上门|线下)(?:自提|自取)|到店取货|顾客自提|顾客自取|自提时间|自取时间/)) {
+    return true;
+  }
+
+  const addresses = [order.userAddress, raw.unencrypted_map_address, raw.unencrypted_address, raw.map_address, raw.address];
+  // 老订单可能把自提方式存成地址占位值。完整地址和备注里的字样不能决定履约方式。
+  if (matches([...addresses, order.shopAddress], /^(?:到店|门店|上门|线下)?(?:自提|自取)$|^到店取货$/)) {
+    return true;
+  }
+
+  const deliveryDistance = Number(raw.delivery_distance || raw.riding_distance || 0);
+  const deliveryId = String(raw.delivery_id || "").trim();
+  return isAutoPickOtherPickupOrder(raw)
+    && !(raw.delivery && typeof raw.delivery === "object" && !Array.isArray(raw.delivery))
+    && (deliveryId === "" || deliveryId === "0")
+    && (!Number.isFinite(deliveryDistance) || deliveryDistance <= 0)
+    && !addresses.some((value) => String(value || "").trim());
 }
 
 export function isAutoPickOtherPickupOrder(rawPayload: unknown) {
@@ -418,19 +384,15 @@ export function isAutoPickOtherPickupOrder(rawPayload: unknown) {
   return channelTag === "other";
 }
 
-export function resolveAutoPickBusinessStatus(
-  status: string | null | undefined,
-  rawPayload: unknown,
-  userAddress?: string | null,
-  shopAddress?: string | null,
-) {
+export function resolveAutoPickBusinessStatus(order: PickupOrder) {
+  const { status, rawPayload } = order;
   const baseStatus = getBaseAutoPickStatusDisplay(status);
 
   if (isAutoPickPickCompleted(rawPayload) && (baseStatus === "同步中" || baseStatus === "待处理")) {
     return "已拣货";
   }
 
-  if (isAutoPickOtherPickupOrder(rawPayload) && !isAutoPickPickupOrder(rawPayload, userAddress, shopAddress)) {
+  if (isAutoPickOtherPickupOrder(rawPayload) && !isAutoPickPickupOrder(order)) {
     if (baseStatus === "同步中" || baseStatus === "待处理" || baseStatus === "已拣货") {
       return "待配送";
     }
@@ -447,14 +409,12 @@ type DeliveryStateOrder = {
 };
 
 function hasSelfDeliveryMarker(order: DeliveryStateOrder) {
-  const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown> : {};
-  const raw = record(order.rawPayload);
-  const systemMeta = record(raw.systemMeta);
-  const marker = record(systemMeta.mainSystemSelfDelivery);
+  const raw = asDeliveryRecord(order.rawPayload);
+  const systemMeta = asDeliveryRecord(raw.systemMeta);
+  const marker = asDeliveryRecord(systemMeta.mainSystemSelfDelivery);
   if (order.isMainSystemSelfDelivery || raw.isMainSystemSelfDelivery === true || marker.triggered === true
     || systemMeta.isSelfDelivery === true || systemMeta.isMainSystemSelfDelivery === true) return true;
-  return [record(order.delivery), record(raw.delivery), raw].some((delivery) => [
+  return [asDeliveryRecord(order.delivery), asDeliveryRecord(raw.delivery), raw].some((delivery) => [
     delivery.logisticName, delivery.logistic_name, delivery.logisticTag, delivery.logistic_tag,
     delivery.riderName, delivery.delivery_name,
   ].some((value) => /自配|oneself/i.test(String(value || ""))));

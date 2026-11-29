@@ -174,7 +174,7 @@ function OrderListSkeleton({ count = 3, cardMode = false }: { count?: number; ca
 }
 
 export function isTodayBrushOrder(order: AutoPickOrder): boolean {
-  const pickup = Boolean(order.isPickup) || isAutoPickPickupOrder(order.rawPayload, order.userAddress, order.shopAddress);
+  const pickup = order.isPickup ?? isAutoPickPickupOrder(order);
   const displayAsOfflineOrder = order.platform === "线下交易" || String(order.platform || "").toLowerCase() === "other";
   return !pickup && !displayAsOfflineOrder && Boolean(order.isMainSystemSelfDelivery);
 }
@@ -231,7 +231,7 @@ function CompactTodayOrderCard({
   const completed = !isFullyRefunded && isCompletedStatus(order.status);
   const deleted = statusLabel === "已删除";
   const terminal = cancelled || completed || deleted;
-  const pickup = Boolean(order.isPickup) || isAutoPickPickupOrder(order.rawPayload, order.userAddress, order.shopAddress);
+  const pickup = order.isPickup ?? isAutoPickPickupOrder(order);
   const deliveryCancelled = isDeliveryCancelledOrEmpty(order);
   const delivering = !deliveryCancelled && isAutoPickOrderDeliveringStatus(order.status);
   const riderAssigned = !deliveryCancelled && isAutoPickOrderRiderAssigned(order);

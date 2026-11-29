@@ -46,7 +46,7 @@ export async function POST(_: NextRequest, context: { params: Promise<{ id: stri
       return NextResponse.json({ error: "Order already cancelled" }, { status: 409 });
     }
 
-    if (isAutoPickPickupOrder(order.rawPayload, order.userAddress, order.shopAddress)) {
+    if (isAutoPickPickupOrder(order)) {
       return NextResponse.json({ error: "Pickup order does not require complete delivery" }, { status: 409 });
     }
 

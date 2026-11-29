@@ -74,7 +74,7 @@ export async function executeOrderSelfDelivery(id: string, session: { id: string
       return NextResponse.json({ error: "Order already cancelled" }, { status: 409 });
     }
 
-    if (isAutoPickPickupOrder(order.rawPayload, order.userAddress, order.shopAddress)) {
+    if (isAutoPickPickupOrder(order)) {
       return NextResponse.json({ error: "Pickup order does not require self delivery" }, { status: 409 });
     }
 

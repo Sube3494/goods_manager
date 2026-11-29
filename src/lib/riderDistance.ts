@@ -14,8 +14,7 @@ export type RiderTrail = {
 };
 
 export function canShowRiderDistance(order: AutoPickOrder) {
-  return Boolean(order.deliveryId) && !order.isPickup
-    && !isAutoPickPickupOrder(order.rawPayload, order.userAddress, order.shopAddress)
+  return Boolean(order.deliveryId) && !(order.isPickup ?? isAutoPickPickupOrder(order))
     && !isAutoPickOrderTerminalStatus(order.status)
     && !isDeliveryCancelledOrEmpty(order)
     && !isAutoPickOrderSelfDeliveryActive(order);

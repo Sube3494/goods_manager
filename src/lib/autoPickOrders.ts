@@ -3842,16 +3842,14 @@ export function normalizeAutoPickOrderPayload(payload: unknown): AutoPickInbound
     rawPayload: rawPayloadRecord || input,
   };
 
-  normalized.status = resolveAutoPickBusinessStatus(
-    normalized.status,
-    {
+  normalized.status = resolveAutoPickBusinessStatus({
+    ...normalized,
+    rawPayload: {
       ...input,
       channelTag: normalized.channelTag,
       channel_tag: normalized.channelTag,
     },
-    normalized.userAddress,
-    normalized.shopAddress,
-  );
+  });
 
   if (!normalized.platform || !normalized.orderNo || !normalized.orderTime || !normalized.userAddress || !normalized.id) {
     return null;
@@ -4419,7 +4417,7 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
 
   const isDeliveringSelfDelivery =
     isAutoPickOrderDeliveringStatus(order.status)
-    && !isAutoPickPickupOrder(order.rawPayload, order.userAddress, order.shopAddress)
+    && !isAutoPickPickupOrder(order)
     && !isAutoPickOrderAbnormalStatus(order.status);
   const triggeredByMainSystem = Boolean(readAutoPickSystemMeta(order.rawPayload)?.mainSystemSelfDelivery?.triggered);
 
