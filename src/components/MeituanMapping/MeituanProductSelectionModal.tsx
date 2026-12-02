@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -74,6 +74,9 @@ export function MeituanProductSelectionModal({
   onSelect,
 }: MeituanProductSelectionModalProps) {
   const [selectedBatchId, setSelectedBatchId] = useState(currentBatchId);
+  const isMeituan = platform === "meituan";
+  const batchId = isMeituan ? currentBatchId : selectedBatchId;
+  const currentFile = batches.find((batch) => batch.id === currentBatchId);
   const [filterStatus, setFilterStatus] = useState<"ALL" | "UNBOUND" | "BOUND">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearch = useDebounce(searchQuery, 250);
@@ -88,50 +91,49 @@ export function MeituanProductSelectionModal({
       setSearchQuery(targetProduct.name || "");
       setSelectedBatchId(currentBatchId);
       setFilterStatus("ALL");
-      setTimeout(() => {
+      const focusTimer = setTimeout(() => {
         inputRef.current?.focus();
         inputRef.current?.select();
       }, 100);
+      return () => clearTimeout(focusTimer);
     }
   }, [isOpen, targetProduct, currentBatchId]);
 
   // 检索美团候选数据池
-  const searchMeituan = useCallback(
-    async (q: string, batchId: string, status: "ALL" | "UNBOUND" | "BOUND") => {
+  useEffect(() => {
+    if (!isOpen || (isMeituan && batchId === "ALL")) return;
+    const controller = new AbortController();
+    const searchMeituan = async () => {
       try {
         setLoading(true);
+        setResults([]);
         const params = new URLSearchParams();
-        if (q.trim()) params.append("query", q.trim());
+        if (debouncedSearch.trim()) params.append("query", debouncedSearch.trim());
         if (batchId && batchId !== "ALL") params.append("batchId", batchId);
         params.append("platform", platform);
-        if (status !== "ALL") params.append("filterStatus", status);
+        if (filterStatus !== "ALL") params.append("filterStatus", filterStatus);
 
         const res = await fetch(
-          `/api/meituan-mapping/search-meituan-pool?${params.toString()}`
+          `/api/meituan-mapping/search-meituan-pool?${params.toString()}`,
+          { signal: controller.signal, cache: "no-store" }
         );
         if (res.ok) {
           const data = await res.json();
-          setResults(data.items || []);
+          if (!controller.signal.aborted) setResults(data.items || []);
         }
       } catch (err) {
-        console.error("搜索美团数据池失败", err);
+        if (!controller.signal.aborted) console.error("搜索美团数据池失败", err);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
-    },
-    [platform]
-  );
-
-  useEffect(() => {
-    if (isOpen) {
-      searchMeituan(debouncedSearch, selectedBatchId, filterStatus);
-    }
-  }, [isOpen, debouncedSearch, selectedBatchId, filterStatus, searchMeituan]);
+    };
+    searchMeituan();
+    return () => controller.abort();
+  }, [isOpen, debouncedSearch, batchId, filterStatus, isMeituan, platform]);
 
   if (!isOpen || !targetProduct) return null;
 
-  const unboundCount = results.filter((r) => r.status !== "BOUND").length;
-  const boundCount = results.filter((r) => r.status === "BOUND").length;
+  const visibleResults = isMeituan ? results.filter((item) => item.batchId === batchId) : results;
 
   return createPortal(
     <AnimatePresence>
@@ -207,12 +209,16 @@ export function MeituanProductSelectionModal({
               </div>
 
               {/* 批次选择 */}
-              <div className="w-48 sm:w-56 h-10 sm:h-11">
+              {isMeituan ? (
+                <span className="max-w-56 truncate text-xs font-bold text-muted-foreground" title={currentFile?.fileName}>
+                  {currentFile?.fileName || "当前导入文件"}
+                </span>
+              ) : <div className="w-48 sm:w-56 h-10 sm:h-11">
                 <CustomSelect
                   value={selectedBatchId}
                   onChange={setSelectedBatchId}
                   options={[
-                    { value: "ALL", label: "全部美团数据" },
+                    { value: "ALL", label: "全部导入数据" },
                     ...batches.map((b) => ({
                       value: b.id,
                       label: b.fileName,
@@ -221,7 +227,7 @@ export function MeituanProductSelectionModal({
                   placeholder="筛选数据批次"
                   triggerClassName="h-10 sm:h-11 rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 px-4 text-xs font-bold text-foreground hover:border-primary/40 transition-all shadow-xs truncate"
                 />
-              </div>
+              </div>}
 
               {/* 配对分类分段胶囊 */}
               <div className="flex items-center gap-1 p-1 bg-muted/60 dark:bg-white/10 rounded-full border border-border/50 dark:border-white/10 shrink-0 shadow-inner">
@@ -289,7 +295,7 @@ export function MeituanProductSelectionModal({
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 <p className="text-sm font-bold">正在检索美团候选数据池...</p>
               </div>
-            ) : results.length === 0 ? (
+            ) : visibleResults.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-28 text-center space-y-3">
                 <div className="p-4 rounded-3xl bg-muted/60 dark:bg-[#111827] text-muted-foreground">
                   <Package className="h-10 w-10 opacity-40" />
@@ -306,7 +312,7 @@ export function MeituanProductSelectionModal({
             ) : viewMode === "grid" ? (
               /* ===== 大图网格模式（缩略图+名称） ===== */
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                {results.map((item) => {
+                {visibleResults.map((item) => {
                   const isBound = item.status === "BOUND" && item.bindProduct;
                   return (
                     <div
@@ -392,7 +398,7 @@ export function MeituanProductSelectionModal({
             ) : (
               /* ===== 列表紧凑模式 ===== */
               <div className="space-y-2.5">
-                {results.map((item) => {
+                {visibleResults.map((item) => {
                   const isBound = item.status === "BOUND" && item.bindProduct;
                   return (
                     <div

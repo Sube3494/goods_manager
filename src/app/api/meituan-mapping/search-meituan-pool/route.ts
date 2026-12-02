@@ -13,6 +13,9 @@ export async function GET(req: NextRequest) {
     const query = searchParams.get("query") || "";
     const batchId = searchParams.get("batchId") || undefined;
     const platform = searchParams.get("platform") || "meituan";
+    if (platform === "meituan" && (!batchId || batchId === "ALL" || searchParams.getAll("batchId").length !== 1)) {
+      return NextResponse.json({ error: "请选择一份美团导入文件" }, { status: 400 });
+    }
     const filterStatus = (searchParams.get("filterStatus") as any) || "ALL";
 
     const items = await MeituanMappingService.searchMeituanCandidates({

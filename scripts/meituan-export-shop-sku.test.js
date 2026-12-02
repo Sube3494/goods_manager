@@ -79,3 +79,16 @@ test("导出接口传递当前店铺并返回正确的 Excel 文件", async () =
   const sheet = await workbookFrom(Buffer.from(await response.arrayBuffer()));
   expect(sheet.getRow(2).getCell(3).value).toBe("N564");
 });
+
+test("导入保留文件原始 ID，跳过无 ID 行，重复 ID 不生成新编号", async () => {
+  const csv = new TextEncoder().encode("商品ID,商品名称\n0055490618065,茉莉花项链\n,缺少编号\n0055490618065,茉莉花项链重复行");
+  const { items } = await MeituanMappingService.parseMeituanExcel(csv.buffer);
+  expect(items.map((item) => item.meituanSkuId)).toEqual(["0055490618065", "0055490618065"]);
+});
+
+test("导出接口要求一份明确的导入文件", async () => {
+  for (const batchQuery of ["", "&batchId=ALL", "&batchId=batch-a&batchId=batch-b"]) {
+    const response = await GET(new Request(`http://localhost/api/meituan-mapping/export?shopId=shop-a${batchQuery}`));
+    expect(response.status).toBe(400);
+  }
+});

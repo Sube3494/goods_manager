@@ -13,8 +13,8 @@ export async function GET(req: NextRequest) {
     const batchId = searchParams.get("batchId");
     const shopId = searchParams.get("shopId");
 
-    if (!batchId) {
-      return NextResponse.json({ error: "缺少 batchId 参数" }, { status: 400 });
+    if (!batchId || batchId === "ALL" || searchParams.getAll("batchId").length !== 1) {
+      return NextResponse.json({ error: "请选择一份美团导入文件" }, { status: 400 });
     }
     if (!shopId || shopId === "ALL") {
       return NextResponse.json({ error: "请先选择要导出店内码的店铺" }, { status: 400 });

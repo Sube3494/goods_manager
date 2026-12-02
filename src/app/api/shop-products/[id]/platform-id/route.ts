@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/catalogPrisma";
 import { getAuthorizedUser } from "@/lib/auth";
-import { normalizeMeituanSkuIds, replaceProductMeituanSkuMappings } from "@/lib/productMeituanSku";
+import { isMeituanFileSkuId, normalizeMeituanSkuIds, replaceProductMeituanSkuMappings } from "@/lib/productMeituanSku";
 
 const PLATFORM_FIELD = {
   jd: "jdSkuId",
@@ -63,16 +63,30 @@ export async function PATCH(
       return NextResponse.json({ error: "不支持的配对操作" }, { status: 400 });
     }
     const ownerId = existing.shop.userId;
+    const requestedIds = normalizeMeituanSkuIds(requestedValue);
+    const isMeituanBinding = platform === "meituan" && operation !== "remove" && requestedIds.length > 0;
+    const batchId = isMeituanBinding ? normalizePlatformId(body?.batchId) : null;
+    if (isMeituanBinding && (!batchId || batchId === "ALL")) {
+      return NextResponse.json({ error: "请选择一份美团导入文件" }, { status: 400 });
+    }
 
     const updated = await prisma.$transaction(async (tx) => {
+      if (batchId) {
+        const candidates = await tx.meituanImportItem.findMany({
+          where: { batchId, userId: ownerId, platform: "meituan", meituanSkuId: { in: requestedIds }, status: { not: "IGNORED" } },
+          select: { meituanSkuId: true, meituanSpuId: true },
+        });
+        const ids = new Set(candidates.filter(isMeituanFileSkuId).map((item) => item.meituanSkuId));
+        if (!requestedIds.every((skuId) => ids.has(skuId))) return null;
+      }
+
       const current = await tx.shopProduct.findUniqueOrThrow({ where: { id: existing.id }, select: { meituanSkuId: true } });
-      const requestedIds = normalizeMeituanSkuIds(requestedValue);
       const currentIds = normalizeMeituanSkuIds(current.meituanSkuId);
       const nextIds = operation === "append" ? Array.from(new Set([...currentIds, ...requestedIds]))
         : operation === "remove" ? currentIds.filter((skuId) => !requestedIds.includes(skuId))
         : requestedIds;
       const value = platform === "meituan" ? nextIds.join(",") || null : requestedValue;
-      if (value) {
+      if (value && operation !== "remove") {
         const conflictingItems = await tx.shopProduct.findMany({
           where: {
             shopId: existing.shopId,
@@ -93,7 +107,7 @@ export async function PATCH(
           const otherId = String(other.id);
           if (platform === "meituan") {
             const otherIds = normalizeMeituanSkuIds(other.meituanSkuId);
-            const remainingIds = otherIds.filter((id) => !nextIds.includes(id));
+            const remainingIds = otherIds.filter((id) => !requestedIds.includes(id));
             if (remainingIds.length !== otherIds.length) {
               await tx.shopProduct.update({
                 where: { id: otherId },
@@ -108,8 +122,8 @@ export async function PATCH(
                 });
                 const remainingOtherProductMeituanSkuIds = otherProductSkus
                   .map((i) => i.meituanSkuId)
-                  .filter((id) => !nextIds.includes(id));
-                await replaceProductMeituanSkuMappings(tx, other.productId, ownerId, remainingOtherProductMeituanSkuIds);
+                  .filter((id) => !requestedIds.includes(id));
+                await replaceProductMeituanSkuMappings(tx, other.productId, ownerId, remainingOtherProductMeituanSkuIds, batchId ?? undefined);
               }
             }
           } else if (platform === "jd" && other.jdSkuId === value) {
@@ -156,15 +170,16 @@ export async function PATCH(
           ...nextIds,
           ...otherShopProducts.flatMap((p) => normalizeMeituanSkuIds(p.meituanSkuId)),
         ]));
-        await replaceProductMeituanSkuMappings(tx, existing.productId, ownerId, allMeituanSkuIds);
+        await replaceProductMeituanSkuMappings(tx, existing.productId, ownerId, allMeituanSkuIds, batchId ?? undefined);
       }
 
-      if (value) {
+      if (value && operation !== "remove") {
         await tx.meituanImportItem.updateMany({
           where: {
             userId: ownerId,
             platform,
-            meituanSkuId: { in: platform === "meituan" ? nextIds : [value] },
+            ...(batchId ? { batchId, status: { not: "IGNORED" } } : {}),
+            meituanSkuId: { in: platform === "meituan" ? requestedIds : [value] },
           },
           data: {
             bindProductId: existing.productId || null,
@@ -174,8 +189,11 @@ export async function PATCH(
       }
 
       return item;
-    });
+    }, platform === "meituan" ? { isolationLevel: "Serializable" } : undefined);
 
+    if (!updated) {
+      return NextResponse.json({ error: "只能配对当前导入文件中的美团商品 ID，请重新选择" }, { status: 400 });
+    }
     return NextResponse.json({ ok: true, item: updated });
   } catch (error) {
     console.error("PATCH /api/shop-products/[id]/platform-id 失败:", error);

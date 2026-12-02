@@ -13,6 +13,9 @@ export async function GET(req: NextRequest) {
     const shopId = searchParams.get("shopId") || undefined;
     const batchId = searchParams.get("batchId") || undefined;
     const platform = searchParams.get("platform") || "meituan";
+    if (platform === "meituan" && (!batchId || batchId === "ALL" || searchParams.getAll("batchId").length !== 1)) {
+      return NextResponse.json({ error: "请选择一份美团导入文件" }, { status: 400 });
+    }
     const status = (searchParams.get("status") as any) || "ALL";
     const search = searchParams.get("search") || "";
     const page = parseInt(searchParams.get("page") || "1", 10);

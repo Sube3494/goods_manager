@@ -13,12 +13,12 @@ export async function POST(req: NextRequest) {
     const file = formData.get("file") as File | null;
     const platform = String(formData.get("platform") || "meituan");
 
-    if (!file) {
-      return NextResponse.json({ error: "请上传 Excel 文件" }, { status: 400 });
+    if (!file || typeof file === "string" || formData.getAll("file").length !== 1) {
+      return NextResponse.json({ error: "请上传一份商品文件" }, { status: 400 });
     }
 
     const buffer = await file.arrayBuffer();
-    const { items } = await MeituanMappingService.parseMeituanExcel(buffer);
+    const { items } = await MeituanMappingService.parseMeituanExcel(buffer, platform);
 
     if (!items || items.length === 0) {
       return NextResponse.json({ error: "未能从文件中解析出商品数据，请检查表格格式" }, { status: 400 });

@@ -41,6 +41,10 @@ export function UploadMeituanModal({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
+    if (e.dataTransfer.files.length > 1) {
+      showToast("每次只能导入一份商品文件", "error");
+      return;
+    }
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const dropped = e.dataTransfer.files[0];
       if (!dropped.name.match(/\.(xlsx|xls|csv)$/i)) {

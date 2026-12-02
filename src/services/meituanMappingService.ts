@@ -2,7 +2,7 @@ import * as XLSX from "xlsx";
 import ExcelJS from "exceljs";
 import prisma from "@/lib/prisma";
 import { getStorageStrategy } from "@/lib/storage";
-import { normalizeMeituanSkuIds } from "@/lib/productMeituanSku";
+import { isMeituanFileSkuId, normalizeMeituanSkuIds } from "@/lib/productMeituanSku";
 import { matchesShopMappingSearch } from "@/lib/shopMappingSearch";
 
 export interface ParsedMeituanItem {
@@ -22,8 +22,11 @@ export class MeituanMappingService {
   /**
    * 解析用户上传的美团 Excel / CSV 文件（支持提取文本URL及Excel内嵌图片）
    */
-  static async parseMeituanExcel(buffer: ArrayBuffer): Promise<{ fileName?: string; items: ParsedMeituanItem[] }> {
-    const workbook = XLSX.read(buffer, { type: "array" });
+  static async parseMeituanExcel(buffer: ArrayBuffer, platform = "meituan"): Promise<{ fileName?: string; items: ParsedMeituanItem[] }> {
+    const workbook = XLSX.read(buffer, {
+      type: "array",
+      ...(platform === "meituan" ? { raw: true, codepage: 65001 } : {}),
+    });
     const firstSheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[firstSheetName];
 
@@ -108,7 +111,13 @@ export class MeituanMappingService {
       return -1;
     };
 
-    const idCol = findCol(["商品ID", "美团商品ID", "SPUID", "SKUID", "ID", "商品编码"]);
+    const idHeaders = ["商品ID", "美团商品ID", "SPUID", "SKUID", "ID", "商品编码"];
+    const idCol = platform === "meituan"
+      ? Object.entries(colMap).find(([title]) => idHeaders.some((header) =>
+          header.toLowerCase() === title.replace(/[*＊\s]/g, "").toLowerCase()
+        ))?.[1] ?? -1
+      : findCol(idHeaders);
+    if (platform === "meituan" && idCol === -1) throw new Error("表格缺少商品 ID 列");
     const nameCol = findCol(["商品名称", "品名", "菜品名称", "商品名", "名称"]);
     const skuCol = findCol(["SKU/店内码", "店内码", "商家编码", "货号", "SKU", "自编编码"]);
     const specCol = findCol(["规格", "规格名称", "商品规格", "SKU名称"]);
@@ -129,6 +138,7 @@ export class MeituanMappingService {
 
       // 如果既没有名称也没有ID，跳过该空行
       if (!name && !rawId) continue;
+      if (platform === "meituan" && !rawId) continue;
 
       // 如果没有ID，基于品名生成临时防重ID
       if (!rawId) {
@@ -138,7 +148,7 @@ export class MeituanMappingService {
       // 如果有重复的 ID，追加后缀确保行唯一
       let uniqueId = rawId;
       let dupIndex = 2;
-      while (usedIds.has(uniqueId)) {
+      while (platform !== "meituan" && usedIds.has(uniqueId)) {
         uniqueId = `${rawId}__${dupIndex}`;
         dupIndex++;
       }
@@ -169,7 +179,7 @@ export class MeituanMappingService {
 
       parsedItems.push({
         meituanSkuId: uniqueId,
-        meituanSpuId: rawId.includes("__") ? rawId.split("__")[0] : rawId,
+        meituanSpuId: platform === "meituan" ? rawId : rawId.split("__")[0],
         name: name || `美团商品_${uniqueId}`,
         spec: spec || undefined,
         barcode: barcode || undefined,
@@ -352,6 +362,7 @@ export class MeituanMappingService {
    */
   static async bindItems(
     userId: string,
+    batchId: string,
     bindings: Array<{
       itemId?: string;
       meituanSkuId: string;
@@ -362,10 +373,24 @@ export class MeituanMappingService {
   ) {
     if (!bindings || bindings.length === 0) return { success: true, count: 0 };
 
-    const affectedBatchIds = new Set<string>();
-
     await prisma.$transaction(async (tx) => {
       for (const b of bindings) {
+        const itemWhere = {
+          id: b.itemId,
+          userId,
+          batchId,
+          platform: "meituan",
+          meituanSkuId: b.meituanSkuId,
+          status: { not: "IGNORED" },
+        };
+        const item = await tx.meituanImportItem.findFirst({
+          where: itemWhere,
+          select: { meituanSkuId: true, meituanSpuId: true },
+        });
+        if (!item || !isMeituanFileSkuId(item)) {
+          throw new Error("只能配对当前导入文件中的美团商品 ID");
+        }
+
         // 1. 在 ProductMeituanSku 中建立/更新映射
         await tx.productMeituanSku.upsert({
           where: {
@@ -389,49 +414,23 @@ export class MeituanMappingService {
         });
 
         // 2. 更新 MeituanImportItem 的状态为 BOUND
-        if (b.itemId) {
-          const item = await tx.meituanImportItem.update({
-            where: { id: b.itemId },
-            data: {
-              bindProductId: b.productId,
-              status: "BOUND",
-            },
-            select: { batchId: true },
-          });
-          affectedBatchIds.add(item.batchId);
-        } else {
-          // 如果没传 itemId，更新所有该美团ID的导入明细
-          const updatedItems = await tx.meituanImportItem.findMany({
-            where: { userId, platform: "meituan", meituanSkuId: b.meituanSkuId },
-            select: { id: true, batchId: true },
-          });
-          for (const it of updatedItems) {
-            affectedBatchIds.add(it.batchId);
-          }
-          await tx.meituanImportItem.updateMany({
-            where: { userId, platform: "meituan", meituanSkuId: b.meituanSkuId },
-            data: {
-              bindProductId: b.productId,
-              status: "BOUND",
-            },
-          });
-        }
-      }
-
-      // 3. 重新统计受影响批次的绑定数与状态
-      for (const batchId of affectedBatchIds) {
-        const total = await tx.meituanImportItem.count({ where: { batchId } });
-        const bound = await tx.meituanImportItem.count({ where: { batchId, status: "BOUND" } });
-
-        await tx.meituanImportBatch.update({
-          where: { id: batchId },
-          data: {
-            totalCount: total,
-            matchedCount: bound,
-            status: bound === total && total > 0 ? "COMPLETED" : bound > 0 ? "PARTIAL" : "PENDING",
-          },
+        await tx.meituanImportItem.updateMany({
+          where: itemWhere,
+          data: { bindProductId: b.productId, status: "BOUND" },
         });
       }
+
+      // 3. 重新统计当前批次的绑定数与状态
+      const total = await tx.meituanImportItem.count({ where: { batchId } });
+      const bound = await tx.meituanImportItem.count({ where: { batchId, status: "BOUND" } });
+      await tx.meituanImportBatch.update({
+        where: { id: batchId },
+        data: {
+          totalCount: total,
+          matchedCount: bound,
+          status: bound === total && total > 0 ? "COMPLETED" : bound > 0 ? "PARTIAL" : "PENDING",
+        },
+      });
     });
 
     return { success: true, count: bindings.length };
@@ -561,7 +560,8 @@ export class MeituanMappingService {
       where: { shopId, shop: { userId }, deletedAt: null },
       select: { id: true, sku: true, meituanSkuId: true, productName: true, product: { select: { name: true } } },
     });
-    const exportedIds = new Set(batch.items.map(item => item.meituanSkuId));
+    const exportItems = batch.items.filter(isMeituanFileSkuId);
+    const exportedIds = new Set(exportItems.map(item => item.meituanSkuId));
     const shopProductByMeituanId = new Map<string, typeof shopProducts[number]>();
     for (const product of shopProducts) {
       for (const id of normalizeMeituanSkuIds(product.meituanSkuId)) {
@@ -594,8 +594,8 @@ export class MeituanMappingService {
     sheet.getRow(1).font = { bold: true };
     sheet.getRow(1).alignment = { vertical: "middle", horizontal: "center" };
 
-    for (let i = 0; i < batch.items.length; i++) {
-      const item = batch.items[i];
+    for (let i = 0; i < exportItems.length; i++) {
+      const item = exportItems[i];
       const shopProduct = shopProductByMeituanId.get(item.meituanSkuId);
       const boundSku = shopProduct?.sku ?? "";
       const rowNum = i + 2;
@@ -708,19 +708,17 @@ export class MeituanMappingService {
     });
 
     // 2. 获取美团候选池未绑定的项（用于智能推荐匹配）
-    const meituanItemWhere: any = {
-      status: { not: "IGNORED" },
-      platform,
-    };
+    const meituanItemWhere: any = { platform };
     if (userId) meituanItemWhere.userId = userId;
     if (batchId && batchId !== "ALL") meituanItemWhere.batchId = batchId;
 
-    const availableMeituanItems = await prisma.meituanImportItem.findMany({
+    const importedItems = await prisma.meituanImportItem.findMany({
       where: meituanItemWhere,
       select: {
         id: true,
         batchId: true,
         meituanSkuId: true,
+        meituanSpuId: true,
         name: true,
         spec: true,
         barcode: true,
@@ -730,13 +728,17 @@ export class MeituanMappingService {
         bindProductId: true,
       },
     });
+    const availableMeituanItems = platform === "meituan" ? importedItems.filter(isMeituanFileSkuId) : importedItems;
+    const batchSkuIds = platform === "meituan" && batchId && batchId !== "ALL"
+      ? new Set(availableMeituanItems.map((item) => item.meituanSkuId))
+      : null;
+    const candidates = availableMeituanItems.filter((item) => item.status !== "IGNORED" && item.status !== "BOUND");
 
     // 建立美团池的快速索引（条形码索引、品名精准与模糊索引）
     const meituanByBarcode = new Map<string, typeof availableMeituanItems[0]>();
     const meituanByName = new Map<string, typeof availableMeituanItems[0]>();
 
-    for (const mItem of availableMeituanItems) {
-      if (mItem.status === "BOUND") continue;
+    for (const mItem of candidates) {
       if (mItem.barcode && mItem.barcode.trim()) {
         meituanByBarcode.set(mItem.barcode.trim(), mItem);
       }
@@ -765,7 +767,9 @@ export class MeituanMappingService {
         ? { id: shopProduct.categoryId, name: shopProduct.categoryName }
         : product?.category ?? null;
       // 店铺平台字段是配对依据，主商品映射包含其他店铺的历史 ID。
-      const meituanSkuMappings = normalizeMeituanSkuIds(shopProduct.meituanSkuId).map((skuId) => {
+      const shopMeituanIds = normalizeMeituanSkuIds(shopProduct.meituanSkuId)
+        .filter((skuId) => !batchSkuIds || batchSkuIds.has(skuId));
+      const meituanSkuMappings = shopMeituanIds.map((skuId) => {
         const metadata = product?.meituanSkuMappings.find((mapping) => mapping.meituanSkuId === skuId);
         return metadata || {
           id: `${shopProduct.id}:${skuId}`,
@@ -833,8 +837,7 @@ export class MeituanMappingService {
         if (!suggestedMeituanItem) {
           const normProdName = name.replace(/\s+/g, "").toLowerCase();
           if (normProdName.length >= 2) {
-            const candidate = availableMeituanItems.find((m) => {
-              if (m.status === "BOUND") return false;
+            const candidate = candidates.find((m) => {
               const mName = m.name.replace(/\s+/g, "").toLowerCase();
               return (
                 mName.includes(normProdName) || normProdName.includes(mName)
@@ -869,7 +872,7 @@ export class MeituanMappingService {
         shopSku: shopProduct.sku,
         shopProductName: shopProduct.productName,
         jdSkuId: shopProduct.jdSkuId,
-        meituanSkuId: shopProduct.meituanSkuId,
+        meituanSkuId: batchSkuIds ? shopMeituanIds.join(",") || null : shopProduct.meituanSkuId,
         taobaoSkuId: shopProduct.taobaoSkuId,
         doudianSkuId: shopProduct.doudianSkuId,
         boundCount,
@@ -966,7 +969,7 @@ export class MeituanMappingService {
         take: 60,
         orderBy: [{ status: "asc" }, { createdAt: "desc" }],
       });
-      return items;
+      return platform === "meituan" ? items.filter(isMeituanFileSkuId) : items;
     }
 
     // 智能拆词与清洗
@@ -1025,7 +1028,8 @@ export class MeituanMappingService {
 
     // 内存中进行智能相似度打分与重排
     const targetClean = cleanSearchStr || trimmed.toLowerCase();
-    const scoredItems = candidates.map((item) => {
+    const validCandidates = platform === "meituan" ? candidates.filter(isMeituanFileSkuId) : candidates;
+    const scoredItems = validCandidates.map((item) => {
       let score = 0;
       const itemName = (item.name || "").toLowerCase();
       const itemClean = this.cleanName(item.name || "");
@@ -1100,70 +1104,48 @@ export class MeituanMappingService {
    * 【正向单件绑定】将指定美团商品绑定到系统商品（允许系统商品关联多个美团ID）
    */
   static async bindMeituanToProduct(params: {
-    userId?: string;
+    userId: string;
+    batchId: string;
     productId: string;
     meituanSkuId: string;
     meituanSpuId?: string;
     meituanName?: string;
     meituanSpec?: string;
   }) {
-    const { userId, productId, meituanSkuId, meituanSpuId, meituanName, meituanSpec } = params;
-
-    // 1. 一个美团 ID 只能绑定到一个系统商品（不允许一对多）：先删除该美团 ID 之前可能存在的映射
-    await prisma.productMeituanSku.deleteMany({
-      where: {
-        meituanSkuId,
-        ...(userId ? { userId } : {}),
-      },
-    });
-
-    // 2. 写入新的映射记录
-    const mapping = await prisma.productMeituanSku.create({
-      data: {
+    const { userId, batchId, productId, meituanSkuId, meituanSpuId, meituanName, meituanSpec } = params;
+    return prisma.$transaction(async (tx) => {
+      const itemWhere = { userId, batchId, platform: "meituan", meituanSkuId, status: { not: "IGNORED" } };
+      const item = await tx.meituanImportItem.findFirst({
+        where: itemWhere,
+        select: { meituanSkuId: true, meituanSpuId: true },
+      });
+      if (!item || !isMeituanFileSkuId(item)) return null;
+      const data = {
         productId,
-        userId: userId || null,
-        meituanSkuId,
         meituanSpuId: meituanSpuId || null,
         meituanName: meituanName || null,
         meituanSpec: meituanSpec || null,
-      },
-    });
-
-    // 3. 将美团导入池中所有对应的 meituanSkuId 标记为已绑定该 productId
-    await prisma.meituanImportItem.updateMany({
-      where: {
-        platform: "meituan",
-        meituanSkuId,
-        ...(userId ? { userId } : {}),
-      },
-      data: {
-        bindProductId: productId,
-        status: "BOUND",
-      },
-    });
-
-    // 4. 更新相关导入批次的配对计数
-    const affectedBatches = await prisma.meituanImportItem.findMany({
-      where: { platform: "meituan", meituanSkuId, ...(userId ? { userId } : {}) },
-      select: { batchId: true },
-      distinct: ["batchId"],
-    });
-
-    for (const b of affectedBatches) {
-      const totalCount = await prisma.meituanImportItem.count({ where: { batchId: b.batchId } });
-      const matchedCount = await prisma.meituanImportItem.count({
-        where: { batchId: b.batchId, status: "BOUND" },
+      };
+      const mapping = await tx.productMeituanSku.upsert({
+        where: { userId_meituanSkuId: { userId, meituanSkuId } },
+        create: { ...data, userId, meituanSkuId },
+        update: data,
       });
-      await prisma.meituanImportBatch.update({
-        where: { id: b.batchId },
+      await tx.meituanImportItem.updateMany({
+        where: itemWhere,
+        data: { bindProductId: productId, status: "BOUND" },
+      });
+      const totalCount = await tx.meituanImportItem.count({ where: { batchId } });
+      const matchedCount = await tx.meituanImportItem.count({ where: { batchId, status: "BOUND" } });
+      await tx.meituanImportBatch.update({
+        where: { id: batchId },
         data: {
           matchedCount,
           status: matchedCount >= totalCount ? "COMPLETED" : matchedCount > 0 ? "PARTIAL" : "PENDING",
         },
       });
-    }
-
-    return mapping;
+      return mapping;
+    });
   }
 
   /**

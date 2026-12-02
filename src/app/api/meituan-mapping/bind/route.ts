@@ -10,7 +10,8 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { bindings } = body as {
+    const { batchId, bindings } = body as {
+      batchId?: string;
       bindings: Array<{
         itemId?: string;
         meituanSkuId: string;
@@ -20,11 +21,18 @@ export async function POST(req: NextRequest) {
       }>;
     };
 
-    if (!bindings || !Array.isArray(bindings) || bindings.length === 0) {
+    if (!Array.isArray(bindings) || bindings.length === 0 || bindings.some((binding) =>
+      !binding || typeof binding.meituanSkuId !== "string" || !binding.meituanSkuId ||
+      typeof binding.productId !== "string" || !binding.productId ||
+      (binding.itemId !== undefined && typeof binding.itemId !== "string")
+    )) {
       return NextResponse.json({ error: "缺少待绑定数据" }, { status: 400 });
     }
 
-    const result = await MeituanMappingService.bindItems(user.id, bindings);
+    if (typeof batchId !== "string" || !batchId.trim() || batchId.trim() === "ALL") {
+      return NextResponse.json({ error: "请选择一份美团导入文件" }, { status: 400 });
+    }
+    const result = await MeituanMappingService.bindItems(user.id, batchId.trim(), bindings);
 
     return NextResponse.json(result);
   } catch (error: any) {

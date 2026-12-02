@@ -156,7 +156,9 @@ export function MeituanMappingModal({
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [activePlatform, setActivePlatform] = useState<ProductMappingPlatform>("meituan");
+  const hasMeituanBatch = activePlatform === "meituan" && currentBatchId !== "ALL";
   const [platformIdDrafts, setPlatformIdDrafts] = useState<Record<string, string>>({});
   const [savingPlatformIds, setSavingPlatformIds] = useState<Record<string, boolean>>({});
 
@@ -254,21 +256,21 @@ export function MeituanMappingModal({
   });
 
   // 获取导入批次列表
-  const fetchBatches = useCallback(async () => {
+  const fetchBatches = useCallback(async (signal: AbortSignal) => {
     try {
-      const res = await fetch(`/api/meituan-mapping/batches?platform=${activePlatform}`);
+      const res = await fetch(`/api/meituan-mapping/batches?platform=${activePlatform}`, { signal, cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        setBatches(data.batches || []);
+        if (!signal.aborted) setBatches(data.batches || []);
       }
     } catch (err) {
-      console.error("加载美团批次列表失败", err);
+      if (!signal.aborted) console.error("加载美团批次列表失败", err);
     }
   }, [activePlatform]);
 
   // 获取系统店铺商品正向配对列表
   const fetchShopProducts = useCallback(async () => {
-    if (!isOpen) return;
+    if (!isOpen || (activePlatform === "meituan" && currentBatchId === "ALL")) return;
     const requestId = ++productRequestIdRef.current;
     productAbortRef.current?.abort();
     const controller = new AbortController();
@@ -313,16 +315,26 @@ export function MeituanMappingModal({
     }
   }, [isOpen, selectedShop?.id, currentBatchId, activePlatform, statusFilter, searchQuery, page, pageSize, showToast]);
 
-  useEffect(() => {
-    if (isOpen) {
-      fetchBatches();
-    }
-  }, [isOpen, fetchBatches]);
+  const selectBatch = (batchId: string) => {
+    if (batchId === currentBatchId) return;
+    productRequestIdRef.current += 1;
+    productAbortRef.current?.abort();
+    setTargetProductForPicker(null);
+    setProducts([]);
+    setTotal(0);
+    setTotalPages(1);
+    setStatusCounts({});
+    setIsLoading(batchId !== "ALL");
+    setPage(1);
+    setCurrentBatchId(batchId);
+  };
 
   useEffect(() => {
-    setCurrentBatchId("ALL");
-    setPage(1);
-  }, [activePlatform]);
+    if (!isOpen) return;
+    const controller = new AbortController();
+    fetchBatches(controller.signal);
+    return () => controller.abort();
+  }, [isOpen, fetchBatches, refreshVersion]);
 
   useEffect(() => {
     if (isOpen) {
@@ -332,7 +344,9 @@ export function MeituanMappingModal({
       productRequestIdRef.current += 1;
       productAbortRef.current?.abort();
     };
-  }, [isOpen, fetchShopProducts]);
+  }, [isOpen, fetchShopProducts, refreshVersion]);
+
+  const refreshMapping = () => setRefreshVersion((version) => version + 1);
 
   useEffect(() => {
     setPlatformIdDrafts((prev) => {
@@ -390,7 +404,7 @@ export function MeituanMappingModal({
 
       showToast(`已保存${activePlatformConfig.idLabel}`, "success");
       setPlatformIdDrafts((prev) => ({ ...prev, [draftKey]: value }));
-      await fetchShopProducts();
+      refreshMapping();
     } catch (err: any) {
       showToast(err?.message || "保存平台商品 ID 失败", "error");
     } finally {
@@ -408,6 +422,7 @@ export function MeituanMappingModal({
       spec?: string | null;
     }
   ) => {
+    if (!hasMeituanBatch) return;
     try {
       if (!product.shopProductId) throw new Error("当前商品没有对应的店铺商品记录");
       const res = await fetch(`/api/shop-products/${product.shopProductId}/platform-id`, {
@@ -417,6 +432,7 @@ export function MeituanMappingModal({
           platform: "meituan",
           value: meituanItem.meituanSkuId,
           operation: "append",
+          batchId: currentBatchId,
         }),
       });
 
@@ -426,8 +442,7 @@ export function MeituanMappingModal({
           "success"
         );
         setTargetProductForPicker(null);
-        fetchShopProducts();
-        fetchBatches();
+        refreshMapping();
       } else {
         const errData = await res.json();
         showToast(errData.error || "配对美团ID失败", "error");
@@ -459,8 +474,7 @@ export function MeituanMappingModal({
 
       if (res.ok) {
         showToast(`已解除【${productName}】的美团 ID 关联`, "success");
-        fetchShopProducts();
-        fetchBatches();
+        refreshMapping();
       } else {
         showToast("解绑失败", "error");
       }
@@ -472,6 +486,7 @@ export function MeituanMappingModal({
 
   // 一键采纳本页所有智能推荐美团商品
   const handleAcceptAllPageSuggestions = async () => {
+    if (!hasMeituanBatch) return;
     const productsWithSuggestion = products.filter(
       (p) => !p.isBound && p.suggestedMeituanItem
     );
@@ -493,14 +508,18 @@ export function MeituanMappingModal({
             platform: "meituan",
             value: sugg.meituanSkuId,
             operation: "append",
+            batchId: currentBatchId,
           }),
         });
         if (res.ok) successCount++;
       }
 
-      showToast(`成功批量为 ${successCount} 个商品采纳美团 ID`, "success");
-      fetchShopProducts();
-      fetchBatches();
+      const failedCount = productsWithSuggestion.length - successCount;
+      showToast(
+        failedCount ? `成功采纳 ${successCount} 个，失败 ${failedCount} 个` : `成功采纳 ${successCount} 个美团 ID`,
+        failedCount ? "error" : "success"
+      );
+      refreshMapping();
     } catch (err) {
       console.error("批量采纳异常", err);
       showToast("批量采纳失败", "error");
@@ -513,17 +532,14 @@ export function MeituanMappingModal({
       showToast("请先选择要导出的店铺", "error");
       return;
     }
-    if (batches.length === 0) {
-      showToast("尚未导入任何美团数据表，无法导出回写表格", "error");
+    if (!hasMeituanBatch) {
+      showToast("请先选择要导出的美团文件", "error");
       return;
     }
 
-    const batchIdToExport =
-      currentBatchId !== "ALL" ? currentBatchId : batches[0].id;
-
     try {
       setIsExporting(true);
-      const exportParams = new URLSearchParams({ batchId: batchIdToExport, shopId: selectedShop.id });
+      const exportParams = new URLSearchParams({ batchId: currentBatchId, shopId: selectedShop.id });
       const res = await fetch(
         `/api/meituan-mapping/export?${exportParams.toString()}`
       );
@@ -603,9 +619,8 @@ export function MeituanMappingModal({
           );
           if (res.ok) {
             showToast("批次已删除", "success");
-            setCurrentBatchId("ALL");
-            fetchBatches();
-            fetchShopProducts();
+            selectBatch("ALL");
+            refreshMapping();
           }
         } catch (err) {
           console.error("删除批次异常", err);
@@ -853,16 +868,16 @@ export function MeituanMappingModal({
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2.5 sm:flex sm:self-auto">
               <button
                 onClick={activePlatform === "meituan" ? handleExportExcel : handleExportPlatformList}
-                disabled={activePlatform === "meituan" ? isExporting || batches.length === 0 : platformProducts.length === 0}
+                disabled={activePlatform === "meituan" ? isExporting || !hasMeituanBatch : platformProducts.length === 0}
                 title={
                   activePlatform === "meituan"
-                    ? batches.length === 0 ? "请先导入美团表格" : "导出填好自编SKU的美团Excel"
+                    ? hasMeituanBatch ? "导出当前美团文件的回写表格" : "请先选择一份美团导入文件"
                     : `导出${activePlatformConfig.label}商品配对表`
                 }
                 className={cn(
                   "flex items-center justify-center gap-2 px-4 sm:px-5 h-10 sm:h-11 rounded-full text-xs sm:text-sm font-black transition-all shadow-md active:scale-95",
                   activePlatform === "meituan"
-                    ? batches.length > 0
+                    ? hasMeituanBatch
                       ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20"
                       : "bg-muted text-muted-foreground cursor-not-allowed opacity-50 shadow-none"
                     : platformProducts.length > 0
@@ -910,6 +925,10 @@ export function MeituanMappingModal({
                       key={platform.key}
                       type="button"
                       onClick={() => {
+                        if (isActive) return;
+                        selectBatch("ALL");
+                        setBatches([]);
+                        setTargetProductForPicker(null);
                         setActivePlatform(platform.key);
                         setStatusFilter("ALL");
                         setPage(1);
@@ -1004,28 +1023,16 @@ export function MeituanMappingModal({
                 <div className="w-36 sm:w-40 min-w-0 shrink-0">
                   <CustomSelect
                     value={currentBatchId}
-                    onChange={(val) => {
-                      setCurrentBatchId(val);
-                      setPage(1);
-                    }}
-                    options={[
-                      {
-                        value: "ALL",
-                        label: `全部美团数据 (${batches.reduce((acc, b) => acc + b.totalCount, 0)})`,
-                      },
-                      ...batches.map((b) => ({
-                        value: b.id,
-                        label: `${b.fileName} (${b.matchedCount}/${b.totalCount})`,
-                      })),
-                    ]}
-                    placeholder="选择美团数据池"
+                    onChange={selectBatch}
+                    options={batches.map((b) => ({ value: b.id, label: b.fileName }))}
+                    placeholder="选择一份美团文件"
                     triggerClassName="h-8 rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 px-3 text-xs font-bold text-foreground hover:border-primary/40 focus:ring-2 focus:ring-primary/20 transition-all shadow-xs truncate"
                   />
                 </div>
               )}
 
               {/* 删除当前批次 */}
-              {activePlatform === "meituan" && currentBatchId !== "ALL" && (
+              {hasMeituanBatch && (
                 <button
                   onClick={handleDeleteBatch}
                   title="删除当前美团数据池"
@@ -1036,7 +1043,7 @@ export function MeituanMappingModal({
               )}
 
               {/* 采纳智能推荐 */}
-              {activePlatform === "meituan" && statusCounts.HAS_SUGGESTION > 0 && (
+              {hasMeituanBatch && statusCounts.HAS_SUGGESTION > 0 && (
                 <button
                   onClick={handleAcceptAllPageSuggestions}
                   title="采纳本页推荐美团ID"
@@ -1050,6 +1057,7 @@ export function MeituanMappingModal({
               {/* 刷新按钮 */}
               <button
                 onClick={() => fetchShopProducts()}
+                disabled={activePlatform === "meituan" && !hasMeituanBatch}
                 title="刷新商品列表"
                 className="h-8 w-8 flex shrink-0 items-center justify-center rounded-full border border-border dark:border-white/10 bg-white dark:bg-white/5 hover:bg-muted text-muted-foreground hover:text-foreground active:scale-95 transition-all shadow-xs cursor-pointer"
               >
@@ -1060,7 +1068,11 @@ export function MeituanMappingModal({
 
           {/* 3. 系统商品主列表与配对操作 */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-2.5 custom-scrollbar">
-            {isLoading && products.length === 0 ? (
+            {activePlatform === "meituan" && !hasMeituanBatch ? (
+              <p className="py-20 text-center text-sm text-muted-foreground">
+                {batches.length ? "选择一份美团导入文件后开始配对" : "请先导入一份美团商品表格"}
+              </p>
+            ) : isLoading && products.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-3">
                 <Loader2 className="h-7 w-7 animate-spin text-primary" />
                 <p className="text-xs font-bold">正在加载店铺商品与配对数据...</p>
@@ -1299,7 +1311,7 @@ export function MeituanMappingModal({
 
         {/* 全功能大图美团商品挑选弹窗 */}
         <MeituanProductSelectionModal
-          isOpen={Boolean(targetProductForPicker)}
+          isOpen={Boolean(targetProductForPicker) && (activePlatform !== "meituan" || hasMeituanBatch)}
           onClose={() => setTargetProductForPicker(null)}
           targetProduct={targetProductForPicker}
           batches={batches}
@@ -1309,6 +1321,7 @@ export function MeituanMappingModal({
           onSelect={(mItem) => {
             if (targetProductForPicker) {
               if (activePlatform === "meituan") {
+                if (mItem.batchId !== currentBatchId) return;
                 handleBindMeituan(targetProductForPicker, mItem);
               } else {
                 handleSavePlatformId(targetProductForPicker, mItem.meituanSkuId);
@@ -1325,9 +1338,8 @@ export function MeituanMappingModal({
           platform={activePlatform}
           platformLabel={activePlatformConfig.label}
           onSuccess={(newBatchId) => {
-            fetchBatches();
-            setCurrentBatchId(newBatchId);
-            fetchShopProducts();
+            selectBatch(newBatchId);
+            refreshMapping();
           }}
         />
 

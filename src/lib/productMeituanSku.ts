@@ -42,6 +42,13 @@ export function getPrimaryMeituanSkuId(meituanSkuIds: string[]) {
   return meituanSkuIds[0] || null;
 }
 
+export function isMeituanFileSkuId({ meituanSkuId, meituanSpuId }: { meituanSkuId: string; meituanSpuId?: string | null }) {
+  // 旧导入器为无 ID 行生成占位码，也曾为重复 ID 追加行级后缀。
+  if (/^mt_auto_\d+_[a-z0-9]{0,5}$/.test(meituanSkuId)) return false;
+  const duplicate = /^(.*)__\d+$/.exec(meituanSkuId);
+  return !duplicate || duplicate[1] !== meituanSpuId;
+}
+
 export async function findConflictingProductMeituanSkuIds(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -88,8 +95,10 @@ export async function replaceProductMeituanSkuMappings(
   tx: Prisma.TransactionClient,
   productId: string,
   userId: string | null | undefined,
-  meituanSkuIds: string[]
+  meituanSkuIds: string[],
+  batchId?: string
 ) {
+  const importScope = { platform: "meituan", ...(batchId ? { batchId, status: { not: "IGNORED" } } : {}) };
   // 先清理旧的映射
   await tx.productMeituanSku.deleteMany({
     where: { productId },
@@ -98,7 +107,7 @@ export async function replaceProductMeituanSkuMappings(
   if (!userId || meituanSkuIds.length === 0) {
     // 同时更新相关导入项的状态为 UNMATCHED
     await tx.meituanImportItem.updateMany({
-      where: { bindProductId: productId, platform: "meituan" },
+      where: { bindProductId: productId, ...importScope, ...(batchId ? { userId } : {}) },
       data: {
         bindProductId: null,
         status: "UNMATCHED",
@@ -121,7 +130,7 @@ export async function replaceProductMeituanSkuMappings(
   await tx.meituanImportItem.updateMany({
     where: {
       userId,
-      platform: "meituan",
+      ...importScope,
       meituanSkuId: { in: meituanSkuIds },
     },
     data: {
@@ -134,7 +143,7 @@ export async function replaceProductMeituanSkuMappings(
   await tx.meituanImportItem.updateMany({
     where: {
       userId,
-      platform: "meituan",
+      ...importScope,
       bindProductId: productId,
       meituanSkuId: { notIn: meituanSkuIds },
     },
