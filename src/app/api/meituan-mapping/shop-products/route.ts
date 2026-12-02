@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
 
     const result = await MeituanMappingService.getShopProductsWithMeituanMapping({
       userId: user.id,
+      isAdmin: user.role === "SUPER_ADMIN",
       shopId,
       batchId,
       platform,

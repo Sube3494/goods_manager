@@ -83,7 +83,7 @@ interface ShopProductWithMapping {
   taobaoSkuId?: string | null;
   doudianSkuId?: string | null;
   barcode?: string | null;
-  category: { id: string; name: string } | null;
+  category: { id: string | null; name: string } | null;
   meituanSkuMappings: MeituanMappingRecord[];
   boundCount: number;
   isBound: boolean;

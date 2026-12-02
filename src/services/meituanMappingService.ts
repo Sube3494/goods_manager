@@ -634,7 +634,8 @@ export class MeituanMappingService {
    * 【正向主体查询】获取系统店铺商品列表及各自的美团配对与推荐状态
    */
   static async getShopProductsWithMeituanMapping(params: {
-    userId?: string;
+    userId: string;
+    isAdmin?: boolean;
     shopId?: string;
     batchId?: string;
     platform?: string;
@@ -645,6 +646,7 @@ export class MeituanMappingService {
   }) {
     const {
       userId,
+      isAdmin = false,
       shopId,
       batchId,
       platform = "meituan",
@@ -656,61 +658,53 @@ export class MeituanMappingService {
 
     const storage = await getStorageStrategy();
 
-    // 1. 查询系统商品池（根据 shopId 关联 ShopProduct 或全局 Product）
-    const productWhere: any = {};
-    if (userId) {
-      productWhere.userId = userId;
-    }
-
-    if (shopId && shopId !== "ALL") {
-      productWhere.shopProducts = {
-        some: { shopId },
-      };
-    }
-
-    // 先限定账户和店铺；搜索在店铺独立字段合并后执行，避免主库字段与显示内容不一致。
-    const rawProducts = await prisma.product.findMany({
-      where: productWhere,
+    const shopProducts = await prisma.shopProduct.findMany({
+      where: {
+        deletedAt: null,
+        shop: { userId },
+        ...(shopId && shopId.toUpperCase() !== "ALL" ? { shopId } : {}),
+        ...(isAdmin ? {} : {
+          OR: [
+            { productId: null },
+            { product: { library: { authorizedUsers: { some: { id: userId } } } } },
+          ],
+        }),
+      },
       select: {
         id: true,
-        name: true,
         sku: true,
-        image: true,
+        jdSkuId: true,
+        meituanSkuId: true,
+        taobaoSkuId: true,
+        doudianSkuId: true,
+        productName: true,
+        productImage: true,
+        categoryId: true,
+        categoryName: true,
         costPrice: true,
         stock: true,
         specs: true,
-        category: {
-          select: { id: true, name: true },
-        },
-        shopProducts: {
-          where: {
-            ...(shopId && shopId !== "ALL" ? { shopId } : {}),
-            ...(userId ? { shop: { userId } } : {}),
-          },
+        product: {
           select: {
-            id: true,
-            shopId: true,
             sku: true,
-            jdSkuId: true,
-            meituanSkuId: true,
-            taobaoSkuId: true,
-            doudianSkuId: true,
-            productName: true,
-            productImage: true,
-          },
-        },
-        meituanSkuMappings: {
-          select: {
-            id: true,
-            meituanSkuId: true,
-            meituanSpuId: true,
-            meituanName: true,
-            meituanSpec: true,
-            createdAt: true,
+            name: true,
+            image: true,
+            specs: true,
+            category: { select: { id: true, name: true } },
+            meituanSkuMappings: {
+              select: {
+                id: true,
+                meituanSkuId: true,
+                meituanSpuId: true,
+                meituanName: true,
+                meituanSpec: true,
+                createdAt: true,
+              },
+            },
           },
         },
       },
-      orderBy: [{ sku: "asc" }, { createdAt: "desc" }],
+      orderBy: [{ sku: "asc" }, { createdAt: "desc" }, { id: "asc" }],
     });
 
     // 2. 获取美团候选池未绑定的项（用于智能推荐匹配）
@@ -753,32 +747,28 @@ export class MeituanMappingService {
     }
 
     // 3. 为每个系统商品计算美团绑定状态与智能推荐
-    type EnrichedProduct = Omit<typeof rawProducts[0], "image"> & {
-      image: string | null;
-      boundCount: number;
-      isBound: boolean;
-      suggestedMeituanItem?: {
-        id: string;
-        meituanSkuId: string;
-        name: string;
-        spec: string | null;
-        barcode: string | null;
-        price: number | null;
-        imageUrl: string | null;
-        reason: string;
-      } | null;
+    type SuggestedMeituanItem = {
+      id: string;
+      meituanSkuId: string;
+      name: string;
+      spec: string | null;
+      barcode: string | null;
+      price: number | null;
+      imageUrl: string | null;
+      reason: string;
     };
 
-    const enrichedProducts: EnrichedProduct[] = rawProducts.map((prod) => {
-      // 提取主图：优先使用店铺商品独立图，其次使用商品全局主图，并通过 storage.resolveUrl 转换为完整URL
-      const matchedShopProduct = shopId && shopId !== "ALL"
-        ? prod.shopProducts.find((sp) => sp.shopId === shopId)
-        : prod.shopProducts[0];
+    const enrichedProducts = shopProducts.map((shopProduct) => {
+      const { product } = shopProduct;
+      const name = shopProduct.productName || product?.name || "未命名商品";
+      const category = shopProduct.categoryName
+        ? { id: shopProduct.categoryId, name: shopProduct.categoryName }
+        : product?.category ?? null;
       // 店铺平台字段是配对依据，主商品映射包含其他店铺的历史 ID。
-      const meituanSkuMappings = normalizeMeituanSkuIds(matchedShopProduct?.meituanSkuId).map((skuId) => {
-        const metadata = prod.meituanSkuMappings.find((mapping) => mapping.meituanSkuId === skuId);
+      const meituanSkuMappings = normalizeMeituanSkuIds(shopProduct.meituanSkuId).map((skuId) => {
+        const metadata = product?.meituanSkuMappings.find((mapping) => mapping.meituanSkuId === skuId);
         return metadata || {
-          id: `${matchedShopProduct?.id}:${skuId}`,
+          id: `${shopProduct.id}:${skuId}`,
           meituanSkuId: skuId,
           meituanSpuId: null,
           meituanName: null,
@@ -786,23 +776,25 @@ export class MeituanMappingService {
           createdAt: new Date(0),
         };
       });
-      const platformId = platform === "jd" ? matchedShopProduct?.jdSkuId
-        : platform === "taobao" ? matchedShopProduct?.taobaoSkuId
-        : platform === "doudian" ? matchedShopProduct?.doudianSkuId
-        : matchedShopProduct?.meituanSkuId;
+      const platformId = platform === "jd" ? shopProduct.jdSkuId
+        : platform === "taobao" ? shopProduct.taobaoSkuId
+        : platform === "doudian" ? shopProduct.doudianSkuId
+        : shopProduct.meituanSkuId;
       const boundCount = platform === "meituan" ? meituanSkuMappings.length : platformId ? 1 : 0;
       const isBound = boundCount > 0;
-      const rawImage = matchedShopProduct?.productImage || prod.image || null;
+      const rawImage = shopProduct.productImage || product?.image || null;
       const resolvedImage = rawImage ? storage.resolveUrl(rawImage) : null;
 
-      let suggestedMeituanItem: EnrichedProduct["suggestedMeituanItem"] = null;
+      let suggestedMeituanItem: SuggestedMeituanItem | null = null;
 
       // 如果尚未绑定美团 ID，尝试从美团数据池匹配推荐
       if (!isBound && platform === "meituan") {
         // ① 提取商品 specs 中可能包含的条形码
-        const prodSpecs = (prod.specs as Record<string, any>) || {};
+        const shopSpecs = shopProduct.specs as Record<string, unknown> | null;
+        const productSpecs = product?.specs as Record<string, unknown> | null | undefined;
         const prodBarcode = String(
-          prodSpecs.barcode || prodSpecs.条形码 || prodSpecs.条码 || ""
+          shopSpecs?.barcode || shopSpecs?.条形码 || shopSpecs?.条码
+          || productSpecs?.barcode || productSpecs?.条形码 || productSpecs?.条码 || ""
         ).trim();
 
         if (prodBarcode && meituanByBarcode.has(prodBarcode)) {
@@ -821,7 +813,7 @@ export class MeituanMappingService {
 
         // ② 按商品名称精准匹配
         if (!suggestedMeituanItem) {
-          const normProdName = prod.name.replace(/\s+/g, "").toLowerCase();
+          const normProdName = name.replace(/\s+/g, "").toLowerCase();
           if (meituanByName.has(normProdName)) {
             const match = meituanByName.get(normProdName)!;
             suggestedMeituanItem = {
@@ -839,7 +831,7 @@ export class MeituanMappingService {
 
         // ③ 按名称包含关系模糊推荐
         if (!suggestedMeituanItem) {
-          const normProdName = prod.name.replace(/\s+/g, "").toLowerCase();
+          const normProdName = name.replace(/\s+/g, "").toLowerCase();
           if (normProdName.length >= 2) {
             const candidate = availableMeituanItems.find((m) => {
               if (m.status === "BOUND") return false;
@@ -865,16 +857,21 @@ export class MeituanMappingService {
       }
 
       return {
-        ...prod,
+        id: shopProduct.id,
+        name,
+        sku: product?.sku ?? null,
+        category,
+        costPrice: shopProduct.costPrice,
+        stock: shopProduct.stock,
         meituanSkuMappings,
         image: resolvedImage,
-        shopProductId: matchedShopProduct?.id || null,
-        shopSku: matchedShopProduct?.sku || null,
-        shopProductName: matchedShopProduct?.productName || null,
-        jdSkuId: matchedShopProduct?.jdSkuId || null,
-        meituanSkuId: matchedShopProduct?.meituanSkuId || null,
-        taobaoSkuId: matchedShopProduct?.taobaoSkuId || null,
-        doudianSkuId: matchedShopProduct?.doudianSkuId || null,
+        shopProductId: shopProduct.id,
+        shopSku: shopProduct.sku,
+        shopProductName: shopProduct.productName,
+        jdSkuId: shopProduct.jdSkuId,
+        meituanSkuId: shopProduct.meituanSkuId,
+        taobaoSkuId: shopProduct.taobaoSkuId,
+        doudianSkuId: shopProduct.doudianSkuId,
         boundCount,
         isBound,
         suggestedMeituanItem,
