@@ -39,7 +39,7 @@ type MediaDetails = {
 };
 
 type MediaButton = {
-  media_btn_show?: boolean | number;
+  media_btn_show?: boolean | number | string;
   media_button?: {
     btn_text?: string;
     btn_status?: string;
@@ -60,6 +60,34 @@ type MediaSlot = OrderReturnPhotoSlot & {
 const ORIGIN = "https://saas.maiyatian.com";
 const SAVE_ACTION = "order/saveOrderMediaMulti";
 const ajaxHeaders = { "x-requested-with": "XMLHttpRequest", referer: `${ORIGIN}/order/` };
+
+function isMediaButtonVisible(button?: MediaButton) {
+  return button?.media_btn_show === true || button?.media_btn_show === 1 || button?.media_btn_show === "1";
+}
+
+function canEditReturnPhotos(button?: MediaButton) {
+  return isMediaButtonVisible(button) && button?.media_button?.btn_status === "editable";
+}
+
+async function readMediaButton(cookie: string, sourceId: string) {
+  const result = await fetchMaiyatianJson<MediaResponse<MediaButton>>(
+    `/order/getMediaButton/?order_id=${encodeURIComponent(sourceId)}&f=json`,
+    cookie,
+    { headers: ajaxHeaders, signal: AbortSignal.timeout(8000), redirect: "error" },
+  );
+  return result.errno === 1 ? result.data : undefined;
+}
+
+export async function getMaiyatianReturnPhotoAvailability(userId: string, sourceId: string) {
+  const accounts = await getMaiyatianCookiesForUser(userId);
+  for (const { cookie } of accounts) {
+    const button = await readMediaButton(cookie, sourceId).catch(() => undefined);
+    if (canEditReturnPhotos(button)) {
+      return { editable: true, label: button?.media_button?.btn_text || "去实拍" };
+    }
+  }
+  return { editable: false };
+}
 
 function imageUrl(value: string, forPreview = false) {
   const url = new URL(value);
@@ -134,21 +162,20 @@ function readSlots(details: MediaDetails, editable: boolean): MediaSlot[] {
 async function readReturnPhotos(cookie: string, sourceId: string) {
   const query = `order_id=${encodeURIComponent(sourceId)}&f=json`;
   const init = { headers: ajaxHeaders, signal: AbortSignal.timeout(8000), redirect: "error" } as const;
-  const [media, button] = await Promise.all([
+  const [media, buttonDetails] = await Promise.all([
     fetchMaiyatianJson<MediaResponse<MediaDetails>>(`/order/getOrderMedia/?${query}`, cookie, init),
-    fetchMaiyatianJson<MediaResponse<MediaButton>>(`/order/getMediaButton/?${query}`, cookie, init).catch(() => null),
+    readMediaButton(cookie, sourceId).catch(() => undefined),
   ]);
   if (media.errno !== 1 || !media.data) return null;
 
-  const buttonDetails = button?.errno === 1 ? button.data : undefined;
   const state = buttonDetails?.media_button;
   const canSave = media.data.media_components?.some((component) =>
     component.footer?.buttons?.some((item) => item.action === SAVE_ACTION && !item.disabled));
-  const editable = Boolean(buttonDetails?.media_btn_show && state?.btn_status === "editable" && canSave);
+  const editable = canEditReturnPhotos(buttonDetails) && Boolean(canSave);
   const slots = readSlots(media.data, editable);
   const historyPhotos = readHistoryPhotos(media.data, slots);
   const view: OrderReturnPhotos = {
-    label: buttonDetails?.media_btn_show ? state?.btn_text || "实拍返图" : "实拍返图",
+    label: isMediaButtonVisible(buttonDetails) ? state?.btn_text || "实拍返图" : "实拍返图",
     message: state?.tips || media.data.remark || (!slots.length ? "这笔订单暂无实拍返图要求。" : ""),
     editable: slots.some((slot) => slot.editable),
     submitted: hasRecordedOrderReturnPhotos({ media_button: state, media_images: historyPhotos })
@@ -164,14 +191,18 @@ async function readReturnPhotos(cookie: string, sourceId: string) {
   return { cookie, slots, view };
 }
 
-export async function getMaiyatianReturnPhotos(userId: string, sourceId: string) {
+export async function getMaiyatianReturnPhotos(userId: string, sourceId: string, options?: { forEditing?: boolean }) {
   const accounts = await getMaiyatianCookiesForUser(userId);
   if (!accounts.length) throw new Error("请先配置并启用麦芽田账号");
 
   let available: Awaited<ReturnType<typeof readReturnPhotos>> = null;
   for (const { cookie } of accounts) {
     const result = await readReturnPhotos(cookie, sourceId).catch(() => null);
-    if (result?.slots.length || result?.view.submitted) return result;
+    if (result?.view.editable) return result;
+    if (result?.slots.length || result?.view.submitted) {
+      if (!options?.forEditing) return result;
+      available = result;
+    }
     available ??= result;
   }
   if (available) return available;

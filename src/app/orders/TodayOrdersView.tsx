@@ -65,7 +65,7 @@ import { DeliveryDispatchModal } from "@/components/Orders/DeliveryDispatchModal
 import { OrderExtraExpenseModal } from "@/components/Orders/OrderExtraExpenseModal";
 import { OrderReturnPhotosButton } from "@/components/Orders/OrderReturnPhotosButton";
 import { OrderActionButton as ActionButton } from "@/components/Orders/OrderActionButton";
-import { getOrderReturnPhotosUnavailableReason } from "@/lib/orderReturnPhotos";
+import { isMeituanReturnPhotoPlatform } from "@/lib/orderReturnPhotos";
 import { createOrderShortagePurchaseDraft, OrderPurchaseDraft, OrderShortageItem } from "@/lib/orderShortagePurchase";
 
 const CompactOrderRouteModal = dynamic(() => import("@/components/Orders/OrderRouteModal").then((module) => module.OrderRouteModal), { ssr: false });
@@ -239,7 +239,7 @@ function CompactTodayOrderCard({
   const riderAssigned = !deliveryCancelled && isAutoPickOrderRiderAssigned(order);
   const displayAsOfflineOrder = order.platform === "线下交易" || String(order.platform || "").toLowerCase() === "other";
   const showPlatformActions = !displayAsOfflineOrder && !readOnly;
-  const showReturnPhotos = showPlatformActions && !terminal && !getOrderReturnPhotosUnavailableReason(order);
+  const checkReturnPhotos = showPlatformActions && Boolean(order.sourceId) && isMeituanReturnPhotoPlatform(order.platform);
   const isLockedSubscribe = isLockedSubscribeOrder(order);
   const selfDeliveryActive = isAutoPickOrderSelfDeliveryActive(order);
   const cannotSelfDeliver = Boolean(actingId) || terminal || delivering || selfDeliveryActive || pickup || riderAssigned || isLockedSubscribe;
@@ -442,15 +442,16 @@ function CompactTodayOrderCard({
 
         {!readOnly || canExpandDetails ? (
           <div className="rounded-b-[24px] border-t border-black/6 bg-black/[0.012] px-4 py-2 dark:border-white/8 dark:bg-white/[0.018]">
-            <div className={`flex items-center justify-end gap-1.5 ${showReturnPhotos ? "flex-wrap" : "flex-nowrap"}`}>
+            <div className={`flex items-center justify-end gap-1.5 ${checkReturnPhotos ? "flex-wrap" : "flex-nowrap"}`}>
             <AutoCompleteStatusBadge
               order={order}
               pickup={pickup}
               compact
               className="mr-auto h-6 max-w-[calc(100%_-_8.75rem)] gap-1 px-2 text-[10px] sm:h-6 sm:px-2 sm:text-[10px]"
             />
-            {showPlatformActions && !deleted && !completed ? (
-              <div className="flex shrink-0 items-center gap-1.5">
+            {(showPlatformActions && !deleted && !completed) || checkReturnPhotos ? (
+              <div className="relative flex shrink-0 items-center gap-1.5 empty:hidden">
+                {showPlatformActions && !deleted && !completed && (
                 <ActionButton
                   label="叫配送"
                   icon={<Navigation size={12} />}
@@ -459,7 +460,10 @@ function CompactTodayOrderCard({
                   title={isLockedSubscribe ? "预约单尚未到达配送时间，不能发起配送" : delivering || selfDeliveryActive ? "订单已有配送任务，不能重复呼叫配送" : "选择第三方运力并呼叫配送"}
                   iconOnly
                 />
-                {showReturnPhotos && <OrderReturnPhotosButton orderId={order.id} compact />}
+                )}
+                {checkReturnPhotos && (
+                  <OrderReturnPhotosButton orderId={order.id} orderVersion={`${order.status}:${order.lastSyncedAt ?? ""}`} compact />
+                )}
               </div>
             ) : null}
             {showPlatformActions && !deleted && !completed && !order.isSubscribe && !isLockedSubscribe ? (

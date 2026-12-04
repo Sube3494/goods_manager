@@ -68,7 +68,7 @@ import { getCustomerMemoryPlatform } from "@/lib/customerMemory";
 import { CourierPhotosViewer } from "@/components/Orders/CourierPhotosViewer";
 import { OrderReturnPhotosButton } from "@/components/Orders/OrderReturnPhotosButton";
 import { OrderActionButton as ActionButton } from "@/components/Orders/OrderActionButton";
-import { getOrderReturnPhotosUnavailableReason, hasRecordedOrderReturnPhotos, isMeituanReturnPhotoPlatform } from "@/lib/orderReturnPhotos";
+import { hasRecordedOrderReturnPhotos, isMeituanReturnPhotoPlatform } from "@/lib/orderReturnPhotos";
 
 export function createDefaultSelfDeliveryTiming() {
   return {
@@ -4627,8 +4627,8 @@ export const OrderCard = memo(function OrderCard({
             ) : null}
             {showPlatformActions && !readOnly && (
               <>
-                {!deleted && !completed ? (
-                  <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                <div className="relative flex shrink-0 items-center gap-1.5 empty:hidden sm:gap-2">
+                  {!deleted && !completed && (
                     <ActionButton
                       label="叫配送"
                       title={isLockedSubscribe ? "预约单尚未到达配送时间，不能发起配送" : delivering || selfDeliveryActive ? "订单已有配送任务，不能重复呼叫配送" : "选择第三方运力并呼叫配送"}
@@ -4637,11 +4637,11 @@ export const OrderCard = memo(function OrderCard({
                       disabled={cannotSelfDeliver || selfDeliveryQueued || selfDeliveryRunning}
                       mobileIconOnly
                     />
-                    {!terminal && !getOrderReturnPhotosUnavailableReason(order) && (
-                      <OrderReturnPhotosButton orderId={order.id} />
-                    )}
-                  </div>
-                ) : null}
+                  )}
+                  {order.sourceId && isMeituanReturnPhotoPlatform(order.platform) && (
+                    <OrderReturnPhotosButton orderId={order.id} orderVersion={`${order.status}:${order.lastSyncedAt ?? ""}`} />
+                  )}
+                </div>
                 <ActionButton
                   label="同步"
                   title={deleted ? "订单已删除，不能同步" : "从平台重新同步最新订单状态"}

@@ -16,8 +16,60 @@ import {
 
 type Preview = { url: string; file: File } | { url: string; originalIndex: number };
 
-export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = false, recorded = false }: {
+function useReturnPhotoAvailability(endpoint: string, orderVersion: string, enabled: boolean) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [state, setState] = useState<{ orderVersion: string; editable: boolean; label?: string } | null>(null);
+
+  useEffect(() => {
+    if (!enabled || !anchor.current) return;
+    const controller = new AbortController();
+    let visible = false;
+    let checking = false;
+
+    async function refresh() {
+      if (!visible || document.hidden || checking) return;
+      checking = true;
+      try {
+        const response = await fetch(`${endpoint}?availability=1`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const result = response.ok ? await response.json() : null;
+        if (!controller.signal.aborted) {
+          setState({ orderVersion, editable: result?.editable === true, label: result?.label });
+        }
+      } catch {
+        if (!controller.signal.aborted) setState({ orderVersion, editable: false });
+      } finally {
+        checking = false;
+      }
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) void refresh();
+    });
+    observer.observe(anchor.current);
+    const interval = window.setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      observer.disconnect();
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [enabled, endpoint, orderVersion]);
+
+  return {
+    anchor,
+    availability: state?.orderVersion === orderVersion ? state : null,
+    updateAvailability: (editable: boolean, label?: string) => setState({ orderVersion, editable, label }),
+  };
+}
+
+export function OrderReturnPhotosButton({ orderId, orderVersion = "", compact = false, readOnly = false, recorded = false }: {
   orderId: string;
+  orderVersion?: string;
   compact?: boolean;
   readOnly?: boolean;
   recorded?: boolean;
@@ -26,7 +78,6 @@ export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = f
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<OrderReturnPhotos | null>(null);
   const [draft, setDraft] = useState<Preview[][]>([]);
-  const [label, setLabel] = useState("去实拍");
   const [submitted, setSubmitted] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -35,6 +86,8 @@ export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = f
   const previews = useRef(new Set<string>());
   const loadRequest = useRef<AbortController | null>(null);
   const endpoint = `/api/orders/${encodeURIComponent(orderId)}/return-photos`;
+  const { anchor, availability, updateAvailability } = useReturnPhotoAvailability(endpoint, orderVersion, !readOnly);
+  const canShowTrigger = readOnly || availability?.editable;
 
   useEffect(() => {
     const urls = previews.current;
@@ -52,7 +105,7 @@ export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = f
     setDraft(next?.slots.map((slot) =>
       slot.photos.map((url, originalIndex) => ({ url, originalIndex }))) ?? []);
     if (next) setSubmitted(next.submitted);
-    if (next?.submitted || next?.editable) setLabel(next.label);
+    if (next && !readOnly) updateAvailability(next.editable, next.label);
   }
 
   async function loadPhotos() {
@@ -152,7 +205,7 @@ export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = f
         setError(data.error || "实拍返图失败");
         return;
       }
-      setLabel("已返图");
+      if (!data.view) updateAvailability(false);
       applyView(data.view ?? null);
       setOpen(false);
       showToast("实拍图已提交给麦芽田", "success");
@@ -165,7 +218,7 @@ export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = f
     }
   }
 
-  const locked = loading || saving || needsRefresh;
+  const locked = loading || saving || needsRefresh || (!readOnly && !availability?.editable);
   const canSubmit = !readOnly && view?.editable;
   const photoCount = new Set(view ? [...view.slots.flatMap((slot) => slot.photos), ...view.historyPhotos] : []).size;
   const returnStatus = view?.submitted
@@ -174,7 +227,7 @@ export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = f
   const visibleSlots = view?.slots.flatMap((slot, index) =>
     readOnly && !slot.photos.length ? [] : [{ slot, index }]) ?? [];
 
-  return (
+  const dialog = (
     <Dialog open={open} onOpenChange={(next) => {
       if (saving) return;
       setOpen(next);
@@ -186,14 +239,14 @@ export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = f
         applyView(null);
       }
     }}>
-      <DialogTrigger asChild>
+      {canShowTrigger && <DialogTrigger asChild>
         <OrderActionButton
           icon={<Camera aria-hidden="true" size={compact ? 12 : 14} />}
-          label={readOnly ? ((submitted ?? recorded) ? "已返图 · 查看实拍" : "查看实拍") : label}
+          label={readOnly ? ((submitted ?? recorded) ? "已返图 · 查看实拍" : "查看实拍") : availability?.label || "去实拍"}
           iconOnly={compact}
           mobileIconOnly={!readOnly}
         />
-      </DialogTrigger>
+      </DialogTrigger>}
       <DialogContent
         showCloseButton={!saving}
         overlayClassName="z-[90010] bg-black/55 backdrop-blur-[2px]"
@@ -319,5 +372,12 @@ export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = f
         </div>
       </DialogContent>
     </Dialog>
+  );
+
+  return (
+    <>
+      {!readOnly && <span ref={anchor} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 size-px" />}
+      {(canShowTrigger || open) && dialog}
+    </>
   );
 }

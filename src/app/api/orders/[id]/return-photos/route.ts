@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthorizedUser, getAuthorizedUserAny } from "@/lib/auth";
-import { getMaiyatianReturnPhotos, getRecordedOrderReturnPhotos, saveMaiyatianReturnPhotos } from "@/lib/maiyatianReturnPhotos";
+import {
+  getMaiyatianReturnPhotoAvailability,
+  getMaiyatianReturnPhotos,
+  getRecordedOrderReturnPhotos,
+  saveMaiyatianReturnPhotos,
+} from "@/lib/maiyatianReturnPhotos";
 import { hasAdminAccess } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import {
-  getOrderReturnPhotosUnavailableReason,
   isMeituanReturnPhotoPlatform,
   RETURN_PHOTO_MAX_BATCH_BYTES,
   RETURN_PHOTO_MAX_BATCH_LABEL,
@@ -31,7 +35,7 @@ async function getOrder({ params }: Context, write: boolean) {
   const { id } = await params;
   const order = await prisma.autoPickOrder.findFirst({
     where: { id, ...(hasAdminAccess(session, "members:orders") ? {} : { userId: session.id }) },
-    select: { userId: true, sourceId: true, platform: true, status: true, actualPaid: true, delivery: true, rawPayload: true },
+    select: { userId: true, sourceId: true, platform: true, rawPayload: true },
   });
   if (!order) return errorResponse("订单不存在或无权查看", 404);
   if (!isMeituanReturnPhotoPlatform(order.platform) || !order.sourceId.trim()) {
@@ -62,19 +66,21 @@ async function isPhoto(file: File) {
   }
 }
 
-export async function GET(_: NextRequest, context: Context) {
-  const order = await getOrder(context, false);
+export async function GET(request: NextRequest, context: Context) {
+  const availabilityOnly = request.nextUrl.searchParams.get("availability") === "1";
+  const order = await getOrder(context, availabilityOnly);
   if (order instanceof NextResponse) return order;
+
+  if (availabilityOnly) {
+    const availability = await getMaiyatianReturnPhotoAvailability(order.userId, order.sourceId)
+      .catch(() => ({ editable: false }));
+    return NextResponse.json(availability, { headers: privateHeaders });
+  }
 
   try {
     const { view } = await getMaiyatianReturnPhotos(order.userId, order.sourceId);
-    if (getOrderReturnPhotosUnavailableReason(order)) {
-      const recorded = !view.submitted ? getRecordedOrderReturnPhotos(order.rawPayload) : null;
-      if (recorded) return NextResponse.json(recorded, { headers: privateHeaders });
-      view.editable = false;
-      view.slots.forEach((slot) => { slot.editable = false; });
-    }
-    return NextResponse.json(view, { headers: privateHeaders });
+    const recorded = !view.editable && !view.submitted ? getRecordedOrderReturnPhotos(order.rawPayload) : null;
+    return NextResponse.json(recorded ?? view, { headers: privateHeaders });
   } catch (error) {
     const recorded = getRecordedOrderReturnPhotos(order.rawPayload);
     if (recorded) return NextResponse.json(recorded, { headers: privateHeaders });
@@ -85,8 +91,6 @@ export async function GET(_: NextRequest, context: Context) {
 export async function POST(request: NextRequest, context: Context) {
   const order = await getOrder(context, true);
   if (order instanceof NextResponse) return order;
-  const unavailable = getOrderReturnPhotosUnavailableReason(order);
-  if (unavailable) return errorResponse(unavailable, 409);
   if (Number(request.headers.get("content-length")) > MAX_UPLOAD_SIZE_BYTES) {
     return errorResponse(`本次上传图片不能超过 ${RETURN_PHOTO_MAX_BATCH_LABEL}`, 413);
   }
@@ -106,8 +110,11 @@ export async function POST(request: NextRequest, context: Context) {
   }
 
   try {
-    const current = await getMaiyatianReturnPhotos(order.userId, order.sourceId);
-    if (!current.view.editable || current.view.version !== form.get("version")) {
+    const current = await getMaiyatianReturnPhotos(order.userId, order.sourceId, { forEditing: true });
+    if (!current.view.editable) {
+      return errorResponse("麦芽田当前未开放实拍返图", 409, true);
+    }
+    if (current.view.version !== form.get("version")) {
       return errorResponse("返图规则或状态已更新，请刷新后重新选择图片", 409, true);
     }
 
