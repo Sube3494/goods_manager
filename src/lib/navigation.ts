@@ -3,16 +3,16 @@ import { AdminCapability, Permission, hasAdminAccess } from "./permissions";
 
 export type NavSectionKey =
   | "overview"
-  | "orders"
   | "catalog"
+  | "orders"
   | "supply"
   | "finance"
   | "management";
 
 export const navSections: ReadonlyArray<{ key: NavSectionKey; label: string }> = [
   { key: "overview", label: "概览洞察" },
-  { key: "orders", label: "订单履约" },
   { key: "catalog", label: "商品货盘" },
+  { key: "orders", label: "订单履约" },
   { key: "supply", label: "采购仓储" },
   { key: "finance", label: "财务门店" },
   { key: "management", label: "系统管理" },
@@ -36,6 +36,13 @@ export const navItems: NavItem[] = [
   { name: "概览", href: "/", icon: LayoutDashboard, adminOnly: true, permission: "dashboard:read", description: "仓储总览与快捷入口", section: "overview" },
   { name: "营销分析", href: "/marketing-analysis", icon: ChartNoAxesCombined, adminOnly: true, permission: "marketing:read", description: "渠道、店铺与客户营销洞察", section: "overview" },
 
+  // 商品货盘
+  { name: "商品管理", href: "/goods", icon: Package, adminOnly: true, superAdminOnly: true, permission: "product:read", description: "商品档案与库存查询", section: "catalog" },
+  { name: "店铺商品", href: "/shop-goods", icon: Store, adminOnly: true, permission: "product:read", description: "按店铺管理经营商品清单", section: "catalog" },
+  { name: "保质期管理", href: "/shelf-life", icon: Clock, adminOnly: true, permission: "shelf_life:read", description: "批次台账与临期预警", section: "catalog" },
+  { name: "分类管理", href: "/categories", icon: Layers, adminOnly: true, permission: "category:manage", description: "维护商品分类结构", section: "catalog" },
+  { name: "实物相册", href: "/gallery", icon: Camera, permission: ["gallery:upload", "gallery:download", "gallery:share", "gallery:copy"], description: "商品实拍与公共素材", section: "catalog" },
+
   // 订单履约
   { name: "订单管理", href: "/orders", icon: ShoppingCart, adminOnly: true, permission: "order:manage", description: "接收自动推单并处理配送动作", section: "orders" },
   {
@@ -48,13 +55,6 @@ export const navItems: NavItem[] = [
     section: "orders",
   },
   { name: "智能调货", href: "/distance-calc", icon: Navigation2, permission: "logistics:manage", description: "地图测距与最优配送方案", section: "orders" },
-
-  // 商品货盘
-  { name: "商品管理", href: "/goods", icon: Package, adminOnly: true, superAdminOnly: true, permission: "product:read", description: "商品档案与库存查询", section: "catalog" },
-  { name: "店铺商品", href: "/shop-goods", icon: Store, adminOnly: true, permission: "product:read", description: "按店铺管理经营商品清单", section: "catalog" },
-  { name: "保质期管理", href: "/shelf-life", icon: Clock, adminOnly: true, permission: "shelf_life:read", description: "批次台账与临期预警", section: "catalog" },
-  { name: "分类管理", href: "/categories", icon: Layers, adminOnly: true, permission: "category:manage", description: "维护商品分类结构", section: "catalog" },
-  { name: "实物相册", href: "/gallery", icon: Camera, permission: ["gallery:upload", "gallery:download", "gallery:share", "gallery:copy"], description: "商品实拍与公共素材", section: "catalog" },
 
   // 采购仓储
   { name: "采购管理", href: "/purchases", icon: ShoppingCart, adminOnly: true, permission: "purchase:manage", description: "日常采购与到货记录", section: "supply" },

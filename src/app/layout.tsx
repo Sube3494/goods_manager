@@ -9,12 +9,27 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Noto_Sans_SC, JetBrains_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { UserProvider } from "@/hooks/useUser";
 
-const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const notoSansSC = Noto_Sans_SC({
+  subsets: ["latin"],
+  variable: "--font-noto-sans-sc",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "PickNote",
@@ -36,7 +51,12 @@ export default function RootLayout({
     <html
       lang="zh-CN"
       suppressHydrationWarning
-      className={cn("font-sans", geistSans.variable, geistMono.variable)}
+      className={cn(
+        "font-sans",
+        inter.variable,
+        notoSansSC.variable,
+        jetbrainsMono.variable
+      )}
     >
       <body
         className={`font-sans antialiased`}

@@ -7,7 +7,7 @@ import { LogOut, LogIn, Crown, Shield, ChevronRight } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useUser } from "@/hooks/useUser";
 import md5 from "blueimp-md5";
 
@@ -25,15 +25,6 @@ export function Sidebar({ onClose, isOpen, isCollapsed, onToggleCollapse }: Side
   const pathname = usePathname();
   const { showToast } = useToast();
   const { user, isLoading } = useUser();
-  const navContainerRef = useRef<HTMLDivElement | null>(null);
-  const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
-  const [activeIndicator, setActiveIndicator] = useState<{ top: number; left: number; width: number; height: number; opacity: number }>({
-    top: 0,
-    left: 0,
-    width: 0,
-    height: 0,
-    opacity: 0,
-  });
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -79,82 +70,6 @@ export function Sidebar({ onClose, isOpen, isCollapsed, onToggleCollapse }: Side
     }
   };
 
-  useEffect(() => {
-    const updateIndicator = () => {
-      const container = navContainerRef.current;
-      if (!container) return;
-
-      const activeItem = activeNavItem;
-      if (!activeItem) {
-        setActiveIndicator((prev) => ({ ...prev, opacity: 0 }));
-        return;
-      }
-
-      const sectionKey = activeItem.section || "overview";
-      if (!isCollapsed && collapsedSections[sectionKey]) {
-        setActiveIndicator((prev) => ({ ...prev, opacity: 0 }));
-        return;
-      }
-
-      const target = itemRefs.current[activeItem.href];
-      if (!target) return;
-
-      const containerRect = container.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      if (targetRect.height < 8) {
-        setActiveIndicator((prev) => ({ ...prev, opacity: 0 }));
-        return;
-      }
-
-      const nextIndicator = {
-        top: targetRect.top - containerRect.top + container.scrollTop,
-        left: targetRect.left - containerRect.left + container.scrollLeft,
-        width: targetRect.width,
-        height: targetRect.height,
-        opacity: 1,
-      };
-
-      setActiveIndicator((prev) => {
-        if (
-          prev.top === nextIndicator.top &&
-          prev.left === nextIndicator.left &&
-          prev.width === nextIndicator.width &&
-          prev.height === nextIndicator.height &&
-          prev.opacity === nextIndicator.opacity
-        ) {
-          return prev;
-        }
-        return nextIndicator;
-      });
-    };
-
-    updateIndicator();
-    window.addEventListener("resize", updateIndicator);
-
-    const frameId = window.requestAnimationFrame(updateIndicator);
-    const settleTimer = window.setTimeout(updateIndicator, 260);
-    const collapseSettleTimer = window.setTimeout(updateIndicator, 340);
-
-    let resizeObserver: ResizeObserver | null = null;
-    const container = navContainerRef.current;
-    const activeHref = activeNavItem?.href;
-    const activeTarget = activeHref ? itemRefs.current[activeHref] : null;
-
-    if (typeof ResizeObserver !== "undefined") {
-      resizeObserver = new ResizeObserver(() => updateIndicator());
-      if (container) resizeObserver.observe(container);
-      if (activeTarget) resizeObserver.observe(activeTarget);
-    }
-
-    return () => {
-      window.removeEventListener("resize", updateIndicator);
-      window.cancelAnimationFrame(frameId);
-      window.clearTimeout(settleTimer);
-      window.clearTimeout(collapseSettleTimer);
-      resizeObserver?.disconnect();
-    };
-  }, [activeNavItem, isCollapsed, collapsedSections, visibleNavItems]);
-
   if (isLoading) return null; // Or a skeleton
   if (pathname === "/login") return null;
 
@@ -170,7 +85,7 @@ export function Sidebar({ onClose, isOpen, isCollapsed, onToggleCollapse }: Side
       />
 
       <aside className={cn(
-        "fixed inset-y-0 left-0 z-50 h-dynamic-screen bg-sidebar/98 backdrop-blur-xl text-sidebar-foreground border-r border-sidebar-border transition-all duration-300 ease-in-out lg:translate-x-0 outline-none group/sidebar",
+        "fixed inset-y-0 left-0 z-50 h-dynamic-screen bg-sidebar/98 backdrop-blur-xl text-sidebar-foreground border-r border-sidebar-border transition-[width,transform] duration-200 ease-out lg:translate-x-0 outline-none group/sidebar",
         isCollapsed ? "w-[68px]" : "w-[260px]",
         isOpen ? "translate-x-0" : "-translate-x-full"
       )}>
@@ -209,12 +124,7 @@ export function Sidebar({ onClose, isOpen, isCollapsed, onToggleCollapse }: Side
           </div>
           
 
-          <div ref={navContainerRef} className="flex-1 px-2.5 py-4 space-y-4 overflow-y-auto no-scrollbar scroll-smooth relative">
-            <motion.div
-              className="pointer-events-none absolute rounded-xl bg-primary shadow-lg shadow-primary/20"
-              animate={activeIndicator}
-              transition={{ type: "spring", stiffness: 380, damping: 30 }}
-            />
+          <div className="flex-1 px-3 py-4 space-y-4 overflow-y-auto no-scrollbar scroll-smooth relative">
               {navSections.map((section) => {
                 const sectionItems = visibleNavItems.filter((item) => (item.section || "overview") === section.key);
                 if (sectionItems.length === 0) return null;
@@ -240,7 +150,7 @@ export function Sidebar({ onClose, isOpen, isCollapsed, onToggleCollapse }: Side
 
                     <div
                       className={cn(
-                        "grid transition-all duration-200 ease-in-out",
+                        "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
                         isSectionOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
                       )}
                     >
@@ -251,22 +161,28 @@ export function Sidebar({ onClose, isOpen, isCollapsed, onToggleCollapse }: Side
                             return (
                               <Link
                                 key={item.name}
-                                ref={(node) => {
-                                  itemRefs.current[item.href] = node;
-                                }}
                                 href={item.href}
                                 prefetch={false}
                                 onClick={onClose}
                                 aria-current={isActive ? "page" : undefined}
                                 title={isCollapsed ? item.name : undefined}
                                 className={cn(
-                                  "relative z-10 group flex items-center rounded-xl text-sm font-medium transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-                                  isCollapsed ? "justify-center h-10 w-10 mx-auto" : "gap-3 px-3 h-10",
+                                  "relative z-10 group flex w-full items-center h-10 px-3 gap-3 rounded-xl text-sm font-medium overflow-hidden transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                                   isActive
                                     ? "text-primary-foreground"
                                     : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                                 )}
                               >
+                                {isActive &&
+                                  (isSectionOpen ? (
+                                    <motion.span
+                                      layoutId="sidebar-active-pill"
+                                      transition={{ type: "spring", stiffness: 500, damping: 38, mass: 0.7 }}
+                                      className="pointer-events-none absolute inset-0 rounded-xl bg-primary shadow-sm shadow-primary/20"
+                                    />
+                                  ) : (
+                                    <span className="pointer-events-none absolute inset-0 rounded-xl bg-primary shadow-sm shadow-primary/20" />
+                                  ))}
                                 <item.icon
                                   className={cn(
                                     "relative z-10 h-[18px] w-[18px] shrink-0 transition-colors",

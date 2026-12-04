@@ -105,7 +105,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
         )}
         
         <div className={cn(
-            "flex-1 flex flex-col min-w-0 min-h-dynamic-screen relative z-10 w-full bg-background transition-all duration-300 ease-in-out",
+            "flex-1 flex flex-col min-w-0 min-h-dynamic-screen relative z-10 w-full bg-background transition-[padding] duration-200 ease-out",
             showSidebar ? (isCollapsed ? "lg:pl-[68px]" : "lg:pl-[260px]") : "pl-0"
         )}>
             {!isFullScreenPage && (
