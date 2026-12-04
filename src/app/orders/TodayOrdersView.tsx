@@ -64,6 +64,8 @@ import { isRematchReturnReason } from "@/lib/outboundReturnMeta";
 import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from "framer-motion";
 import { DeliveryDispatchModal } from "@/components/Orders/DeliveryDispatchModal";
 import { OrderExtraExpenseModal } from "@/components/Orders/OrderExtraExpenseModal";
+import { OrderReturnPhotosButton } from "@/components/Orders/OrderReturnPhotosButton";
+import { getOrderReturnPhotosUnavailableReason } from "@/lib/orderReturnPhotos";
 import { createOrderShortagePurchaseDraft, OrderPurchaseDraft, OrderShortageItem } from "@/lib/orderShortagePurchase";
 
 const CompactOrderRouteModal = dynamic(() => import("@/components/Orders/OrderRouteModal").then((module) => module.OrderRouteModal), { ssr: false });
@@ -237,6 +239,7 @@ function CompactTodayOrderCard({
   const riderAssigned = !deliveryCancelled && isAutoPickOrderRiderAssigned(order);
   const displayAsOfflineOrder = order.platform === "线下交易" || String(order.platform || "").toLowerCase() === "other";
   const showPlatformActions = !displayAsOfflineOrder && !readOnly;
+  const showReturnPhotos = showPlatformActions && !terminal && !getOrderReturnPhotosUnavailableReason(order);
   const isLockedSubscribe = isLockedSubscribeOrder(order);
   const selfDeliveryActive = isAutoPickOrderSelfDeliveryActive(order);
   const cannotSelfDeliver = Boolean(actingId) || terminal || delivering || selfDeliveryActive || pickup || riderAssigned || isLockedSubscribe;
@@ -439,7 +442,7 @@ function CompactTodayOrderCard({
 
         {!readOnly || canExpandDetails ? (
           <div className="rounded-b-[24px] border-t border-black/6 bg-black/[0.012] px-4 py-2 dark:border-white/8 dark:bg-white/[0.018]">
-            <div className="flex flex-nowrap items-center justify-end gap-1.5">
+            <div className={`flex items-center justify-end gap-1.5 ${showReturnPhotos ? "flex-wrap" : "flex-nowrap"}`}>
             <AutoCompleteStatusBadge
               order={order}
               pickup={pickup}
@@ -447,14 +450,17 @@ function CompactTodayOrderCard({
               className="mr-auto h-6 max-w-[calc(100%_-_8.75rem)] gap-1 px-2 text-[10px] sm:h-6 sm:px-2 sm:text-[10px]"
             />
             {showPlatformActions && !deleted && !completed ? (
-              <ActionButton
-                label="叫配送"
-                icon={<Navigation size={12} />}
-                onClick={() => onRunAction("dispatch-delivery")}
-                disabled={cannotSelfDeliver || selfDeliveryQueued || selfDeliveryRunning}
-                title={isLockedSubscribe ? "预约单尚未到达配送时间，不能发起配送" : delivering || selfDeliveryActive ? "订单已有配送任务，不能重复呼叫配送" : "选择第三方运力并呼叫配送"}
-                iconOnly
-              />
+              <div className="flex shrink-0 items-center gap-1.5">
+                <ActionButton
+                  label="叫配送"
+                  icon={<Navigation size={12} />}
+                  onClick={() => onRunAction("dispatch-delivery")}
+                  disabled={cannotSelfDeliver || selfDeliveryQueued || selfDeliveryRunning}
+                  title={isLockedSubscribe ? "预约单尚未到达配送时间，不能发起配送" : delivering || selfDeliveryActive ? "订单已有配送任务，不能重复呼叫配送" : "选择第三方运力并呼叫配送"}
+                  iconOnly
+                />
+                {showReturnPhotos && <OrderReturnPhotosButton orderId={order.id} compact />}
+              </div>
             ) : null}
             {showPlatformActions && !deleted && !completed && !order.isSubscribe && !isLockedSubscribe ? (
               <ActionButton
@@ -1348,7 +1354,7 @@ export function TodayOrdersView({
     if (!detailOrderId) return;
     const previousOverflow = document.body.style.overflow;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDetailOrderId(null);
+      if (event.key === "Escape" && !event.defaultPrevented) setDetailOrderId(null);
     };
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);

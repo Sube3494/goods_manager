@@ -2309,7 +2309,7 @@ function parseMaiyatianShopRows(html: string, cityCode?: string, cityName?: stri
   return shops;
 }
 
-async function fetchMaiyatianHtml(pathname: string, cookie: string) {
+export async function fetchMaiyatianHtml(pathname: string, cookie: string) {
   const response = await fetch(`${MAIYATIAN_BASE_URL}${pathname}`, {
     method: "GET",
     headers: {
@@ -2346,7 +2346,7 @@ async function fetchMaiyatianText(pathname: string, cookie: string, init?: Reque
   return text;
 }
 
-async function fetchMaiyatianJson<T>(pathname: string, cookie: string, init?: RequestInit): Promise<T> {
+export async function fetchMaiyatianJson<T>(pathname: string, cookie: string, init?: RequestInit): Promise<T> {
   const text = await fetchMaiyatianText(pathname, cookie, init);
   try {
     return JSON.parse(text) as T;

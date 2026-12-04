@@ -66,6 +66,8 @@ const CustomerHistoryModal = dynamic(() => import("@/components/Orders/CustomerH
 import { extractCustomerPhoneTail } from "@/lib/customerPhoneTail";
 import { getCustomerMemoryPlatform } from "@/lib/customerMemory";
 import { CourierPhotosViewer } from "@/components/Orders/CourierPhotosViewer";
+import { OrderReturnPhotosButton } from "@/components/Orders/OrderReturnPhotosButton";
+import { getOrderReturnPhotosUnavailableReason } from "@/lib/orderReturnPhotos";
 
 export function createDefaultSelfDeliveryTiming() {
   return {
@@ -4668,14 +4670,19 @@ export const OrderCard = memo(function OrderCard({
             {showPlatformActions && !readOnly && (
               <>
                 {!deleted && !completed ? (
-                  <ActionButton
-                    label="叫配送"
-                    title={isLockedSubscribe ? "预约单尚未到达配送时间，不能发起配送" : delivering || selfDeliveryActive ? "订单已有配送任务，不能重复呼叫配送" : "选择第三方运力并呼叫配送"}
-                    icon={<Navigation size={14} />}
-                    onClick={() => onRunAction(order.id, "dispatch-delivery")}
-                    disabled={cannotSelfDeliver || selfDeliveryQueued || selfDeliveryRunning}
-                    mobileIconOnly
-                  />
+                  <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                    <ActionButton
+                      label="叫配送"
+                      title={isLockedSubscribe ? "预约单尚未到达配送时间，不能发起配送" : delivering || selfDeliveryActive ? "订单已有配送任务，不能重复呼叫配送" : "选择第三方运力并呼叫配送"}
+                      icon={<Navigation size={14} />}
+                      onClick={() => onRunAction(order.id, "dispatch-delivery")}
+                      disabled={cannotSelfDeliver || selfDeliveryQueued || selfDeliveryRunning}
+                      mobileIconOnly
+                    />
+                    {!terminal && !getOrderReturnPhotosUnavailableReason(order) && (
+                      <OrderReturnPhotosButton orderId={order.id} />
+                    )}
+                  </div>
                 ) : null}
                 <ActionButton
                   label="同步"
