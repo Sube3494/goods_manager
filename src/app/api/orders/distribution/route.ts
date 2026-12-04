@@ -3,7 +3,9 @@ import prisma from "@/lib/prisma";
 import { getAuthorizedUser } from "@/lib/auth";
 import { parseAsShanghaiTime } from "@/lib/dateUtils";
 import { isAddressDisabled, getAddressDetail } from "@/lib/addressBook";
-import { Prisma } from "@prisma/client";
+import { Prisma, type AutoPickOrderItem } from "@prisma/client";
+import { isManualDeliveryPlaceholderOrderItem, isOrderItemIgnoredOutbound, readManualMatchedProduct } from "@/lib/orderItemMatch";
+import { getStorageStrategy } from "@/lib/storage";
 import {
   readShopNameFromRawPayload,
   readShopAddressFromRawPayload,
@@ -39,6 +41,34 @@ function readMainSystemSelfDeliveryFlag(rawPayload: unknown): boolean {
     return false;
   }
   return Boolean((marker as Record<string, unknown>).triggered);
+}
+
+function getDistributionItems(
+  item: Pick<AutoPickOrderItem, "productName" | "quantity" | "thumb" | "productNo" | "rawPayload">,
+  platform: string,
+) {
+  if (isOrderItemIgnoredOutbound(item)) return [];
+
+  const matched = readManualMatchedProduct(item.rawPayload);
+  const isPlaceholder = isManualDeliveryPlaceholderOrderItem(item);
+  if (!matched && isPlaceholder) return [];
+
+  if (matched?.compositeItems?.length) {
+    return matched.compositeItems.map((component) => ({
+      name: component.name || "未命名商品",
+      quantity: Math.max(1, Number(component.quantity) || 1),
+      thumb: component.image || null,
+      productNo: component.sku || null,
+    }));
+  }
+
+  const prefersMatchedImage = platform === "线下交易" || isPlaceholder;
+  return [{
+    name: matched?.name || item.productName,
+    quantity: matched?.quantity ?? item.quantity,
+    thumb: (prefersMatchedImage ? matched?.image || item.thumb : item.thumb || matched?.image) || null,
+    productNo: matched?.sku || (item.productNo === "__manual_delivery_placeholder__" ? null : item.productNo) || null,
+  }];
 }
 
 export async function GET(request: NextRequest) {
@@ -325,6 +355,7 @@ export async function GET(request: NextRequest) {
             quantity: true,
             thumb: true,
             productNo: true,
+            rawPayload: true,
           },
           take: 12,
         },
@@ -392,6 +423,7 @@ export async function GET(request: NextRequest) {
     const MAX_MAP_ORDERS = 800;
     const isCapped = orders.length > MAX_MAP_ORDERS;
     const renderableOrders = isCapped ? orders.slice(0, MAX_MAP_ORDERS) : orders;
+    const storage = renderableOrders.length ? await getStorageStrategy() : null;
 
     return NextResponse.json({
       currentShop: {
@@ -412,11 +444,12 @@ export async function GET(request: NextRequest) {
         latitude: s.latitude,
       })),
       orders: renderableOrders.map((o) => {
+        const platform = normalizeDisplayPlatform(o.platform);
         return {
           id: o.id,
           orderNo: o.orderNo,
           seq: o.dailyPlatformSequence,
-          platform: normalizeDisplayPlatform(o.platform),
+          platform,
           orderTime: o.orderTime,
           userAddress: o.userAddress,
           lng: o.longitude,
@@ -425,11 +458,9 @@ export async function GET(request: NextRequest) {
           status: o.status,
           distanceKm: o.distanceKm,
           isBrush: o.isBrush,
-          items: o.items.map((it) => ({
-            name: it.productName,
-            quantity: it.quantity,
-            thumb: it.thumb || null,
-            productNo: it.productNo || null,
+          items: o.items.flatMap((item) => getDistributionItems(item, platform)).map((item) => ({
+            ...item,
+            thumb: item.thumb && storage ? storage.resolveUrl(item.thumb) : item.thumb,
           })),
         };
       }),

@@ -6,7 +6,6 @@ import { createPortal } from "react-dom";
 import {
   MapPin,
   X,
-  RefreshCw,
   Store,
   ShoppingBag,
   Clock,
@@ -92,6 +91,7 @@ interface DistributionMember {
 }
 
 const FILTER_TRIGGER_CLASS = "h-full rounded-full border border-black/8 bg-white/80 px-2.5 sm:px-3 text-xs sm:text-sm shadow-none dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8";
+const SELECT_TRIGGER_CLASS = cn(FILTER_TRIGGER_CLASS, "ring-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50");
 
 const PLATFORM_COLOR_MAP: Record<string, { bg: string; border: string; text: string; pinBg: string; icon: string }> = {
   美团: { bg: "bg-amber-500/15", border: "border-amber-500/30", text: "text-amber-600 dark:text-amber-400", pinBg: "#f59e0b", icon: "/platform/美团.svg" },
@@ -250,7 +250,7 @@ export function OrderDistributionModal(props: OrderDistributionModalProps) {
           align="left"
           matchTriggerWidth={false}
           className="h-full w-full"
-          triggerClassName={FILTER_TRIGGER_CLASS}
+          triggerClassName={SELECT_TRIGGER_CLASS}
         />
       ) : (
         <span role="status" className={cn(FILTER_TRIGGER_CLASS, "flex items-center justify-center text-muted-foreground")}>
@@ -971,7 +971,7 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
                 placeholder="选择店铺"
                 align="center"
                 className="h-full w-full"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white/80 px-2.5 sm:px-3 text-xs sm:text-sm text-center shadow-none dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8"
+                triggerClassName={SELECT_TRIGGER_CLASS}
               />
             </div>
 
@@ -984,7 +984,7 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
                 placeholder="全部平台"
                 align="center"
                 className="h-full w-full"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white/80 px-2 text-xs sm:text-sm text-center shadow-none dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8"
+                triggerClassName={cn(SELECT_TRIGGER_CLASS, "px-2 sm:px-2")}
               />
             </div>
 
@@ -997,7 +997,7 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
                 placeholder="全部类型"
                 align="center"
                 className="h-full w-full"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white/80 px-2 text-xs sm:text-sm text-center shadow-none dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8"
+                triggerClassName={cn(SELECT_TRIGGER_CLASS, "px-2 sm:px-2")}
               />
             </div>
 

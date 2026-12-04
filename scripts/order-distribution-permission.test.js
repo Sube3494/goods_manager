@@ -3,12 +3,14 @@ import { NextRequest } from "next/server";
 
 const member = { id: "member", name: "成员", email: "member@example.test" };
 let session;
+let orders;
 const memberQueries = [];
 const profileQueries = [];
 const orderQueries = [];
 const shopQueries = [];
 
 mock.module("../src/lib/auth", () => ({ getAuthorizedUser: async () => session }));
+mock.module("../src/lib/storage", () => ({ getStorageStrategy: async () => ({ resolveUrl: (path) => path }) }));
 mock.module("../src/lib/prisma", () => ({
   default: {
     user: {
@@ -25,9 +27,12 @@ mock.module("../src/lib/prisma", () => ({
       },
     },
     autoPickOrder: {
-      findMany: async ({ where }) => {
+      findMany: async ({ where, select }) => {
         orderQueries.push(where.userId);
-        return [];
+        return orders.map((order) => select.items ? {
+          ...order,
+          items: order.items.map(({ rawPayload, ...item }) => select.items.select.rawPayload ? { ...item, rawPayload } : item),
+        } : order);
       },
     },
     shop: {
@@ -46,7 +51,35 @@ const request = (userId = "") => new NextRequest(`http://localhost/api/orders/di
 
 beforeEach(() => {
   session = { id: "viewer", role: "USER", permissions: { "order:manage": true } };
+  orders = [];
   for (const queries of [memberQueries, profileQueries, orderQueries, shopQueries]) queries.length = 0;
+});
+
+test("订单分布展示手工配送单已保存的匹配商品及组合数量", async () => {
+  const placeholder = { productName: "手工配送占位商品", productNo: "__manual_delivery_placeholder__", quantity: 1, thumb: null };
+  const match = { id: "item-1", name: "保温杯", sku: "B31", quantity: 2, image: "https://example.test/cup.jpg" };
+  orders = [{
+    id: "order-1", platform: "线下交易", longitude: 114, latitude: 22,
+    rawPayload: { systemMeta: { resolvedShop: { id: "shop-viewer", name: "门店-viewer" } } },
+    items: [
+      { ...placeholder, rawPayload: { manualMatchedProduct: match } },
+      { ...placeholder, rawPayload: { manualMatchedProduct: {
+        id: "item-2+item-3", name: "纸杯 + 杯盖", isCompositeMatch: true,
+        compositeItems: [{ name: "纸杯", sku: "C1", quantity: 3 }, { name: "杯盖", sku: "C2", quantity: 2 }],
+      } } },
+      { ...placeholder, rawPayload: {} },
+      { ...placeholder, rawPayload: { ignoreOutbound: true } },
+      { productName: "原始商品", productNo: "P01", quantity: 2, thumb: null, rawPayload: {} },
+    ],
+  }];
+  const response = await getDistribution(request());
+  expect(response.status).toBe(200);
+  expect((await response.json()).orders[0].items).toEqual([
+    { name: "保温杯", productNo: "B31", quantity: 2, thumb: match.image },
+    { name: "纸杯", productNo: "C1", quantity: 3, thumb: null },
+    { name: "杯盖", productNo: "C2", quantity: 2, thumb: null },
+    { name: "原始商品", productNo: "P01", quantity: 2, thumb: null },
+  ]);
 });
 
 test("有订单权限的成员仍可查看自己的订单分布", async () => {
