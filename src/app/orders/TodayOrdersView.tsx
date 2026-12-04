@@ -1425,10 +1425,10 @@ export function TodayOrdersView({
 
   return (
     <OrderListContext.Provider value={orderListContext}>
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* 筛选栏 */}
-      <section className="rounded-3xl border border-black/8 bg-zinc-50/45 px-4 py-4 shadow-xs dark:border-white/10 dark:bg-white/4">
-        <div className="flex flex-col gap-4">
+      <section className="rounded-2xl border border-black/6 bg-zinc-50/40 px-3.5 py-3 dark:border-white/8 dark:bg-white/[0.025]">
+        <div className="flex flex-col gap-3">
 
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             {/* 搜索框 */}
@@ -1538,7 +1538,7 @@ export function TodayOrdersView({
               className="space-y-4"
             >
               <LayoutGroup id={orderGroupLayoutId}>
-              <div role="tablist" aria-label="今日订单分组" className="flex h-12 items-center gap-1 overflow-x-auto rounded-full border border-black/8 bg-white/76 p-1 dark:border-white/10 dark:bg-white/4 no-scrollbar">
+              <div role="tablist" aria-label="今日订单分组" className="inline-flex w-full sm:w-auto h-11 items-center gap-1 overflow-x-auto rounded-full border border-black/8 bg-white/76 p-1 dark:border-white/10 dark:bg-white/4 no-scrollbar">
                 {orderGroups.map((group, index) => (
                   <button
                     key={group.key}
@@ -1560,7 +1560,7 @@ export function TodayOrdersView({
                       setActiveOrderGroup(orderGroups[nextIndex].key);
                       document.getElementById(`today-group-tab-${orderGroups[nextIndex].key}`)?.focus();
                     }}
-                    className={`relative isolate inline-flex h-10 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${activeOrderGroup === group.key ? "text-background" : "text-muted-foreground hover:bg-black/4 dark:hover:bg-white/5"}`}
+                    className={`relative isolate inline-flex h-9 flex-1 sm:flex-none shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${activeOrderGroup === group.key ? "text-background" : "text-muted-foreground hover:bg-black/4 dark:hover:bg-white/5"}`}
                   >
                     {activeOrderGroup === group.key ? (
                       <motion.span

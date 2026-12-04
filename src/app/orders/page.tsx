@@ -3067,19 +3067,69 @@ export default function OrdersPage() {
         </div>
       )}
 
-      <div className="space-y-6 sm:space-y-8">
-        <section className="rounded-3xl border border-black/8 bg-white/72 px-4 py-4 shadow-xs dark:border-white/10 dark:bg-white/4 sm:px-5">
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-              <div className="min-w-0">
-                <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">订单管理</h1>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {activeTab === "today"
-                    ? "聚焦今天处理中订单"
-                    : activeTab === "appointments"
-                      ? "集中处理尚未完成的预约订单"
-                      : "按时间和状态回看订单"}
-                </p>
+      <div className="space-y-5">
+        <section className="space-y-5">
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2.5 min-w-0 lg:w-auto lg:justify-start">
+                <div className="min-w-0">
+                  <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">订单管理</h1>
+                  <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground">
+                    {activeTab === "today"
+                      ? "聚焦今天处理中订单"
+                      : activeTab === "appointments"
+                        ? "集中处理尚未完成的预约订单"
+                        : "按时间和状态回看订单"}
+                  </p>
+                </div>
+
+                {/* 紧凑型一级视图胶囊切换，与标题同行，避免与下方状态栏双通栏撞脸 */}
+                <div className="relative inline-flex rounded-full border border-black/8 bg-black/4 p-1 dark:border-white/10 dark:bg-white/5 shrink-0">
+                  <div
+                    className={cn(
+                      "absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-foreground dark:bg-white shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none",
+                      activeTab === "all" ? "translate-x-full" : "translate-x-0"
+                    )}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("today")}
+                    className={cn(
+                      "relative z-10 min-w-[84px] rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer text-center select-none whitespace-nowrap",
+                      activeTab === "today"
+                        ? "text-background dark:text-black font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    今日推单
+                  </button>
+                  {SHOW_APPOINTMENT_TAB ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("appointments")}
+                      className={cn(
+                        "relative z-10 min-w-[84px] rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer text-center select-none whitespace-nowrap",
+                        activeTab === "appointments"
+                          ? "text-background dark:text-black font-semibold"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      预约单
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("all")}
+                    className={cn(
+                      "relative z-10 min-w-[84px] rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer text-center select-none whitespace-nowrap",
+                      activeTab === "all"
+                        ? "text-background dark:text-black font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    全部订单
+                  </button>
+                </div>
               </div>
 
               <div className="flex items-center gap-2 sm:flex-wrap">
@@ -3146,55 +3196,6 @@ export default function OrdersPage() {
                   )}
                 </button>
               </div>
-            </div>
-
-            <div className="relative inline-flex w-full rounded-full border border-black/8 bg-black/3 p-1 dark:border-white/10 dark:bg-white/4 sm:w-auto">
-              {/* 平移滑动的高亮胶囊背景滑块 */}
-              <div
-                className={cn(
-                  "absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-foreground dark:bg-white shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none",
-                  activeTab === "all" ? "translate-x-full" : "translate-x-0"
-                )}
-              />
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("today")}
-                className={cn(
-                  "relative z-10 flex-1 rounded-full px-5 py-2 text-sm font-medium transition-colors duration-200 sm:min-w-35 cursor-pointer text-center select-none",
-                  activeTab === "today"
-                    ? "text-background dark:text-black font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                今日推单
-              </button>
-              {SHOW_APPOINTMENT_TAB ? (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("appointments")}
-                  className={cn(
-                    "relative z-10 flex-1 rounded-full px-3 py-2 text-sm font-medium transition-colors duration-200 sm:min-w-35 cursor-pointer text-center select-none",
-                    activeTab === "appointments"
-                      ? "text-background dark:text-black font-semibold"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  预约单
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setActiveTab("all")}
-                className={cn(
-                  "relative z-10 flex-1 rounded-full px-3 py-2 text-sm font-medium transition-colors duration-200 sm:min-w-35 cursor-pointer text-center select-none",
-                  activeTab === "all"
-                    ? "text-background dark:text-black font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                全部订单
-              </button>
             </div>
 
             <div className="grid items-stretch gap-3 md:grid-cols-2 lg:grid-cols-4">

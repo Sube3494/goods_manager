@@ -2330,7 +2330,7 @@ export function DetailStat({
         <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{label}</div>
         {labelAccessory}
       </div>
-      <div className={cn("mt-1 text-sm font-medium text-foreground", valueClassName)}>{value}</div>
+      <div className={cn("mt-1 text-sm font-medium text-foreground tabular-nums", valueClassName)}>{value}</div>
     </div>
   );
 }
@@ -2352,7 +2352,7 @@ export function DetailBlock({
         <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{label}</div>
         {labelAccessory}
       </div>
-      <div className="mt-1.5 wrap-break-word text-sm font-medium leading-5 text-foreground">{value}</div>
+      <div className="mt-1.5 wrap-break-word text-sm font-medium leading-5 text-foreground tabular-nums">{value}</div>
     </div>
   );
 }
@@ -2485,13 +2485,13 @@ export function ProductStripItem({
   return (
     <>
       <div className={cn(
-        "flex border min-w-0 max-w-full items-center",
+        "flex min-w-0 max-w-full items-center transition-colors",
         isBundleComponent
-          ? "border-black/5 bg-black/[0.015] dark:border-white/6 dark:bg-white/[0.02]"
-          : "border-black/6 bg-white/70 dark:border-white/8 dark:bg-white/4",
+          ? "rounded-xl bg-black/[0.02] dark:bg-white/[0.025]"
+          : "rounded-xl hover:bg-black/[0.025] dark:hover:bg-white/[0.03]",
         compact
-          ? "gap-2 rounded-xl px-2 py-1.5"
-          : "gap-2 rounded-2xl px-2.5 py-2 sm:gap-3 sm:rounded-[18px] sm:px-3 sm:py-2.5"
+          ? "gap-2 px-2 py-1.5"
+          : "gap-2 px-2 py-2 sm:gap-3 sm:px-2.5 sm:py-2.5"
       )}>
         <div className={cn(
           "shrink-0 overflow-hidden bg-white dark:bg-white/6",
@@ -4487,8 +4487,8 @@ export const OrderCard = memo(function OrderCard({
             </div>
           ) : null}
           {visibleItems.length > 0 ? (
-            <div className="rounded-[18px] border border-black/6 bg-black/2 p-2.5 dark:border-white/8 dark:bg-white/3 sm:rounded-3xl sm:p-4">
-              <div className="flex items-center justify-between gap-3">
+            <div className="rounded-[18px] border border-black/6 bg-black/[0.02] px-2.5 py-2 dark:border-white/8 dark:bg-white/[0.025] sm:rounded-2xl sm:px-4 sm:py-3">
+              <div className="flex items-center justify-between gap-3 pb-2 border-b border-black/6 dark:border-white/6">
                 <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
                   {visibleItems.length > 1 ? "商品列表" : "商品"}
                 </div>
@@ -4497,10 +4497,10 @@ export const OrderCard = memo(function OrderCard({
                 </div>
               </div>
 
-            <div className="mt-2 grid gap-1.5 sm:mt-2.5 sm:gap-2">
+            <div className="mt-1 divide-y divide-black/6 dark:divide-white/6">
               {visibleItems.map((item, index) => (
+                <div key={`${item.productNo || item.productName}-${index}`} className="py-1 first:pt-0.5 last:pb-0.5">
                 <OrderItemBundleGroup
-                  key={`${item.productNo || item.productName}-${index}`}
                   item={item}
                   index={index}
                   order={order}
@@ -4526,6 +4526,7 @@ export const OrderCard = memo(function OrderCard({
                     });
                   }}
                 />
+                </div>
               ))}
             </div>
           </div>
@@ -4545,11 +4546,11 @@ export const OrderCard = memo(function OrderCard({
           )}
         </div>
 
-        <div className="mt-2.5 flex flex-col gap-2 border-t border-black/6 pt-2.5 dark:border-white/6 lg:flex-row lg:items-center lg:justify-between lg:pt-4">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-1.5">
+        <div className="mt-2.5 flex flex-col gap-2 border-t border-black/6 pt-2.5 dark:border-white/6 lg:flex-row lg:items-center lg:justify-between lg:pt-3.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {completed ? (
-              <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-emerald-500/15 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 sm:gap-2 sm:px-3 sm:py-1.5 sm:text-xs">
-                <CheckCheck size={12} />
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 sm:text-xs">
+                <CheckCheck size={13} className="shrink-0" />
                 {order.completedAt ? (
                   <>
                     <span className="truncate sm:hidden">{`${compactCompletedAt} ${pickup && !displayAsOfflineOrder ? "自提" : "完成"}`}</span>
@@ -4559,21 +4560,21 @@ export const OrderCard = memo(function OrderCard({
               </span>
             ) : null}
             {cancelled ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-500/15 bg-slate-500/10 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-400 sm:gap-2 sm:px-3 sm:py-1.5 sm:text-xs">
-                <X size={12} />
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400 sm:text-xs">
+                <X size={13} className="shrink-0" />
                 订单已取消
               </span>
             ) : null}
             {deleted ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-500/15 bg-zinc-500/10 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-400 sm:gap-2 sm:px-3 sm:py-1.5 sm:text-xs">
-                <X size={12} />
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 sm:text-xs">
+                <X size={13} className="shrink-0" />
                 订单已删除
               </span>
             ) : null}
             <AutoCompleteStatusBadge order={order} pickup={pickup} />
             {deadlineDisplay !== "-" ? (
-              <span className="ml-auto inline-flex h-7 sm:h-8 min-w-0 items-center justify-end gap-1.5 rounded-full border border-black/8 bg-white/85 px-2 text-[11px] font-medium leading-none text-muted-foreground dark:border-white/10 dark:bg-white/4 sm:ml-0 sm:justify-start sm:gap-1.5 sm:px-2.5 sm:text-[13px]">
-                <Clock3 size={12} />
+              <span className="ml-auto inline-flex min-w-0 items-center justify-end gap-1.5 text-[11px] font-medium leading-none text-muted-foreground sm:ml-0 sm:justify-start sm:text-xs">
+                <Clock3 size={12} className="shrink-0 opacity-75" />
                 <span className="min-w-0 text-right sm:hidden">
                   <span className="block truncate">
                     {pickup
@@ -4711,41 +4712,43 @@ export const OrderCard = memo(function OrderCard({
                       <Loader2 size={10} className="animate-spin text-primary" />
                     )}
                   </div>
-                  <div className="flex items-center p-0.5 rounded-xl border border-black/8 dark:border-white/10 bg-black/2 dark:bg-black/20 w-full mt-2 h-8.5">
-                    <button
-                      type="button"
-                      disabled={readOnly || isUpdatingBrush || cancelled || deleted}
-                      onClick={() => void handleUpdateBrush(true)}
-                      className={cn(
-                        "flex-1 h-full rounded-[10px] text-xs font-medium transition-all duration-200 flex items-center justify-center",
-                        readOnly ? "cursor-not-allowed opacity-80" : "cursor-pointer disabled:cursor-not-allowed",
-                        order.isMainSystemSelfDelivery
-                          ? "bg-white dark:bg-white/10 shadow-[0_1px_2.5px_rgba(0,0,0,0.15)] text-black dark:text-white"
-                          : "bg-transparent text-zinc-400 dark:text-zinc-500 hover:text-foreground/80"
-                      )}
-                    >
-                      是
-                    </button>
-                    <button
-                      type="button"
-                      disabled={readOnly || isUpdatingBrush || cancelled || deleted}
-                      onClick={() => void handleUpdateBrush(false)}
-                      className={cn(
-                        "flex-1 h-full rounded-[10px] text-xs font-medium transition-all duration-200 flex items-center justify-center",
-                        readOnly ? "cursor-not-allowed opacity-80" : "cursor-pointer disabled:cursor-not-allowed",
-                        !order.isMainSystemSelfDelivery
-                          ? "bg-white dark:bg-white/10 shadow-[0_1px_2.5px_rgba(0,0,0,0.15)] text-black dark:text-white"
-                          : "bg-transparent text-zinc-400 dark:text-zinc-500 hover:text-foreground/80"
-                      )}
-                    >
-                      否
-                    </button>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <div className="inline-flex items-center p-0.5 rounded-full border border-black/8 dark:border-white/10 bg-black/4 dark:bg-white/[0.05] w-[92px] h-7">
+                      <button
+                        type="button"
+                        disabled={readOnly || isUpdatingBrush || cancelled || deleted}
+                        onClick={() => void handleUpdateBrush(true)}
+                        className={cn(
+                          "flex-1 h-full rounded-full text-xs font-medium transition-all duration-200 flex items-center justify-center",
+                          readOnly ? "cursor-not-allowed opacity-80" : "cursor-pointer disabled:cursor-not-allowed",
+                          order.isMainSystemSelfDelivery
+                            ? "bg-white dark:bg-white/15 shadow-xs text-black dark:text-white"
+                            : "bg-transparent text-zinc-400 dark:text-zinc-500 hover:text-foreground/80"
+                        )}
+                      >
+                        是
+                      </button>
+                      <button
+                        type="button"
+                        disabled={readOnly || isUpdatingBrush || cancelled || deleted}
+                        onClick={() => void handleUpdateBrush(false)}
+                        className={cn(
+                          "flex-1 h-full rounded-full text-xs font-medium transition-all duration-200 flex items-center justify-center",
+                          readOnly ? "cursor-not-allowed opacity-80" : "cursor-pointer disabled:cursor-not-allowed",
+                          !order.isMainSystemSelfDelivery
+                            ? "bg-white dark:bg-white/15 shadow-xs text-black dark:text-white"
+                            : "bg-transparent text-zinc-400 dark:text-zinc-500 hover:text-foreground/80"
+                        )}
+                      >
+                        否
+                      </button>
+                    </div>
+                    {canRepairBrushReturn && !readOnly && (
+                      <button type="button" disabled={isUpdatingBrush} onClick={() => void handleUpdateBrush(true, true)} title="仅用于刷单退库误记为退款：修正本地退货记录，保留已退库存，不改变平台真实状态" className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 disabled:opacity-50 dark:text-amber-300 cursor-pointer">
+                        {isUpdatingBrush ? "正在修复…" : "修复刷单退库"}
+                      </button>
+                    )}
                   </div>
-                  {canRepairBrushReturn && !readOnly && (
-                    <button type="button" disabled={isUpdatingBrush} onClick={() => void handleUpdateBrush(true, true)} title="仅用于刷单退库误记为退款：修正本地退货记录，保留已退库存，不改变平台真实状态" className="mt-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-2 py-2 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 disabled:opacity-50 dark:text-amber-300">
-                      {isUpdatingBrush ? "正在修复…" : "修复刷单退库"}
-                    </button>
-                  )}
                 </div>
                 <DetailStat label="出库状态" value={hasOutbound ? (productCostStatusText ? `已出库 · ${productCostStatusText}` : "已出库") : (autoOutboundFailed ? "自动出库失败" : "未出库")} />
                 <DetailStat label="履约方式" value={getFulfillmentLabel(order)} />
@@ -4773,7 +4776,7 @@ export const OrderCard = memo(function OrderCard({
                             e.stopPropagation();
                             setIsShopEditorOpen(true);
                           }}
-                          className="inline-flex max-w-[45%] items-center rounded-full border border-sky-400/20 bg-sky-500/12 px-2 py-0.5 text-[10px] font-medium leading-none text-sky-300 hover:bg-sky-500/20 transition-colors"
+                          className="inline-flex max-w-[45%] items-center rounded-full border border-sky-400/20 bg-sky-500/12 px-2 py-0.5 text-[10px] font-medium leading-none text-sky-300 hover:bg-sky-500/20 transition-colors cursor-pointer"
                           title="点击修改归属门店"
                         >
                           <span className="truncate">{order.matchedShopName || "未绑定门店"}</span>

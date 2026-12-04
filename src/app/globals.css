@@ -2,7 +2,7 @@
 @source "../**/*.{js,ts,jsx,tsx,mdx}";
 
 @theme {
-  --font-sans: "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Source Han Sans CN", sans-serif;
+  --font-sans: var(--font-geist-sans), "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Sans GB", "Source Han Sans CN", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --font-rounded: ui-rounded, "Hiragino Maru Gothic ProN", "Quicksand", "Comfortaa", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   
@@ -24,13 +24,35 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
 
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-xl: calc(var(--radius) + 4px);
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
+  --radius-xs: 0.125rem;
 
   --z-9999: 9999;
   --z-12000: 12000;
@@ -51,8 +73,8 @@
 }
 
 /* 
-  Crystal Clean Palette (Zinc/Slate) 
-  High contrast, neutral tones, premium feel. 
+  Zenith Dashboard Palette (OKLCH Pure Neutral)
+  High-contrast minimal light & OLED dark tones with crisp 1px borders.
 */
 @layer base {
   :root {
@@ -61,72 +83,112 @@
     --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
     --safe-area-inset-left: env(safe-area-inset-left, 0px);
 
-    /* Light: Clean White & Zinc */
-    --background: hsl(0 0% 100%);
-    --foreground: hsl(240 10% 4%); /* Zinc 950 */
+    /* Light: Zenith Pure White & Neutral */
+    --background: oklch(100% 0 0);
+    --foreground: oklch(14.5% 0 0);
     color-scheme: light;
     scrollbar-gutter: stable;
 
-    --card: hsl(0 0% 100%);
-    --card-foreground: hsl(240 10% 4%);
- 
-    --popover: hsl(0 0% 100%);
-    --popover-foreground: hsl(240 10% 4%);
- 
-    /* Primary: Deep Black (for buttons) / Dark Zinc */
-    --primary: hsl(240 6% 10%); 
-    --primary-foreground: hsl(0 0% 98%);
- 
-    --secondary: hsl(240 5% 96%); /* Zinc 100 */
-    --secondary-foreground: hsl(240 6% 10%);
- 
-    --muted: hsl(240 5% 96%);
-    --muted-foreground: hsl(240 4% 46%);
- 
-    --accent: hsl(240 5% 96%);
-    --accent-foreground: hsl(240 6% 10%);
- 
-    --destructive: hsl(0 84.2% 60.2%);
-    --destructive-foreground: hsl(0 0% 98%);
+    --card: oklch(100% 0 0);
+    --card-foreground: oklch(14.5% 0 0);
 
-    --border: hsl(240 6% 90%); /* Zinc 200 */
-    --input: hsl(240 6% 90%);
-    --ring: hsl(240 6% 10%);
- 
-    --radius: 0.5rem;
+    --popover: oklch(100% 0 0);
+    --popover-foreground: oklch(14.5% 0 0);
+
+    --primary: oklch(20.5% 0 0);
+    --primary-foreground: oklch(98.5% 0 0);
+
+    --secondary: oklch(96.5% 0 0);
+    --secondary-foreground: oklch(20.5% 0 0);
+
+    --muted: oklch(96.5% 0 0);
+    --muted-foreground: oklch(55.6% 0 0);
+
+    --accent: oklch(96.5% 0 0);
+    --accent-foreground: oklch(20.5% 0 0);
+
+    --destructive: oklch(57.7% 0.245 27.325);
+    --destructive-foreground: oklch(98.5% 0 0);
+
+    --success: oklch(62% 0.17 145);
+    --success-foreground: oklch(98.5% 0 0);
+
+    --warning: oklch(75% 0.175 75);
+    --warning-foreground: oklch(20.5% 0 0);
+
+    --border: oklch(92.2% 0 0);
+    --input: oklch(92.2% 0 0);
+    --ring: oklch(70.8% 0 0);
+
+    --sidebar: oklch(100% 0 0);
+    --sidebar-foreground: oklch(14.5% 0 0);
+    --sidebar-primary: oklch(20.5% 0 0);
+    --sidebar-primary-foreground: oklch(98.5% 0 0);
+    --sidebar-accent: oklch(96.5% 0 0);
+    --sidebar-accent-foreground: oklch(20.5% 0 0);
+    --sidebar-border: oklch(92.2% 0 0);
+    --sidebar-ring: oklch(70.8% 0 0);
+
+    --chart-1: oklch(64.6% 0.222 41.116);
+    --chart-2: oklch(60% 0.118 184.704);
+    --chart-3: oklch(39.8% 0.07 227.392);
+    --chart-4: oklch(82.8% 0.189 84.429);
+    --chart-5: oklch(76.9% 0.188 70.08);
+
+    --radius: 0.625rem;
   }
- 
+
   .dark {
-    /* Dark: Deep Navy (MinPic Style) */
+    /* Dark: Restored Deep Navy Surface + Zenith Accent & Semantic Tokens */
     --background: hsl(223 47% 6%); /* #080c16 */
     --foreground: hsl(210 40% 98%); /* #f8fafc */
     color-scheme: dark;
- 
+
     --card: hsl(221 45% 8%); /* #0b111e */
     --card-foreground: hsl(210 40% 98%);
- 
-    --popover: hsl(221 45% 8%);
+
+    --popover: hsl(221 45% 9%);
     --popover-foreground: hsl(210 40% 98%);
- 
-    /* Primary: Blue-ish White or Keep standard White */
+
     --primary: hsl(210 40% 98%);
     --primary-foreground: hsl(222 47% 11%);
- 
+
     --secondary: hsl(217 33% 17%); /* #1d2839 */
     --secondary-foreground: hsl(210 40% 98%);
- 
+
     --muted: hsl(217 33% 17%); /* #1d2839 */
-    --muted-foreground: hsl(216 20% 75%); /* #b3bdcc */
- 
-    --accent: hsl(240 4% 16%);
-    --accent-foreground: hsl(0 0% 98%);
- 
-    --destructive: hsl(0 63% 31%);
-    --destructive-foreground: hsl(0 0% 98%);
- 
-    --border: hsl(240 4% 16%);
-    --input: hsl(240 4% 16%);
-    --ring: hsl(240 5% 84%);
+    --muted-foreground: hsl(216 20% 72%); /* #aab6c8 */
+
+    --accent: hsl(217 33% 15%);
+    --accent-foreground: hsl(210 40% 98%);
+
+    --destructive: oklch(57.7% 0.245 27.325);
+    --destructive-foreground: hsl(210 40% 98%);
+
+    --success: oklch(62% 0.17 145);
+    --success-foreground: hsl(223 47% 6%);
+
+    --warning: oklch(75% 0.175 75);
+    --warning-foreground: hsl(223 47% 6%);
+
+    --border: hsl(217 28% 18%);
+    --input: hsl(217 28% 18%);
+    --ring: hsl(216 24% 68%);
+
+    --sidebar: hsl(221 45% 8%); /* #0b111e */
+    --sidebar-foreground: hsl(210 40% 98%);
+    --sidebar-primary: oklch(62% 0.21 258);
+    --sidebar-primary-foreground: hsl(210 40% 98%);
+    --sidebar-accent: hsl(219 36% 14%);
+    --sidebar-accent-foreground: hsl(210 40% 98%);
+    --sidebar-border: hsl(217 28% 16%);
+    --sidebar-ring: hsl(216 24% 68%);
+
+    --chart-1: oklch(48.8% 0.243 264.376);
+    --chart-2: oklch(69.6% 0.17 162.48);
+    --chart-3: oklch(76.9% 0.188 70.08);
+    --chart-4: oklch(62.7% 0.265 303.9);
+    --chart-5: oklch(64.5% 0.246 16.439);
   }
 
   * {
@@ -136,13 +198,12 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    background-color: var(--background);
   }
 
   body {
     @apply bg-background text-foreground antialiased;
     background-color: var(--background);
-    /* Very subtle, barely there noise/mesh for texture, removed the heavy gradient */
-    background-image: radial-gradient(at top right, hsla(240, 50%, 50%, 0.03) 0%, transparent 40%);
   }
 }
 
@@ -158,15 +219,15 @@
   Using semantic tokens to ensure correct light/dark adaptation.
 */
 @utility glass {
-  @apply bg-white/95 backdrop-blur-xl border border-white/20 shadow-xl dark:bg-[#0b111e]/98 dark:border-white/10;
+  @apply bg-card/95 backdrop-blur-xl border border-border shadow-sm;
 }
 
 @utility glass-panel {
-  @apply bg-white/98 backdrop-blur-xl border border-white/30 shadow-2xl dark:bg-[#0b111e] dark:border-white/10;
+  @apply bg-popover border border-border shadow-lg;
 }
 
 @utility glass-card {
-  @apply bg-white/70 backdrop-blur-sm border border-white/20 shadow-sm transition-all hover:bg-white/80 hover:border-white/40 dark:bg-white/10 dark:hover:bg-white/15;
+  @apply bg-card border border-border shadow-xs transition-colors hover:border-foreground/15;
 }
 
 /* Disable default cross-fade for View Transitions to allow custom circular reveal */
@@ -242,18 +303,18 @@
   }
   
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in oklch, var(--foreground) 14%, transparent);
     border-radius: 20px;
     transition: background 0.3s;
   }
   
   .custom-scrollbar:hover::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in oklch, var(--foreground) 26%, transparent);
   }
 
   .custom-scrollbar {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.05) transparent;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 14%, transparent) transparent;
   }
 
   .shop-sort-scrollbar::-webkit-scrollbar {
@@ -426,4 +487,59 @@ a,
 
 .animate-modal-content {
   animation: modalContentFadeIn 120ms ease-out forwards;
+}
+
+/* Zenith Dashboard 1:1 顶部路由进度条 (#zenith-nprogress) */
+#zenith-nprogress {
+  pointer-events: none;
+  background: none;
+  border: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  width: 100%;
+  height: 0;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1031;
+}
+
+#zenith-nprogress .bar {
+  background: var(--primary);
+  position: fixed;
+  z-index: 1031;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease;
+  will-change: transform, opacity;
+}
+
+#zenith-nprogress .peg {
+  display: block;
+  position: absolute;
+  right: 0;
+  width: 100px;
+  height: 100%;
+  box-shadow: 0 0 10px var(--primary), 0 0 5px var(--primary);
+  opacity: 1;
+  transform: rotate(3deg) translate(0px, -4px);
+}
+
+/* Zenith 通用入场关键帧 */
+@keyframes zenith-fade-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes zenith-slide-in-up {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes zenith-scale-in {
+  0% { opacity: 0; transform: scale(0.96); }
+  100% { opacity: 1; transform: scale(1); }
 }

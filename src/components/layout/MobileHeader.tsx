@@ -19,39 +19,39 @@ export function MobileHeader({ onToggleSidebar, isOpen, showMenu = true, showAi 
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   return (
-    <header className="lg:hidden relative px-4 py-2 safe-top flex items-center justify-between">
+    <header className="lg:hidden sticky top-0 z-30 h-14 px-4 safe-top flex items-center justify-between border-b border-border bg-background/85 backdrop-blur-xl">
       <div className="flex items-center gap-3 pointer-events-auto">
         {showMenu && (
           <button
             onClick={onToggleSidebar}
-            className="p-2 text-foreground/80 hover:text-foreground transition-colors active:scale-95 bg-white/10 dark:bg-white/5 rounded-full border border-white/10"
+            className="h-9 w-9 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors active:scale-95 bg-background hover:bg-accent rounded-md border border-border shadow-xs"
             aria-label={isOpen ? "Close menu" : "Open menu"}
           >
-            {isOpen ? <X size={20} /> : <Menu size={20} />}
+            {isOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
         )}
       </div>
       
-      <div className="flex items-center gap-3 pointer-events-auto">
+      <div className="flex items-center gap-2 pointer-events-auto">
         {!user && !isLoading && (
             <Link 
                 href="/login"
-                className="flex items-center gap-2 px-4 h-9 rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 text-sm font-medium hover:bg-primary hover:text-primary-foreground transition-all shadow-sm active:scale-95"
+                className="flex items-center gap-2 px-3.5 h-9 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors shadow-xs active:scale-95"
             >
-                <LogIn size={16} />
+                <LogIn size={15} />
                 登录
             </Link>
         )}
         {user && !isLoading && !showMenu && (
             <button
                 onClick={() => setIsLogoutModalOpen(true)}
-                className="h-9 w-9 rounded-full text-red-500 hover:text-red-600 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center transition-all bg-white dark:bg-white/5 border border-border dark:border-white/10"
+                className="h-9 w-9 rounded-md text-destructive hover:bg-destructive/10 flex items-center justify-center transition-colors bg-background border border-border shadow-xs"
                 title="退出登录"
             >
                 <LogOut size={16} />
             </button>
         )}
-        {showAi && <button onClick={() => window.dispatchEvent(new Event("overview-ai-open"))} className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white text-sky-600 shadow-sm transition hover:scale-105 dark:border-white/10 dark:bg-white/5" title="经营数据 AI 助手" aria-label="打开经营数据 AI 助手"><Bot size={19} /></button>}
+        {showAi && <button onClick={() => window.dispatchEvent(new Event("overview-ai-open"))} className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-background text-sidebar-primary hover:bg-accent shadow-xs transition-colors" title="经营数据 AI 助手" aria-label="打开经营数据 AI 助手"><Bot size={18} /></button>}
         <ThemeToggle />
       </div>
       <ConfirmModal
