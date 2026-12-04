@@ -67,7 +67,7 @@ import { extractCustomerPhoneTail } from "@/lib/customerPhoneTail";
 import { getCustomerMemoryPlatform } from "@/lib/customerMemory";
 import { CourierPhotosViewer } from "@/components/Orders/CourierPhotosViewer";
 import { OrderReturnPhotosButton } from "@/components/Orders/OrderReturnPhotosButton";
-import { getOrderReturnPhotosUnavailableReason } from "@/lib/orderReturnPhotos";
+import { getOrderReturnPhotosUnavailableReason, hasRecordedOrderReturnPhotos, isMeituanReturnPhotoPlatform } from "@/lib/orderReturnPhotos";
 
 export function createDefaultSelfDeliveryTiming() {
   return {
@@ -4977,6 +4977,13 @@ export const OrderCard = memo(function OrderCard({
                   </div>
                 ) : null}
               </section>
+
+              {order.sourceId && isMeituanReturnPhotoPlatform(order.platform) && (
+                <section className="flex items-center justify-between gap-2 rounded-[20px] border border-black/6 bg-white/80 p-3.5 dark:border-white/8 dark:bg-white/4 sm:rounded-3xl sm:p-4">
+                  <h3 className="text-xs font-medium text-muted-foreground">实拍返图</h3>
+                  <OrderReturnPhotosButton orderId={order.id} readOnly recorded={hasRecordedOrderReturnPhotos(order.rawPayload)} />
+                </section>
+              )}
 
               <section className="rounded-[20px] border border-black/6 bg-white/80 p-3.5 dark:border-white/8 dark:bg-white/4 sm:rounded-3xl sm:p-4">
                 <div className="mb-2.5 flex items-center justify-between gap-2">

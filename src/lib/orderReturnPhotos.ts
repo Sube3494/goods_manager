@@ -13,6 +13,13 @@ function asRecord(value: unknown) {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
+export function hasRecordedOrderReturnPhotos(value: unknown) {
+  const raw = asRecord(value);
+  const uploaded = asRecord(raw.media_button).has_uploaded;
+  return uploaded === true || uploaded === 1 || uploaded === "1"
+    || (Array.isArray(raw.media_images) && raw.media_images.some((photo) => typeof photo === "string" && photo.length > 0));
+}
+
 function hasPickupTimestamp(value: unknown) {
   if (typeof value !== "number" && typeof value !== "string") return false;
   const timestamp = String(value).trim();
@@ -79,6 +86,7 @@ export type OrderReturnPhotos = {
   submitted: boolean;
   version: string;
   slots: OrderReturnPhotoSlot[];
+  historyPhotos: string[];
 };
 
 export type OrderReturnPhotoEdit = {

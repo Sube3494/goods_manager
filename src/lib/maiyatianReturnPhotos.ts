@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { fetchMaiyatianHtml, fetchMaiyatianJson, getMaiyatianCookiesForUser } from "@/lib/autoPickOrders";
-import type { OrderReturnPhotos, OrderReturnPhotoSlot } from "@/lib/orderReturnPhotos";
+import { hasRecordedOrderReturnPhotos, type OrderReturnPhotos, type OrderReturnPhotoSlot } from "@/lib/orderReturnPhotos";
 import prisma from "@/lib/prisma";
 
 type MediaResponse<T> = { errno?: number; message?: string; data?: T };
@@ -29,6 +29,7 @@ type MediaGroup = {
 
 type MediaDetails = {
   media_update_times?: number;
+  media_images?: string[];
   remark?: string;
   media_components?: {
     header?: { title?: string; goods_list?: { goods_id: string; seq: string; name?: string }[] };
@@ -43,7 +44,7 @@ type MediaButton = {
     btn_text?: string;
     btn_status?: string;
     tips?: string;
-    has_uploaded?: boolean | number;
+    has_uploaded?: boolean | number | string;
     update_times?: number;
   };
 };
@@ -69,8 +70,35 @@ function imageUrl(value: string, forPreview = false) {
   return forPreview ? value.replace(/^http:/, "https:") : value;
 }
 
+function readHistoryPhotos(details: MediaDetails, slots: MediaSlot[]) {
+  const slotPhotos = new Set(slots.flatMap((slot) => slot.photos));
+  const photos = new Set<string>();
+  for (const photo of Array.isArray(details.media_images) ? details.media_images : []) {
+    try {
+      const url = imageUrl(photo, true);
+      if (!slotPhotos.has(url)) photos.add(url);
+    } catch {
+      // Historical records may contain expired or unsupported image links.
+    }
+  }
+  return [...photos];
+}
+
 function isRuleIdentifier(value: unknown): value is RuleIdentifier {
   return Number.isSafeInteger(value) || (typeof value === "string" && /^\d+$/.test(value));
+}
+
+export function getRecordedOrderReturnPhotos(rawPayload: unknown): OrderReturnPhotos | null {
+  if (!hasRecordedOrderReturnPhotos(rawPayload)) return null;
+  return {
+    label: "查看实拍",
+    message: "麦芽田当前未返回完整记录，以下为订单已同步的返图记录。",
+    editable: false,
+    submitted: true,
+    version: "",
+    slots: [],
+    historyPhotos: readHistoryPhotos(rawPayload as MediaDetails, []),
+  };
 }
 
 function readSlots(details: MediaDetails, editable: boolean): MediaSlot[] {
@@ -108,26 +136,30 @@ async function readReturnPhotos(cookie: string, sourceId: string) {
   const init = { headers: ajaxHeaders, signal: AbortSignal.timeout(8000), redirect: "error" } as const;
   const [media, button] = await Promise.all([
     fetchMaiyatianJson<MediaResponse<MediaDetails>>(`/order/getOrderMedia/?${query}`, cookie, init),
-    fetchMaiyatianJson<MediaResponse<MediaButton>>(`/order/getMediaButton/?${query}`, cookie, init),
+    fetchMaiyatianJson<MediaResponse<MediaButton>>(`/order/getMediaButton/?${query}`, cookie, init).catch(() => null),
   ]);
-  if (media.errno !== 1 || !media.data || button.errno !== 1 || !button.data) return null;
+  if (media.errno !== 1 || !media.data) return null;
 
-  const state = button.data.media_button;
+  const buttonDetails = button?.errno === 1 ? button.data : undefined;
+  const state = buttonDetails?.media_button;
   const canSave = media.data.media_components?.some((component) =>
     component.footer?.buttons?.some((item) => item.action === SAVE_ACTION && !item.disabled));
-  const editable = Boolean(button.data.media_btn_show && state?.btn_status === "editable" && canSave);
+  const editable = Boolean(buttonDetails?.media_btn_show && state?.btn_status === "editable" && canSave);
   const slots = readSlots(media.data, editable);
+  const historyPhotos = readHistoryPhotos(media.data, slots);
   const view: OrderReturnPhotos = {
-    label: button.data.media_btn_show ? state?.btn_text || "实拍返图" : "实拍返图",
+    label: buttonDetails?.media_btn_show ? state?.btn_text || "实拍返图" : "实拍返图",
     message: state?.tips || media.data.remark || (!slots.length ? "这笔订单暂无实拍返图要求。" : ""),
     editable: slots.some((slot) => slot.editable),
-    submitted: Boolean(state?.has_uploaded || slots.some((slot) => slot.photos.length)),
+    submitted: hasRecordedOrderReturnPhotos({ media_button: state, media_images: historyPhotos })
+      || slots.some((slot) => slot.photos.length > 0),
     version: createHash("sha256")
       .update(JSON.stringify([state, media.data.media_update_times, slots]))
       .digest("hex"),
     slots: slots.map(({ title, description, groupName, required, editable, maxCount, photos }) => ({
       title, description, groupName, required, editable, maxCount, photos,
     })),
+    historyPhotos,
   };
   return { cookie, slots, view };
 }
@@ -139,7 +171,7 @@ export async function getMaiyatianReturnPhotos(userId: string, sourceId: string)
   let available: Awaited<ReturnType<typeof readReturnPhotos>> = null;
   for (const { cookie } of accounts) {
     const result = await readReturnPhotos(cookie, sourceId).catch(() => null);
-    if (result?.slots.length) return result;
+    if (result?.slots.length || result?.view.submitted) return result;
     available ??= result;
   }
   if (available) return available;

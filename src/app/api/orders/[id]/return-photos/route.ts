@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthorizedUser } from "@/lib/auth";
-import { getMaiyatianReturnPhotos, saveMaiyatianReturnPhotos } from "@/lib/maiyatianReturnPhotos";
+import { getAuthorizedUser, getAuthorizedUserAny } from "@/lib/auth";
+import { getMaiyatianReturnPhotos, getRecordedOrderReturnPhotos, saveMaiyatianReturnPhotos } from "@/lib/maiyatianReturnPhotos";
 import { hasAdminAccess } from "@/lib/permissions";
 import prisma from "@/lib/prisma";
 import {
   getOrderReturnPhotosUnavailableReason,
+  isMeituanReturnPhotoPlatform,
   RETURN_PHOTO_MAX_BATCH_BYTES,
   RETURN_PHOTO_MAX_BATCH_LABEL,
   RETURN_PHOTO_TYPES,
@@ -21,8 +22,10 @@ function errorResponse(error: string, status: number, refresh = false) {
   return NextResponse.json({ error, refresh }, { status, headers: privateHeaders });
 }
 
-async function getOrder({ params }: Context) {
-  const session = await getAuthorizedUser("order:manage");
+async function getOrder({ params }: Context, write: boolean) {
+  const session = write
+    ? await getAuthorizedUser("order:manage")
+    : await getAuthorizedUserAny("order:manage", "members:orders");
   if (!session) return errorResponse("无权操作订单返图", 403);
 
   const { id } = await params;
@@ -31,8 +34,10 @@ async function getOrder({ params }: Context) {
     select: { userId: true, sourceId: true, platform: true, status: true, actualPaid: true, delivery: true, rawPayload: true },
   });
   if (!order) return errorResponse("订单不存在或无权查看", 404);
-  const unavailable = getOrderReturnPhotosUnavailableReason(order);
-  return unavailable ? errorResponse(unavailable, 409) : order;
+  if (!isMeituanReturnPhotoPlatform(order.platform) || !order.sourceId.trim()) {
+    return errorResponse("该订单不支持美团实拍返图", 409);
+  }
+  return order;
 }
 
 function isPhotoEdit(value: unknown): value is OrderReturnPhotoEdit {
@@ -58,20 +63,30 @@ async function isPhoto(file: File) {
 }
 
 export async function GET(_: NextRequest, context: Context) {
-  const order = await getOrder(context);
+  const order = await getOrder(context, false);
   if (order instanceof NextResponse) return order;
 
   try {
     const { view } = await getMaiyatianReturnPhotos(order.userId, order.sourceId);
+    if (getOrderReturnPhotosUnavailableReason(order)) {
+      const recorded = !view.submitted ? getRecordedOrderReturnPhotos(order.rawPayload) : null;
+      if (recorded) return NextResponse.json(recorded, { headers: privateHeaders });
+      view.editable = false;
+      view.slots.forEach((slot) => { slot.editable = false; });
+    }
     return NextResponse.json(view, { headers: privateHeaders });
   } catch (error) {
+    const recorded = getRecordedOrderReturnPhotos(order.rawPayload);
+    if (recorded) return NextResponse.json(recorded, { headers: privateHeaders });
     return errorResponse((error as Error).message || "读取实拍返图失败", 502);
   }
 }
 
 export async function POST(request: NextRequest, context: Context) {
-  const order = await getOrder(context);
+  const order = await getOrder(context, true);
   if (order instanceof NextResponse) return order;
+  const unavailable = getOrderReturnPhotosUnavailableReason(order);
+  if (unavailable) return errorResponse(unavailable, 409);
   if (Number(request.headers.get("content-length")) > MAX_UPLOAD_SIZE_BYTES) {
     return errorResponse(`本次上传图片不能超过 ${RETURN_PHOTO_MAX_BATCH_LABEL}`, 413);
   }

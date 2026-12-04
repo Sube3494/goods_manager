@@ -15,12 +15,18 @@ import {
 
 type Preview = { url: string; file: File } | { url: string; originalIndex: number };
 
-export function OrderReturnPhotosButton({ orderId, compact = false }: { orderId: string; compact?: boolean }) {
+export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = false, recorded = false }: {
+  orderId: string;
+  compact?: boolean;
+  readOnly?: boolean;
+  recorded?: boolean;
+}) {
   const { showToast } = useToast();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<OrderReturnPhotos | null>(null);
   const [draft, setDraft] = useState<Preview[][]>([]);
   const [label, setLabel] = useState("去实拍");
+  const [submitted, setSubmitted] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -44,6 +50,7 @@ export function OrderReturnPhotosButton({ orderId, compact = false }: { orderId:
     setView(next);
     setDraft(next?.slots.map((slot) =>
       slot.photos.map((url, originalIndex) => ({ url, originalIndex }))) ?? []);
+    if (next) setSubmitted(next.submitted);
     if (next?.submitted || next?.editable) setLabel(next.label);
   }
 
@@ -106,7 +113,7 @@ export function OrderReturnPhotosButton({ orderId, compact = false }: { orderId:
   });
 
   async function submitPhotos() {
-    if (!view || saving || loading || needsRefresh || !changedSlots.length) return;
+    if (readOnly || !view || saving || loading || needsRefresh || !changedSlots.length) return;
     const missing = view.slots.find((slot, index) => slot.required && slot.editable && !draft[index].length);
     if (missing) {
       setError(`请添加必传项「${missing.title}」的照片`);
@@ -148,6 +155,7 @@ export function OrderReturnPhotosButton({ orderId, compact = false }: { orderId:
       applyView(data.view ?? null);
       setOpen(false);
       showToast("实拍图已提交给麦芽田", "success");
+      setSubmitted(true);
     } catch {
       setNeedsRefresh(true);
       setError("暂时无法确认提交结果，请先刷新返图状态");
@@ -157,6 +165,10 @@ export function OrderReturnPhotosButton({ orderId, compact = false }: { orderId:
   }
 
   const locked = loading || saving || needsRefresh;
+  const submittedPhotos = [...new Set(view ? [...view.slots.flatMap((slot) => slot.photos), ...view.historyPhotos] : [])];
+  const returnStatus = view?.submitted
+    ? (submittedPhotos.length ? `已返图 · ${submittedPhotos.length} 张` : "麦芽田已记录返图，当前未返回图片")
+    : "暂无已提交的实拍图";
 
   return (
     <Dialog open={open} onOpenChange={(next) => {
@@ -178,7 +190,7 @@ export function OrderReturnPhotosButton({ orderId, compact = false }: { orderId:
           className={compact ? "h-7 shrink-0 gap-1 rounded-full px-2 text-[11px]" : "h-7 shrink-0 gap-1.5 rounded-full px-2 text-[11px] sm:h-8 sm:px-2.5 sm:text-[13px]"}
         >
           <Camera aria-hidden="true" size={compact ? 12 : 14} />
-          {label}
+          {readOnly ? ((submitted ?? recorded) ? "已返图 · 查看实拍" : "查看实拍") : label}
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -191,10 +203,14 @@ export function OrderReturnPhotosButton({ orderId, compact = false }: { orderId:
       >
         <DialogHeader>
           <DialogTitle>实拍返图</DialogTitle>
-          <DialogDescription>{view?.message || "拍摄本单商品或包装，提交给顾客查看。"}</DialogDescription>
+          <DialogDescription>
+            {readOnly ? "查看这笔订单已通过麦芽田提交的实拍图片。" : view?.message || "拍摄本单商品或包装，提交给顾客查看。"}
+          </DialogDescription>
         </DialogHeader>
-        {loading && <p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />正在读取返图要求</p>}
-        {view?.slots.map((slot, index) => (
+        {loading && <p role="status" className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-4 animate-spin" />正在读取返图{readOnly ? "记录" : "要求"}</p>}
+        {view && !loading && <p role="status" className="font-medium">{returnStatus}</p>}
+        {readOnly && view?.version === "" && <p className="text-xs text-muted-foreground">{view.message}</p>}
+        {!readOnly && view?.slots.map((slot, index) => (
           <section key={index} className="space-y-2 rounded-xl border p-3">
             <h3 className="font-medium">
               {slot.groupName && slot.groupName !== slot.title ? `${slot.groupName} · ` : ""}{slot.title}
@@ -236,11 +252,18 @@ export function OrderReturnPhotosButton({ orderId, compact = false }: { orderId:
             </div>
           </section>
         ))}
+        <div className="flex flex-wrap gap-2">
+          {(readOnly ? submittedPhotos : view?.historyPhotos ?? []).map((url, index) => (
+            <a key={url} href={url} target="_blank" rel="noreferrer" aria-label={`预览第 ${index + 1} 张实拍图`} className="relative block size-20">
+              <Image src={url} alt="" fill sizes="80px" unoptimized className="rounded-lg object-cover" />
+            </a>
+          ))}
+        </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
           <DialogClose asChild><Button variant="outline" disabled={saving}>关闭</Button></DialogClose>
           {needsRefresh ? <Button disabled={loading} onClick={() => void loadPhotos()}>刷新返图状态</Button> : null}
-          {view?.editable && (
+          {!readOnly && view?.editable && (
             <Button disabled={locked || !changedSlots.length} onClick={() => void submitPhotos()}>
               {saving ? <><Loader2 className="size-4 animate-spin" />正在提交</> : "仅返图"}
             </Button>
