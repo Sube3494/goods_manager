@@ -197,14 +197,14 @@ export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = f
       <DialogContent
         showCloseButton={!saving}
         overlayClassName="z-[90010] bg-black/55 backdrop-blur-[2px]"
-        className="bottom-0 top-auto z-[90011] flex max-h-[92dvh] w-full max-w-none translate-y-0 flex-col gap-0 overflow-hidden rounded-t-3xl rounded-b-none p-0 shadow-2xl sm:bottom-auto sm:top-1/2 sm:max-h-[85dvh] sm:max-w-xl sm:-translate-y-1/2 sm:rounded-2xl"
+        className="z-[90011] flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl border border-black/8 bg-white/85 p-0 text-foreground shadow-2xl ring-0 backdrop-blur-xl sm:max-h-[85dvh] sm:max-w-xl dark:border-white/10 dark:bg-[color-mix(in_srgb,var(--card)_95%,white)]"
         onEscapeKeyDown={(event) => {
           if (saving) event.preventDefault();
         }}
       >
-        <DialogHeader className="shrink-0 border-b border-border/70 px-4 py-4 pr-11 sm:px-6 sm:pr-12">
+        <DialogHeader className="shrink-0 border-b border-black/8 px-4 py-4 pr-11 sm:px-6 sm:pr-12 dark:border-white/10">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-black/8 bg-white/85 dark:border-white/10 dark:bg-white/5">
               <Camera aria-hidden="true" className="size-5" />
             </span>
             <div className="min-w-0">
@@ -299,7 +299,7 @@ export function OrderReturnPhotosButton({ orderId, compact = false, readOnly = f
             </section>
           ) : null}
         </div>
-        <div className="shrink-0 border-t border-border/70 bg-popover px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+        <div className="shrink-0 border-t border-black/8 px-4 py-3 sm:px-6 dark:border-white/10">
           {error && <p role="alert" className="mb-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
           <DialogFooter className="m-0 flex-row justify-end border-0 bg-transparent p-0">
             <DialogClose asChild>
