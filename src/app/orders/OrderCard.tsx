@@ -67,6 +67,7 @@ import { extractCustomerPhoneTail } from "@/lib/customerPhoneTail";
 import { getCustomerMemoryPlatform } from "@/lib/customerMemory";
 import { CourierPhotosViewer } from "@/components/Orders/CourierPhotosViewer";
 import { OrderReturnPhotosButton } from "@/components/Orders/OrderReturnPhotosButton";
+import { OrderActionButton as ActionButton } from "@/components/Orders/OrderActionButton";
 import { getOrderReturnPhotosUnavailableReason, hasRecordedOrderReturnPhotos, isMeituanReturnPhotoPlatform } from "@/lib/orderReturnPhotos";
 
 export function createDefaultSelfDeliveryTiming() {
@@ -3073,49 +3074,6 @@ export function OrderItemBundleGroup({
 }
 
 
-
-export function ActionButton({
-  label,
-  icon,
-  onClick,
-  disabled,
-  variant = "default",
-  title,
-  mobileIconOnly = false,
-  iconOnly = false,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  onClick: () => void;
-  disabled?: boolean;
-  variant?: "default" | "primary";
-  title?: string;
-  mobileIconOnly?: boolean;
-  iconOnly?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      title={title || label}
-      aria-label={label}
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-[11px] font-medium transition-all disabled:cursor-not-allowed disabled:opacity-40 sm:text-[13px]",
-        iconOnly
-          ? "h-7 w-7 cursor-pointer border border-transparent bg-black/[0.025] p-0 text-muted-foreground hover:bg-black/[0.06] hover:text-foreground dark:bg-white/[0.035] dark:hover:bg-white/[0.08]"
-          : "h-7 cursor-pointer px-2.5 sm:h-8 sm:px-3.5",
-        !iconOnly && mobileIconOnly && "aspect-square px-0 sm:aspect-auto sm:px-3.5",
-        !iconOnly && (variant === "primary"
-          ? "bg-foreground text-background shadow-xs hover:opacity-90 dark:bg-white dark:text-black"
-          : "border border-black/8 bg-white/85 text-foreground shadow-xs hover:bg-white dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8")
-      )}
-    >
-      {icon}
-      <span className={cn(iconOnly ? "sr-only" : mobileIconOnly ? "sr-only sm:not-sr-only sm:inline" : "")}>{label}</span>
-    </button>
-  );
-}
 
 export function AutoCompleteStatusBadge({
   order,

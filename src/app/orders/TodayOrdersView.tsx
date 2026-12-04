@@ -35,7 +35,6 @@ import {
   OrderCard,
   OrderCardErrorBoundary,
   OrderItemBundleGroup,
-  ActionButton,
   AutoCompleteStatusBadge,
   ProductStripItem,
   isCompletedStatus,
@@ -65,6 +64,7 @@ import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from "framer-m
 import { DeliveryDispatchModal } from "@/components/Orders/DeliveryDispatchModal";
 import { OrderExtraExpenseModal } from "@/components/Orders/OrderExtraExpenseModal";
 import { OrderReturnPhotosButton } from "@/components/Orders/OrderReturnPhotosButton";
+import { OrderActionButton as ActionButton } from "@/components/Orders/OrderActionButton";
 import { getOrderReturnPhotosUnavailableReason } from "@/lib/orderReturnPhotos";
 import { createOrderShortagePurchaseDraft, OrderPurchaseDraft, OrderShortageItem } from "@/lib/orderShortagePurchase";
 
