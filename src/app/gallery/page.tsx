@@ -706,11 +706,9 @@ function GalleryContent() {
       const existingUrls = new Set(uploadForm.urls.map(u => u.url));
       const uniqueNewFiles = successfulFiles.filter(f => !existingUrls.has(f.url));
       
-      if (uniqueNewFiles.length > 0) {
-        showToast(`成功上传 ${uniqueNewFiles.length} 个文件${failedCount > 0 ? `，${failedCount} 个失败` : ''}`, "success");
-      } else if (failedCount > 0) {
+      if (failedCount > 0) {
         showToast(`${failedCount} 个文件上传失败`, "error");
-      } else if (successfulFiles.length > 0) {
+      } else if (successfulFiles.length > 0 && uniqueNewFiles.length === 0) {
         showToast("所选文件已全部存在于列表中", "info");
       }
       
@@ -788,7 +786,6 @@ function GalleryContent() {
         if (targetProductId) {
           await refreshProductMedia(targetProductId);
         }
-        showToast("发布成功", "success");
         fetchData(true);
       } else {
         const data = await res.json();
