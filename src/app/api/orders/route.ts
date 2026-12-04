@@ -3328,11 +3328,14 @@ export async function GET(request: NextRequest) {
                         : (rawThumbCandidate ? storage.resolveUrl(rawThumbCandidate) : null)
                     )
               );
-          const platformThumbnail = isMeituanPlatform(order.platform)
-            ? (rawThumbCandidate || item.thumb || null)
+          const isMeituan = isMeituanPlatform(order.platform);
+          const hasPlatformOrderItems = isMeituan || isJDPlatform(order.platform)
+            || isTaobaoPlatform(order.platform) || isDoudianPlatform(order.platform);
+          const platformThumbnail = hasPlatformOrderItems && !isManualDeliveryPlaceholderOrderItem(item)
+            ? (isMeituan ? rawThumbCandidate || item.thumb : item.thumb || rawThumbCandidate)
             : null;
           const platformImage = platformThumbnail
-            ? storage.resolveUrl(getMeituanOriginalImageUrl(platformThumbnail))
+            ? storage.resolveUrl(isMeituan ? getMeituanOriginalImageUrl(platformThumbnail) : platformThumbnail)
             : null;
 
           return {

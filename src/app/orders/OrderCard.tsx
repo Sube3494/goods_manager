@@ -2359,7 +2359,7 @@ export function DetailBlock({
 
 export function ProductStripItem({
   display,
-  previewImage,
+  platformImage,
   onEditMatch,
   onReplaceForOrder,
   originalOrderedName,
@@ -2384,7 +2384,7 @@ export function ProductStripItem({
   onAdoptPlatformImage,
 }: {
   display: { name: string; sku: string; image: string | null; quantity: number; costPrice?: number | null; costSource?: "outbound" | "current"; stock?: number | null; stockShopName?: string | null; sourceId?: string; optionalMatch?: boolean };
-  previewImage?: string | null;
+  platformImage?: { thumbnail: string; original: string; productName: string };
   onEditMatch?: () => void;
   onReplaceForOrder?: () => void;
   originalOrderedName?: string;
@@ -2416,9 +2416,11 @@ export function ProductStripItem({
 }) {
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [refundDetailsOpen, setRefundDetailsOpen] = useState(false);
-  const [imgError, setImgError] = useState(false);
+  const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const expandedImage = previewImage || display.image;
+  const thumbnail = platformImage?.thumbnail || display.image;
+  const expandedImage = platformImage?.original || display.image;
+  const imageDescription = platformImage ? `平台订单图 · ${platformImage.productName}` : display.name;
 
   const matchMeta = (() => {
     if ((matchedProduct as any)?.ignoreOutbound) {
@@ -2497,21 +2499,21 @@ export function ProductStripItem({
           "shrink-0 overflow-hidden bg-white dark:bg-white/6",
           compact ? "h-9 w-9 rounded-lg" : "h-10 w-10 rounded-lg sm:h-11 sm:w-11 sm:rounded-xl"
         )}>
-          {display.image && !imgError ? (
+          {thumbnail && thumbnail !== failedThumbnail ? (
             <button
               type="button"
               onClick={() => setIsPreviewOpen(true)}
               className={cn("group h-full w-full cursor-zoom-in overflow-hidden rounded-lg outline-none ring-0 transition-transform active:scale-95", !compact && "sm:rounded-xl")}
-              title="查看大图"
+              title={platformImage ? "查看平台订单商品图" : "查看大图"}
             >
               <Image
-                src={display.image}
-                alt={display.name}
+                src={thumbnail}
+                alt={imageDescription}
                 width={44}
                 height={44}
                 className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
                 unoptimized
-                onError={() => setImgError(true)}
+                onError={() => setFailedThumbnail(thumbnail)}
               />
             </button>
           ) : (
@@ -2749,14 +2751,14 @@ export function ProductStripItem({
           >
             <Image
               src={expandedImage}
-              alt={display.name}
+              alt={imageDescription}
               width={1200}
               height={1200}
               className="max-h-[86dvh] w-full rounded-2xl object-contain shadow-2xl"
               unoptimized
               onError={() => setIsPreviewOpen(false)}
             />
-            <div className="mt-3 truncate text-center text-sm font-medium text-white/90">{display.name}</div>
+            <div className="mt-3 truncate text-center text-sm font-medium text-white/90">{imageDescription}</div>
           </div>
         </div>,
         document.body
@@ -2846,11 +2848,17 @@ export function OrderItemBundleGroup({
         : []);
   const isJd = isJdPlatformOrder ?? isJdOrder(order.platform);
   const isMeituan = isMeituanPlatformOrder ?? isMeituanOrder(order.platform);
+  const platformImage = item.platformImage ? {
+    thumbnail: item.thumb || item.platformImage,
+    original: item.platformImage,
+    productName: item.productName,
+  } : undefined;
   const singleMatchedShopProductId = String(item.matchedProduct?.shopProductId || item.matchedProduct?.id || "").trim();
   const canAdoptMeituanImage = Boolean(
     isMeituan
     && item.id
     && item.platformImage
+    && item.matchedProduct?.orderOnlyReplacement !== true
     && item.matchedProduct?.sourceType === "shopProduct"
     && singleMatchedShopProductId
     && !/[+＋]/.test(singleMatchedShopProductId)
@@ -2877,7 +2885,7 @@ export function OrderItemBundleGroup({
           <ProductStripItem
             key={`${item.productNo || item.productName}-${index}-${display.sku}-${compositeIndex}`}
             display={display}
-            previewImage={display.image || undefined}
+            platformImage={compositeIndex === 0 ? platformImage : undefined}
             compact={compact}
             showEditMatch={!deleted && !readOnly}
             onEditMatch={() => onOpenMatchEditor(order, item)}
@@ -2960,7 +2968,7 @@ export function OrderItemBundleGroup({
       <ProductStripItem
         key={`${item.productNo || item.productName}-${index}-${display.sku}-0`}
         display={display}
-        previewImage={isMeituan && !originalOrderedName ? item.platformImage : undefined}
+        platformImage={platformImage}
         onReplaceForOrder={onReplaceForOrder}
         originalOrderedName={originalOrderedName}
         compact={compact}
@@ -2991,7 +2999,7 @@ export function OrderItemBundleGroup({
       {/* 主商品（本体） */}
       <ProductStripItem
         display={mainDisplay}
-        previewImage={isMeituan && !originalOrderedName ? item.platformImage : undefined}
+        platformImage={platformImage}
         onReplaceForOrder={onReplaceForOrder}
         originalOrderedName={originalOrderedName}
         compact={compact}

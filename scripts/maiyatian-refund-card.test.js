@@ -3,7 +3,36 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InventoryService } from "../src/services/inventoryService";
 mock.module("../src/components/ui/Toast", () => ({ useToast: () => ({ showToast: () => {} }) }));
-const { OrderCard, OrderStatusProfitPreview, getOrderProfitPreviewItems } = await import("../src/app/orders/OrderCard");
+const { OrderCard, OrderItemBundleGroup, OrderStatusProfitPreview, getOrderProfitPreviewItems } = await import("../src/app/orders/OrderCard");
+
+test("商品行保留平台订单图，便于核对 ID 匹配和本单换货", () => {
+  const shopImage = "https://example.com/matched.jpg";
+  const orderImage = "https://example.com/ordered.jpg";
+  const item = {
+    id: "item-1", productName: "下单商品", productNo: "AAA", quantity: 1,
+    thumb: orderImage, platformImage: orderImage,
+    displayItems: [{ name: "店铺匹配商品", sku: "BBB", image: shopImage, quantity: 1 }],
+    matchedProduct: { name: "店铺匹配商品", shopProductId: "shop-item", matchMethod: "id" },
+  };
+  const render = (value) => renderToStaticMarkup(React.createElement(OrderItemBundleGroup, {
+    item: value, index: 0, order: { platform: "美团", status: "待配送" }, onOpenMatchEditor: () => {},
+  }));
+
+  const matched = render(item);
+  expect(matched).toContain('alt="平台订单图 · 下单商品"');
+  expect(matched).toContain(`src="${orderImage}"`);
+  expect(matched).toContain("店铺匹配商品");
+  expect(matched).toContain("ID匹配");
+  expect(matched).not.toContain(shopImage);
+
+  const replaced = render({ ...item, matchedProduct: { ...item.matchedProduct, orderOnlyReplacement: true } });
+  expect(replaced).toContain(`src="${orderImage}"`);
+  expect(replaced).toContain("本单换货 · 原下单 下单商品");
+
+  const withoutPlatformImage = render({ ...item, thumb: shopImage, platformImage: null });
+  expect(withoutPlatformImage).toContain(`src="${shopImage}"`);
+  expect(withoutPlatformImage).not.toContain("平台订单图");
+});
 
 test("待配送订单的预计货品成本和明细包含采购运费", () => {
   const cameraBatch = { quantity: 5, costPrice: 85, purchaseOrder: {

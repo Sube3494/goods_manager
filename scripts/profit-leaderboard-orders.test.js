@@ -22,7 +22,11 @@ const dbModel = new Proxy({}, { get: (_, method) => async () => method === "coun
 const db = new Proxy({
   user: { findUnique: async () => ({ permissions: { autoPickIntegration: integration }, shippingAddresses: [] }) },
   autoPickOrder: {
-    findMany: async (query) => { orderReads++; orderQueries.push(query); return [order]; },
+    findMany: async (query) => {
+      orderReads++;
+      orderQueries.push(query);
+      return query.where?.customerIdentityVersion ? [] : [order];
+    },
     count: async (query) => { orderQueries.push(query); return 1; },
   },
   outboundOrder: { findMany: async () => outbounds },
@@ -95,6 +99,20 @@ test("订单列表、总数和汇总查询排除已删除订单，搜索筛选�
   }
 });
 
+test.each([
+  ["京东", true], ["淘宝", true], ["抖店", true], ["线下交易", false],
+])("%s 订单只把平台推送图标记为平台订单图", async (platform, hasPlatformImage) => {
+  const image = "https://example.com/ordered.jpg";
+  order.platform = platform;
+  order.items = [{ id: "item-1", productName: "原商品", productNo: "S001", quantity: 1, thumb: image, rawPayload: {} }];
+
+  const response = await GET(new NextRequest("http://localhost/api/orders?userId=member-1"));
+  expect(response.status).toBe(200);
+  expect((await response.json()).items[0].items[0]).toMatchObject({
+    thumb: image, platformImage: hasPlatformImage ? image : null,
+  });
+});
+
 test("订单接口从可用采购批次读取零成本，并在出库后保留零成本", async () => {
   const shop = { id: "shop-1", name: "南山店" };
   order.rawPayload = { systemMeta: { resolvedShop: shop } };
@@ -150,6 +168,7 @@ test("订单接口提供待配送采购运费，且仅有成本权限的用户�
 
 test("本单替代品优先展示，其他订单仍走平台商品匹配", async () => {
   const shop = { id: "shop-1", name: "南山店" };
+  const orderImage = "https://example.com/ordered.jpg";
   order.platform = "美团";
   order.rawPayload = { systemMeta: { resolvedShop: shop } };
   shopProducts = [
@@ -159,6 +178,7 @@ test("本单替代品优先展示，其他订单仍走平台商品匹配", async
   ];
   order.items = [
     { id: "replaced", productName: "原商品", productNo: "S001", platformSkuId: "123456789012", quantity: 3, rawPayload: {
+      thumb: orderImage,
       manualMatchedProduct: { id: "replacement", shopProductId: "replacement", sourceType: "shopProduct", name: "替代品", quantity: 1,
         orderOnlyReplacement: true, isBundle: true, bundleItems: [{ id: "accessory", shopProductId: "accessory", name: "礼袋", quantity: 2 }] },
     } },
@@ -167,7 +187,8 @@ test("本单替代品优先展示，其他订单仍走平台商品匹配", async
   const response = await GET(new NextRequest("http://localhost/api/orders?userId=member-1"));
   expect(response.status).toBe(200);
   const [replaced, normal] = (await response.json()).items[0].items;
-  expect(replaced).toMatchObject({ productName: "原商品", matchedProduct: { id: "replacement", quantity: 1, orderOnlyReplacement: true } });
+  expect(replaced).toMatchObject({ productName: "原商品", thumb: orderImage, platformImage: orderImage,
+    matchedProduct: { id: "replacement", quantity: 1, orderOnlyReplacement: true } });
   expect(replaced.displayItems).toEqual([
     expect.objectContaining({ name: "替代品", quantity: 1 }),
     expect.objectContaining({ name: "礼袋", quantity: 2 }),

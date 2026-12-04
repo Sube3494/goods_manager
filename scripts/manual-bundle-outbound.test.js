@@ -55,6 +55,7 @@ mock.module("../src/services/inventoryService", () => ({ InventoryService: {
 mock.module("../src/lib/storage", () => ({ getStorageStrategy: async () => ({ resolveUrl: (url) => url }) }));
 const { backfillPlatformIdsForSyncedAutoPickOrder, createOutboundFromAutoPickOrder } = await import("../src/lib/autoPickOrders");
 const { PATCH } = await import("../src/app/api/orders/[id]/items/[itemId]/match/route");
+const { POST: adoptImage } = await import("../src/app/api/orders/[id]/items/[itemId]/adopt-image/route");
 const remove = (currentBundleItems) => PATCH(new Request("http://localhost/api/orders/order-1/items/item-1/match", {
   method: "PATCH", headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ removeComponentIndex: 1, currentBundleItems }),
@@ -97,6 +98,27 @@ test("移除部分固定配件后，只校验并扣减本体及保留配件", as
   ]);
   expect(created.items.create).toHaveLength(2);
   expect(created.items.create.map((item) => item.costSnapshot.salesQuantity)).toEqual([3, 0]);
+});
+
+test("本单换货后拒绝用原美团订单图更新店铺商品主图", async () => {
+  const updateImage = (shopProductId) => adoptImage(new Request("http://localhost/api/orders/order-1/items/item-1/adopt-image", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ shopProductId }),
+  }), { params: Promise.resolve({ id: "order-1", itemId: "item-1" }) });
+
+  order.status = "待配送";
+  const beforeReplacement = await updateImage("main");
+  expect(beforeReplacement.status).toBe(400);
+  expect(await beforeReplacement.json()).toEqual({ error: "当前美团订单没有商品图" });
+
+  order.items[0].thumb = "https://example.com/meituan-product.jpg";
+  expect((await replace("kept", 1)).status).toBe(200);
+  for (const shopProductId of ["main", "kept"]) {
+    const response = await updateImage(shopProductId);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "该订单商品已换货，无法使用原订单图更新店铺商品主图" });
+  }
 });
 
 test("本单换货保留原下单商品和平台规格，仅按选择的替代品和数量出库", async () => {

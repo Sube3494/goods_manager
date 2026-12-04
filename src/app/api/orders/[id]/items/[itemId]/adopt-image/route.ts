@@ -123,9 +123,7 @@ function extensionForImageType(contentType: string) {
   }
 }
 
-function extractManualShopProductIds(rawPayload: unknown) {
-  const raw = readRecord(rawPayload);
-  const manual = readRecord(raw.manualMatchedProduct);
+function extractManualShopProductIds(manual: Record<string, unknown>) {
   return String(manual.shopProductId || manual.id || "")
     .split(/[+＋]/)
     .map((value) => value.trim())
@@ -177,6 +175,10 @@ export async function POST(
     if (!isMeituanPlatform(item.order.platform)) {
       return NextResponse.json({ error: "仅支持使用美团订单图更新主图" }, { status: 400 });
     }
+    const manualMatch = readRecord(readRecord(item.rawPayload).manualMatchedProduct);
+    if (manualMatch.orderOnlyReplacement === true) {
+      return NextResponse.json({ error: "该订单商品已换货，无法使用原订单图更新店铺商品主图" }, { status: 409 });
+    }
 
     const shopProduct = await prisma.shopProduct.findFirst({
       where: {
@@ -194,7 +196,7 @@ export async function POST(
       return NextResponse.json({ error: "店铺商品不存在或无权修改" }, { status: 404 });
     }
 
-    const manualIds = extractManualShopProductIds(item.rawPayload);
+    const manualIds = extractManualShopProductIds(manualMatch);
     const orderSkus = splitSku(item.productNo);
     const platformSkuId = String(item.platformSkuId || "").trim().toLowerCase();
     const meituanIds = String(shopProduct.meituanSkuId || "")
