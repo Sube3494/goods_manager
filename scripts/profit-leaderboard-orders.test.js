@@ -133,8 +133,11 @@ test("只读成员订单面板从历史推送字段读取商品缩略图和美�
 
 test("订单接口从可用采购批次读取零成本，并在出库后保留零成本", async () => {
   const shop = { id: "shop-1", name: "南山店" };
+  order.platform = "线下交易";
   order.rawPayload = { systemMeta: { resolvedShop: shop } };
-  order.items = [{ id: "service-item", productName: "专人配送", productNo: "S001", quantity: 1, rawPayload: {} }];
+  order.items = [{ id: "service-item", productName: "专人配送", productNo: "S001", quantity: 1, rawPayload: {
+    manualMatchedProduct: { id: "shop-product-1", shopProductId: "shop-product-1", name: "专人配送", sourceType: "shopProduct" },
+  } }];
   shopProducts = [{ id: "shop-product-1", sku: "S001", productName: "专人配送", stock: 10, shop }];
   purchaseItems = [{
     id: "zero-batch", purchaseOrderId: "PO-test", shopProductId: "shop-product-1",
@@ -163,8 +166,9 @@ test("订单接口提供待配送采购运费，且仅有成本权限的用户�
   order.status = "待配送";
   try {
     order.rawPayload = { systemMeta: { resolvedShop: shop } };
-    order.items = [{ id: "camera-item", productName: "相机", productNo: "N046", quantity: 1, rawPayload: {} }];
-    shopProducts = [{ id: "camera", sku: "N046", productName: "相机", stock: 5, shop }];
+    order.platform = "美团";
+    order.items = [{ id: "camera-item", productName: "相机", productNo: "N046", platformSkuId: "40002", quantity: 1, rawPayload: {} }];
+    shopProducts = [{ id: "camera", sku: "N046", meituanSkuId: "40002", productName: "相机", stock: 5, shop }];
     purchaseItems = [{
       id: "camera-batch", purchaseOrderId: "PO-camera", shopProductId: "camera",
       quantity: 5, remainingQuantity: 5, costPrice: 85, shopProduct: { shopId: shop.id },
@@ -182,6 +186,29 @@ test("订单接口提供待配送采购运费，且仅有成本权限的用户�
   } finally {
     order.status = "已完成";
   }
+});
+
+test("订单列表只按当前平台商品 ID 关联，编码和其他平台同号都不会命中", async () => {
+  const shop = { id: "shop-1", name: "南山店" };
+  order.platform = "美团";
+  order.rawPayload = { systemMeta: { resolvedShop: shop } };
+  shopProducts = [
+    { id: "same-code", sku: "A12", jdSkuId: "MT-42", productName: "库内编码相同", shop },
+    { id: "different-platform-id", sku: "MT-42", meituanSkuId: "42", productName: "近似平台 ID", shop },
+    { id: "correct", sku: "C12", meituanSkuId: "MT-41,MT-42", productName: "正确商品", shop },
+    { id: "deleted", sku: "C13", meituanSkuId: "MT-42", deletedAt: new Date(), productName: "已删除商品", shop },
+  ];
+  order.items = [
+    { id: "only-code", productNo: "A12", productName: "未配置", quantity: 1, rawPayload: {} },
+    { id: "valid", productNo: "A12+A13", platformSkuId: "MT-42", productName: "正确商品", quantity: 1, rawPayload: {} },
+    { id: "unknown", productNo: "A12", platformSkuId: "MT-43", productName: "未配置", quantity: 1, rawPayload: {} },
+  ];
+  const response = await GET(new NextRequest("http://localhost/api/orders?userId=member-1"));
+  expect(response.status).toBe(200);
+  const [onlyCode, valid, unknown] = (await response.json()).items[0].items;
+  expect(onlyCode.matchedProduct).toBeNull();
+  expect(valid.matchedProduct).toMatchObject({ id: "correct" });
+  expect(unknown.matchedProduct).toBeNull();
 });
 
 test("本单替代品优先展示，其他订单仍走平台商品匹配", async () => {

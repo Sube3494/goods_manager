@@ -53,7 +53,7 @@ mock.module("../src/services/inventoryService", () => ({ InventoryService: {
   },
 } }));
 mock.module("../src/lib/storage", () => ({ getStorageStrategy: async () => ({ resolveUrl: (url) => url }) }));
-const { backfillPlatformIdsForSyncedAutoPickOrder, createOutboundFromAutoPickOrder } = await import("../src/lib/autoPickOrders");
+const { backfillPlatformIdsForSyncedAutoPickOrder, createOutboundFromAutoPickOrder, readAutoPickPlatformProductIdForMatch } = await import("../src/lib/autoPickOrders");
 const { PATCH } = await import("../src/app/api/orders/[id]/items/[itemId]/match/route");
 const { POST: adoptImage } = await import("../src/app/api/orders/[id]/items/[itemId]/adopt-image/route");
 const remove = (currentBundleItems) => PATCH(new Request("http://localhost/api/orders/order-1/items/item-1/match", {
@@ -108,6 +108,10 @@ test("本单换货后拒绝用原美团订单图更新店铺商品主图", async
   }), { params: Promise.resolve({ id: "order-1", itemId: "item-1" }) });
 
   order.status = "待配送";
+  const sameCodeOnly = await updateImage("main");
+  expect(sameCodeOnly.status).toBe(409);
+  products[0].meituanSkuId = "123456789012";
+  order.items[0].platformSkuId = "123456789012";
   const beforeReplacement = await updateImage("main");
   expect(beforeReplacement.status).toBe(400);
   expect(await beforeReplacement.json()).toEqual({ error: "当前美团订单没有商品图" });
@@ -176,14 +180,57 @@ test("移除全部固定配件后，空清单不恢复商品库配置", async ()
 
 test("同商品同时作为配件和单品售出时，只记录单品销量", async () => {
   Object.assign(order.items[0].rawPayload.manualMatchedProduct, { isBundle: true, bundleItems: [accessory("kept")] });
+  products.find((product) => product.id === "kept").meituanSkuId = "123456789012";
   order.items.push({
-    id: "item-2", productName: "kept", productNo: "kept", quantity: 2,
-    rawPayload: { manualMatchedProduct: { id: "kept", shopProductId: "kept", sourceType: "shopProduct", isBundle: false, bundleItems: [] } },
+    id: "item-2", productName: "kept", productNo: "kept", platformSkuId: "123456789012", quantity: 2,
+    rawPayload: {},
   });
   expect(await createOutboundFromAutoPickOrder("user-1", "order-1")).toMatchObject({ ok: true });
   expect(created.items.create.find((item) => item.shopProductId === "kept")).toMatchObject({
     quantity: 8, costSnapshot: { salesQuantity: 2 },
   });
+});
+
+test("推单出库只按当前平台的完整商品 ID 匹配", async () => {
+  order.items[0].rawPayload = {};
+  order.items[0].productNo = "kept+removed";
+  order.items[0].platformSkuId = "MT-313";
+  products[0].meituanSkuId = "MT-312,MT-313";
+  products[0].isBundle = false;
+  products[0].bundleItems = [];
+  products[1].jdSkuId = "MT-313";
+  products[2].meituanSkuId = "313";
+
+  expect(await createOutboundFromAutoPickOrder("user-1", "order-1")).toMatchObject({ ok: true });
+  expect(deducted.map((item) => item.shopProductId)).toEqual(["main"]);
+});
+
+test("库内编码相同也不会自动出库或反向绑定平台商品", async () => {
+  order.items[0].rawPayload = { sku_code: "kept" };
+  order.items[0].productNo = "kept";
+  await expect(createOutboundFromAutoPickOrder("user-1", "order-1")).rejects.toThrow("平台商品 ID 未提供");
+
+  order.items[0].platformSkuId = "unmapped";
+  await expect(createOutboundFromAutoPickOrder("user-1", "order-1")).rejects.toThrow("平台商品 ID unmapped");
+  const backfill = await backfillPlatformIdsForSyncedAutoPickOrder("user-1", "order-1");
+  expect(backfill).toMatchObject({ count: 0, details: [{ reason: "no-shop-product-match" }] });
+  expect(created).toBeNull();
+});
+
+test("同店的同平台商品 ID 重复时不自动扣减库存", async () => {
+  order.items[0].rawPayload = {};
+  order.items[0].platformSkuId = "MT-313";
+  products[0].meituanSkuId = "MT-313";
+  products[1].meituanSkuId = "MT-313";
+  await expect(createOutboundFromAutoPickOrder("user-1", "order-1")).rejects.toThrow("店铺商品匹配冲突");
+  expect(deducted).toBeNull();
+});
+
+test("旧订单的商家编码不能冒充平台 ID", () => {
+  expect(readAutoPickPlatformProductIdForMatch("京东", { productNo: "B031", sku_code: "B031" }, "031")).toBe("");
+  expect(readAutoPickPlatformProductIdForMatch("美团", {
+    productNo: "B031", goods_extra: '{"original_sku_id":"MT-031"}',
+  }, "031")).toBe("MT-031");
 });
 
 test("历史订单显式保存空配件清单时，也不恢复固定配件", async () => {
@@ -193,6 +240,8 @@ test("历史订单显式保存空配件清单时，也不恢复固定配件", as
 });
 
 test("未手动调整配件的订单继续校验固定配置中的缺货配件", async () => {
+  products[0].meituanSkuId = "123456789012";
+  order.items[0].platformSkuId = "123456789012";
   delete order.items[0].rawPayload.manualBundleItemsOverride;
   delete order.items[0].rawPayload.manualMatchedProduct.bundleItems;
   delete order.items[0].rawPayload.manualMatchedProduct.isBundle;

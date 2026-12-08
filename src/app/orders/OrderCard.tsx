@@ -2430,46 +2430,7 @@ export function ProductStripItem({
         className: "bg-rose-500/10 text-rose-700 dark:text-rose-400",
       };
     }
-    if (matchedProduct.isManual || (matchedProduct as any).matchMethod === "manual") {
-      return {
-        text: "手动",
-        className: "bg-violet-500/10 text-violet-700 dark:text-violet-400",
-      };
-    }
-    const method = (matchedProduct as any).matchMethod;
-    if (method === "id") {
-      return {
-        text: "ID匹配",
-        className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-      };
-    }
-    if (method === "sku") {
-      return {
-        text: "编码匹配",
-        className: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
-      };
-    }
-
-    // 针对历史数据的纯前端兜底推断
-    const itemSku = String(display.sku || "").trim().toLowerCase();
-    const matchedSku = String(matchedProduct.sku || "").trim().toLowerCase();
-    const isPureId = (s: string) => /^\d{7,}$/.test(s);
-    if (itemSku && matchedSku && itemSku !== "-" && !isPureId(itemSku) && (itemSku === matchedSku || itemSku.includes(matchedSku) || matchedSku.includes(itemSku))) {
-      return {
-        text: "编码匹配",
-        className: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
-      };
-    }
-    if (matchedProduct.shopProductId) {
-      return {
-        text: "ID匹配",
-        className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-      };
-    }
-    return {
-      text: "未匹配",
-      className: "bg-rose-500/10 text-rose-700 dark:text-rose-400",
-    };
+    return null;
   })();
 
   const isPlatformPureId = Boolean(display.sku && /^\d{7,}$/.test(String(display.sku).trim()));
@@ -2591,7 +2552,7 @@ export function ProductStripItem({
                 </HoverCardContent>
               </HoverCard>
             ) : null}
-            {showMatchStatus ? (
+            {showMatchStatus && matchMeta ? (
               <span className={cn(
                 "inline-flex shrink-0 items-center rounded-full py-0.5 text-[10px] font-medium leading-none whitespace-nowrap",
                 compact ? "px-1.5" : "px-1.5 sm:px-2 sm:text-[11px]",

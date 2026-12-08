@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isIP } from "node:net";
 import prisma from "@/lib/prisma";
 import { getAuthorizedUser } from "@/lib/auth";
+import { doesShopProductMatchAutoPickStableKey, readAutoPickPlatformProductIdForMatch } from "@/lib/autoPickOrders";
 import { getStorageStrategy } from "@/lib/storage";
 import { MAX_UPLOAD_SIZE_BYTES } from "@/lib/uploadValidation";
 import { getMeituanOriginalImageUrl } from "@/lib/meituanImage";
@@ -110,12 +111,6 @@ function extractManualShopProductIds(manual: Record<string, unknown>) {
     .filter(Boolean);
 }
 
-function splitSku(value: string | null) {
-  return String(value || "")
-    .split(/[+＋]/)
-    .map((part) => part.trim().toLowerCase())
-    .filter(Boolean);
-}
 
 export async function POST(
   request: Request,
@@ -177,16 +172,10 @@ export async function POST(
     }
 
     const manualIds = extractManualShopProductIds(manualMatch);
-    const orderSkus = splitSku(item.productNo);
-    const platformSkuId = String(item.platformSkuId || "").trim().toLowerCase();
-    const meituanIds = String(shopProduct.meituanSkuId || "")
-      .split(",")
-      .map((value) => value.trim().toLowerCase())
-      .filter(Boolean);
-    const targetSku = String(shopProduct.sku || "").trim().toLowerCase();
-    const matchesOrderItem = manualIds.includes(shopProduct.id)
-      || Boolean(platformSkuId && meituanIds.includes(platformSkuId))
-      || Boolean(targetSku && orderSkus.includes(targetSku));
+    const platformSkuId = readAutoPickPlatformProductIdForMatch(item.order.platform, item.rawPayload, item.platformSkuId);
+    const explicitlyMatched = manualMatch.isManual !== false && manualIds.includes(shopProduct.id);
+    const matchesOrderItem = explicitlyMatched
+      || doesShopProductMatchAutoPickStableKey(item.order.platform, shopProduct, platformSkuId);
     if (!matchesOrderItem) {
       return NextResponse.json({ error: "该店铺商品与当前订单项不匹配" }, { status: 409 });
     }

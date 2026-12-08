@@ -10,9 +10,8 @@ import { getAuthorizedAdmin, getAuthorizedUser, getAuthorizedUserAny } from "@/l
 import { canViewProfitLeaderboard, hasAdminAccess, hasPermission } from "@/lib/permissions";
 import { checkMaiyatianCookieStatus } from "@/lib/maiyatianCookieStatus";
 import {
-  backfillJdSkuIdForManualMatchedShopProducts,
-  backfillMeituanSkuIdForManualMatchedShopProducts,
-  backfillPlatformIdsForSyncedAutoPickOrder,
+  doesShopProductMatchAutoPickStableKey,
+  readAutoPickPlatformProductIdForMatch,
   normalizeAutoPickOrderPayload,
   normalizeAutoPickIntegrationConfig,
   getAutoPickIntegrationConfigByUserId,
@@ -29,9 +28,6 @@ import {
   calculateOrderTotalExtraExpense,
   readRiderPhoneFromDelivery,
   readRiderPhoneFromRawPayload,
-  syncDoudianSkuIdForShopProduct,
-  syncMeituanSkuIdForShopProduct,
-  syncTaobaoSkuIdForShopProduct,
 } from "@/lib/autoPickOrders";
 import {
   resolveShopBrushCommission,
@@ -46,8 +42,6 @@ import { readPushedOrderItemImage } from "@/lib/orderProductImage";
 import { Prisma } from "../../../../prisma/generated-client";
 import { buildShopDedupeKey, normalizeExternalId, normalizeShopNameKey, isShopNameMatch } from "@/lib/shopIdentity";
 import { isPrismaMissingColumnError } from "@/lib/prismaSchemaCompat";
-import { normalizeJdSkuIds } from "@/lib/productJdSku";
-import { normalizeMeituanSkuIds } from "@/lib/productMeituanSku";
 import {
   filterCustomerReturns,
   getOutboundReturnTotals,
@@ -227,55 +221,6 @@ function toNormalizedText(value: string | null | undefined) {
     .toLowerCase();
 }
 
-function normalizeSkuDigits(value: string | null | undefined) {
-  const raw = String(value || "").trim().toUpperCase();
-  if (!raw) {
-    return "";
-  }
-
-  const compact = raw.replace(/\s+/g, "");
-  const digitsOnly = compact.replace(/\D+/g, "");
-  if (digitsOnly) {
-    return digitsOnly;
-  }
-
-  return compact.replace(/[^A-Z0-9]+/g, "");
-}
-
-function buildSkuMatchCandidates(value: string | null | undefined) {
-  const rawValue = String(value || "").trim();
-  if (!rawValue) {
-    return [];
-  }
-
-  const segments = rawValue
-    .split("+")
-    .map((segment) => segment.trim())
-    .filter(Boolean);
-
-  const sourceSegments = segments.length > 0 ? segments : [rawValue];
-  return Array.from(new Set(sourceSegments.flatMap((segment) => {
-    const normalizedSku = normalizeSkuDigits(segment);
-    return [
-      segment,
-      normalizedSku,
-      normalizedSku ? `B${normalizedSku}` : "",
-    ].filter(Boolean);
-  })));
-}
-
-function splitCompositeSkuSegments(value: string | null | undefined) {
-  const rawValue = String(value || "").trim();
-  if (!rawValue) {
-    return [];
-  }
-
-  return rawValue
-    .split(/[+＋]/)
-    .map((segment) => normalizeSkuDigits(segment))
-    .filter(Boolean);
-}
-
 function readExpectedIncomeFromRawPayload(rawPayload: unknown) {
   if (!rawPayload || typeof rawPayload !== "object" || Array.isArray(rawPayload)) {
     return null;
@@ -360,134 +305,6 @@ function isTaobaoPlatform(platform: string | null | undefined) {
 function isDoudianPlatform(platform: string | null | undefined) {
   const normalized = String(platform || "").trim().toLowerCase();
   return normalized.includes("抖店") || normalized.includes("抖音") || normalized === "doudian" || normalized === "douyin";
-}
-
-function readGoodsExtraRecord(rawPayload: unknown) {
-  const record = rawPayload && typeof rawPayload === "object" && !Array.isArray(rawPayload)
-    ? rawPayload as Record<string, unknown>
-    : {};
-  const goodsExtra = record.goods_extra || record.goodsExtra;
-  if (typeof goodsExtra === "string") {
-    try {
-      const parsed = JSON.parse(goodsExtra) as unknown;
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-        ? parsed as Record<string, unknown>
-        : {};
-    } catch {
-      return {};
-    }
-  }
-  return goodsExtra && typeof goodsExtra === "object" && !Array.isArray(goodsExtra)
-    ? goodsExtra as Record<string, unknown>
-    : {};
-}
-
-function readStrictPlatformProductId(
-  platform: string | null | undefined,
-  rawPayload: unknown,
-  platformSkuId?: string | null,
-) {
-  const normalizedPlatformSkuId = normalizeSkuDigits(platformSkuId);
-  if (normalizedPlatformSkuId) {
-    return normalizedPlatformSkuId;
-  }
-
-  const record = rawPayload && typeof rawPayload === "object" && !Array.isArray(rawPayload)
-    ? rawPayload as Record<string, unknown>
-    : {};
-
-  if (isMeituanPlatform(platform)) {
-    const goodsExtra = readGoodsExtraRecord(record);
-    return normalizeSkuDigits(String(
-      goodsExtra.original_sku_id
-      || record.source_id
-      || record.sourceId
-      || ""
-    ));
-  }
-
-  if (isJDPlatform(platform)) {
-    return normalizeSkuDigits(String(
-      record.source_id
-      || record.sourceId
-      || record.sku_code
-      || record.skuCode
-      || ""
-    ));
-  }
-
-  if (isTaobaoPlatform(platform)) {
-    return normalizeSkuDigits(String(
-      record.sku_id
-      || record.skuId
-      || record.source_id
-      || record.sourceId
-      || ""
-    ));
-  }
-
-  if (isDoudianPlatform(platform)) {
-    return normalizeSkuDigits(String(
-      record.sku_id
-      || record.skuId
-      || record.source_id
-      || record.sourceId
-      || record.goods_id
-      || record.goodsId
-      || ""
-    ));
-  }
-
-  return "";
-}
-
-function normalizeShopProductSkuForPlatformMatch(
-  platform: string | null | undefined,
-  item: { sku?: string | null; jdSkuId?: string | null; meituanSkuId?: string | null; taobaoSkuId?: string | null; doudianSkuId?: string | null }
-) {
-  if (isJDPlatform(platform)) {
-    return normalizeSkuDigits(item.jdSkuId);
-  }
-  if (isMeituanPlatform(platform)) {
-    return normalizeSkuDigits(item.meituanSkuId);
-  }
-  if (isTaobaoPlatform(platform)) {
-    return normalizeSkuDigits(item.taobaoSkuId);
-  }
-  if (isDoudianPlatform(platform)) {
-    return normalizeSkuDigits(item.doudianSkuId);
-  }
-  return normalizeSkuDigits(item.sku || item.jdSkuId);
-}
-
-function doesShopProductMatchPlatformId(
-  platform: string | null | undefined,
-  item: { sku?: string | null; jdSkuId?: string | null; meituanSkuId?: string | null; taobaoSkuId?: string | null; doudianSkuId?: string | null },
-  key: string
-) {
-  if (!key) {
-    return false;
-  }
-  const normalizedKey = normalizeSkuDigits(key);
-  if (!normalizedKey) {
-    return false;
-  }
-
-  const platformKeys = isMeituanPlatform(platform)
-    ? normalizeMeituanSkuIds(item.meituanSkuId).map((value) => normalizeSkuDigits(value))
-    : isJDPlatform(platform)
-      ? normalizeJdSkuIds(item.jdSkuId).map((value) => normalizeSkuDigits(value))
-      : [normalizeShopProductSkuForPlatformMatch(platform, item)];
-
-  return platformKeys.includes(normalizedKey);
-}
-
-function doesShopProductMatchLocalSku(
-  item: { sku?: string | null },
-  key: string
-) {
-  const normalizedKey = normalizeSkuDigits(key);
-  return Boolean(normalizedKey && normalizeSkuDigits(item.sku) === normalizedKey);
 }
 
 function findMappedShopNameFromIntegrationConfig(
@@ -2126,14 +1943,10 @@ export async function GET(request: NextRequest) {
     // 已禁用异步后台静默回填平台 SKU，以商品库配置为唯一权威准则，防止历史订单的手动记录反向覆盖用户填写的真实商品 ID
 
 
-    const productNames = Array.from(new Set(
-      responseOrders.flatMap((order) => order.items.map((item) => String(item.productName || "").trim()).filter(Boolean))
-    ));
-    const productSkuCandidates = Array.from(new Set(
-      responseOrders.flatMap((order) => order.items.flatMap((item) => {
-        const platformProductId = readStrictPlatformProductId(order.platform, item.rawPayload, item.platformSkuId);
-        return [platformProductId, ...buildSkuMatchCandidates(item.productNo)].filter(Boolean);
-      }))
+    const platformProductIds = Array.from(new Set(
+      responseOrders.flatMap((order) => order.items.map((item) =>
+        readAutoPickPlatformProductIdForMatch(order.platform, item.rawPayload, item.platformSkuId)
+      )).filter(Boolean)
     ));
 
     const manualMatchedProductIds = Array.from(new Set(
@@ -2158,21 +1971,23 @@ export async function GET(request: NextRequest) {
       ))
     ));
 
-    let shopProducts = (productSkuCandidates.length > 0 || manualMatchedProductIds.length > 0 || outboundMatchedShopProductIds.length > 0)
+    let shopProducts = (platformProductIds.length > 0 || manualMatchedProductIds.length > 0 || outboundMatchedShopProductIds.length > 0)
       ? await prisma.shopProduct.findMany({
             where: {
               shop: { userId: targetUserId },
               OR: [
-                ...(productSkuCandidates.length > 0 ? [
-                  { sku: { in: productSkuCandidates } },
-                  { jdSkuId: { in: productSkuCandidates } },
-                  { meituanSkuId: { in: productSkuCandidates } },
-                  { taobaoSkuId: { in: productSkuCandidates } },
-                  { doudianSkuId: { in: productSkuCandidates } },
-                  ...productSkuCandidates.map((candidate) => ({
-                    meituanSkuId: { contains: candidate, mode: "insensitive" as const },
+                ...(platformProductIds.length > 0 ? [
+                  { jdSkuId: { in: platformProductIds } },
+                  { meituanSkuId: { in: platformProductIds } },
+                  { taobaoSkuId: { in: platformProductIds } },
+                  { doudianSkuId: { in: platformProductIds } },
+                  ...platformProductIds.map((candidate) => ({
+                    OR: [
+                      { meituanSkuId: { contains: candidate } },
+                      { jdSkuId: { contains: candidate } },
+                    ],
                   })),
-                  { product: { jdSkuMappings: { some: { jdSkuId: { in: productSkuCandidates } } } } },
+                  { product: { jdSkuMappings: { some: { jdSkuId: { in: platformProductIds } } } } },
                 ] : []),
                 ...(manualMatchedProductIds.length > 0 ? [
                   { id: { in: manualMatchedProductIds } },
@@ -2185,6 +2000,7 @@ export async function GET(request: NextRequest) {
             },
             select: {
               id: true,
+              deletedAt: true,
               sku: true,
               jdSkuId: true,
               meituanSkuId: true,
@@ -2240,6 +2056,7 @@ export async function GET(request: NextRequest) {
           },
           select: {
             id: true,
+            deletedAt: true,
             sku: true,
             jdSkuId: true,
             meituanSkuId: true,
@@ -2277,6 +2094,7 @@ export async function GET(request: NextRequest) {
       return {
         id: item.id,
         name: item.productName || "未命名商品",
+        deletedAt: item.deletedAt,
         sku: item.sku,
         jdSkuId: item.jdSkuId,
         meituanSkuId: item.meituanSkuId,
@@ -2392,9 +2210,6 @@ export async function GET(request: NextRequest) {
 
 
 
-    const autoMatchedMeituanBackfills: Array<{ shopProductId: string; meituanSkuId: string }> = [];
-    const autoMatchedTaobaoBackfills: Array<{ shopProductId: string; taobaoSkuId: string }> = [];
-    const autoMatchedDoudianBackfills: Array<{ shopProductId: string; doudianSkuId: string }> = [];
 
     const rememberedCustomerTypes = await resolveRememberedCustomerTypes(targetUserId, responseOrders);
     const enrichedOrders = responseOrders.map((order) => {
@@ -2645,58 +2460,16 @@ export async function GET(request: NextRequest) {
         firstMissingCostPurchaseOrderItemId: outboundMeta?.firstMissingCostPurchaseOrderItemId || null,
         items: order.items.map((item, itemIndex) => {
           const manualMatchedProduct = readManualMatchedProduct(item.rawPayload);
-          const isCompositeSku = /[+＋]/.test(String(item.productNo || ""));
-          const strictPlatformProductId = isCompositeSku ? null : readStrictPlatformProductId(order.platform, item.rawPayload, item.platformSkuId);
-          const platformProductId = isCompositeSku ? null : readStrictPlatformProductId(order.platform, item.rawPayload, item.platformSkuId);
-          const skuFallbacks = splitCompositeSkuSegments(item.productNo);
-          const normalizedSkuCandidates = skuFallbacks.length > 0
-            ? skuFallbacks
-            : [normalizeSkuDigits(item.productNo)].filter(Boolean);
-          const candidatesInMatchedShop = mappedShopProducts.filter((product) => (
-            matchedShopId
-              ? product.shopId === matchedShopId
-              : isShopNameMatch(product.shopName, matchedShopName)
-          ));
-          const resolveUniqueShopProductMatch = (
-            normalizedKey: string,
-            matches: (product: typeof mappedShopProducts[number], key: string) => boolean,
-          ) => {
-            if (!normalizedKey) {
-              return null;
-            }
-
-            const strictCandidates = candidatesInMatchedShop.filter((product) =>
-              matches(product, normalizedKey)
-            );
-
-            const uniqueCandidateShopIds = Array.from(new Set(
-              strictCandidates
-                .map((product) => String(product.shopId || "").trim())
-                .filter(Boolean)
-            ));
-
-            if (!matchedShopId && uniqueCandidateShopIds.length > 1) {
-              return null;
-            }
-
-            return strictCandidates[0] || null;
-          };
-          const resolveStrictPlatformMatch = (platformId: string) => resolveUniqueShopProductMatch(
-            platformId,
-            (product, key) => doesShopProductMatchPlatformId(order.platform, product, key),
-          );
-          const resolveStrictLocalSkuMatch = (sku: string) => resolveUniqueShopProductMatch(
-            sku,
-            (product, key) => doesShopProductMatchLocalSku(product, key),
-          );
+          const platformProductId = readAutoPickPlatformProductIdForMatch(order.platform, item.rawPayload, item.platformSkuId);
           const isOrderOnlyReplacement = manualMatchedProduct?.orderOnlyReplacement === true;
-          const platformStrictMatch = platformProductId && !isOrderOnlyReplacement ? resolveStrictPlatformMatch(platformProductId) : null;
-          const shouldTrySkuFallback = !platformStrictMatch && !isOrderOnlyReplacement;
-          const fallbackStrictMatches = shouldTrySkuFallback ? normalizedSkuCandidates
-            .map((candidate) => resolveStrictLocalSkuMatch(candidate))
-            .filter((product): product is typeof mappedShopProducts[number] => Boolean(product)) : [];
-          const hasStrictMatchForAllSegments = shouldTrySkuFallback && normalizedSkuCandidates.length > 0
-            && normalizedSkuCandidates.every((candidate) => Boolean(resolveStrictLocalSkuMatch(candidate)));
+          const platformCandidates = platformProductId && !isOrderOnlyReplacement
+            ? mappedShopProducts.filter((product) =>
+                !product.deletedAt
+                && (matchedShopId ? product.shopId === matchedShopId : isShopNameMatch(product.shopName, matchedShopName))
+                && doesShopProductMatchAutoPickStableKey(order.platform, product, platformProductId)
+              )
+            : [];
+          const platformStrictMatch = platformCandidates.length === 1 ? platformCandidates[0] : null;
           const outboundBreakdown = outboundMeta?.breakdown || [];
           const resolveDisplayCost = (
             shopProductId?: string | null,
@@ -2744,8 +2517,6 @@ export async function GET(request: NextRequest) {
               manualMatchedProduct?.shopProductId,
               platformStrictMatch?.id,
               platformStrictMatch?.shopProductId,
-              fallbackStrictMatches[0]?.id,
-              fallbackStrictMatches[0]?.shopProductId,
             ].filter(Boolean);
             if (candidateIds.length > 0) {
               outboundItem = outboundBreakdown.find((entry) =>
@@ -2758,9 +2529,6 @@ export async function GET(request: NextRequest) {
             ? mappedShopProducts.find((product) => product.id === outboundItem.shopProductId) || null
             : null;
 
-          let isReallyManual = true;
-          let resolvedMatchMethod: "manual" | "id" | "sku" | "outbound" | undefined = "manual";
-
           const isManualUnmatched = Boolean(
             manualMatchedProduct && (
               (manualMatchedProduct as any).isUnmatched === true
@@ -2768,51 +2536,15 @@ export async function GET(request: NextRequest) {
             )
           );
 
-          if (manualMatchedProduct) {
-            if (isManualUnmatched) {
-              isReallyManual = false;
-              resolvedMatchMethod = undefined;
-            } else {
-              const manualTargetId = String(manualMatchedProduct.shopProductId || manualMatchedProduct.id || "").trim();
-              const manualTargetSku = String(manualMatchedProduct.sku || "").trim().toLowerCase();
+          const savedMatch = manualMatchedProduct
+            && !isManualUnmatched
+            && (manualMatchedProduct.isManual !== false || manualMatchedProduct.matchMethod !== "sku")
+            ? manualMatchedProduct
+            : null;
+          const effectiveAutoMainProduct = outboundMatchedProduct
+            ? { ...outboundMatchedProduct, isUnmatched: false, isManual: false, matchMethod: "outbound" as const }
+            : null;
 
-              // 1. 如果主商品匹配上了平台的平台商品ID (platformStrictMatch)，即便配置了配件/礼袋，主商品依然是ID匹配
-              if (platformStrictMatch && (
-                platformStrictMatch.id === manualTargetId
-                || (manualTargetSku && String(platformStrictMatch.sku || "").trim().toLowerCase() === manualTargetSku)
-              )) {
-                isReallyManual = false;
-                resolvedMatchMethod = "id";
-              }
-              // 2. 如果主商品匹配上了店内编码 (fallbackStrictMatches[0])
-              else if (fallbackStrictMatches[0] && (
-                fallbackStrictMatches[0].id === manualTargetId
-                || (manualTargetSku && String(fallbackStrictMatches[0].sku || "").trim().toLowerCase() === manualTargetSku)
-              )) {
-                isReallyManual = false;
-                resolvedMatchMethod = "sku";
-              }
-              // 3. 如果 manualMatchedProduct 自身显式标明非手工或记录了特定匹配方式
-              else if (
-                manualMatchedProduct.isManual === false
-                && (manualMatchedProduct.matchMethod === "id" || manualMatchedProduct.matchMethod === "sku")
-              ) {
-                isReallyManual = false;
-                resolvedMatchMethod = manualMatchedProduct.matchMethod;
-              }
-            }
-          }
-
-          const effectiveAutoMainProduct = platformStrictMatch
-            ? { ...platformStrictMatch, isManual: false, matchMethod: "id" as const }
-            : (hasStrictMatchForAllSegments && fallbackStrictMatches[0]
-              ? { ...fallbackStrictMatches[0], isManual: false, matchMethod: "sku" as const }
-              : outboundMatchedProduct
-                ? { ...outboundMatchedProduct, isManual: false, matchMethod: "outbound" as const }
-                : null);
-
-          // 核心优化：权威平台 ID 匹配高于历史手动记录。
-          // 用户在商品管理中修正/填写的平台 ID 享有最高权威，不再被历史订单的手动缓存死锁。
           const matchedProduct = (platformStrictMatch && !isManualUnmatched)
             ? {
                 ...platformStrictMatch,
@@ -2824,12 +2556,10 @@ export async function GET(request: NextRequest) {
                   bundleItems: manualMatchedProduct.bundleItems,
                 } : {}),
               }
-            : (manualMatchedProduct && !isManualUnmatched)
+            : savedMatch
             ? {
-                ...manualMatchedProduct,
+                ...savedMatch,
                 isUnmatched: false,
-                isManual: isReallyManual,
-                matchMethod: resolvedMatchMethod,
               }
             : effectiveAutoMainProduct
             ? {
@@ -2847,21 +2577,19 @@ export async function GET(request: NextRequest) {
                 matchMethod: undefined,
               }
             : null;
-          if (matchedProduct) {
+          if (matchedProduct && !matchedProduct.isUnmatched) {
             const foundShopProduct = (matchedShopId
               ? mappedShopProducts.find((p) =>
                   p.shopId === matchedShopId && (
                     (matchedProduct.shopProductId && p.id === matchedProduct.shopProductId)
                     || (matchedProduct.id && p.id === matchedProduct.id)
                     || (matchedProduct.productId && p.productId === matchedProduct.productId)
-                    || (matchedProduct.sku && p.sku === matchedProduct.sku)
                   )
                 )
               : null) || mappedShopProducts.find((p) =>
                 (matchedProduct.shopProductId && p.id === matchedProduct.shopProductId)
                 || (matchedProduct.id && p.id === matchedProduct.id)
                 || (matchedProduct.productId && p.productId === matchedProduct.productId)
-                || (matchedProduct.sku && p.sku === matchedProduct.sku)
               );
             const fallbackImg = foundShopProduct?.image || null;
             matchedProduct.image = matchedProduct.image ? storage.resolveUrl(matchedProduct.image) : fallbackImg;
@@ -2870,35 +2598,9 @@ export async function GET(request: NextRequest) {
               foundShopProduct?.productId,
               outboundItem,
             ));
-            if (!isCompositeSku && isMeituanPlatform(order.platform) && strictPlatformProductId && foundShopProduct?.id) {
-              autoMatchedMeituanBackfills.push({
-                shopProductId: foundShopProduct.id,
-                meituanSkuId: strictPlatformProductId,
-              });
-            }
-            if (!isCompositeSku && isTaobaoPlatform(order.platform) && strictPlatformProductId && foundShopProduct?.id) {
-              autoMatchedTaobaoBackfills.push({
-                shopProductId: foundShopProduct.id,
-                taobaoSkuId: strictPlatformProductId,
-              });
-            }
-            if (!isCompositeSku && isDoudianPlatform(order.platform) && strictPlatformProductId && foundShopProduct?.id) {
-              autoMatchedDoudianBackfills.push({
-                shopProductId: foundShopProduct.id,
-                doudianSkuId: strictPlatformProductId,
-              });
-            }
-          }
-          
-          const matchedSkuToSplit = manualMatchedProduct?.sku || item.productNo;
-          const segmentsFromSku = splitCompositeSkuSegments(matchedSkuToSplit);
-          const hasStrictMatchForAllSegmentsFromSku = !isOrderOnlyReplacement && segmentsFromSku.length > 1
-            && segmentsFromSku.every((candidate) => Boolean(resolveStrictLocalSkuMatch(candidate)));
-          if (matchedProduct && hasStrictMatchForAllSegmentsFromSku) {
-            (matchedProduct as MatchedCatalogProduct).isCompositeMatch = true;
           }
 
-          const parentPlatformSkuId = String(item.platformSkuId || "").trim();
+          const parentPlatformSkuId = platformProductId;
           const getProductSourceIdByPlatform = (product: any, platform?: string | null, excludedId?: string | null) => {
             if (!product) return undefined;
             let val: string | undefined = undefined;
@@ -2918,7 +2620,7 @@ export async function GET(request: NextRequest) {
             return val;
           };
 
-          const activeMatched = matchedProduct || manualMatchedProduct;
+          const activeMatched = matchedProduct?.isUnmatched ? null : matchedProduct;
           const rawItemPayload = item.rawPayload && typeof item.rawPayload === "object" && !Array.isArray(item.rawPayload)
             ? item.rawPayload as Record<string, unknown>
             : {};
@@ -2929,14 +2631,12 @@ export async function GET(request: NextRequest) {
                       (activeMatched.shopProductId && p.id === activeMatched.shopProductId)
                       || (activeMatched.id && p.id === activeMatched.id)
                       || (activeMatched.productId && p.productId === activeMatched.productId)
-                      || (activeMatched.sku && p.sku === activeMatched.sku)
                     )
                   )
                 : null) || mappedShopProducts.find((p) =>
                     (activeMatched.shopProductId && p.id === activeMatched.shopProductId)
                     || (activeMatched.id && p.id === activeMatched.id)
                     || (activeMatched.productId && p.productId === activeMatched.productId)
-                    || (activeMatched.sku && p.sku === activeMatched.sku)
                   ) || null)
             : null;
           const compositeMatchIds = String(manualMatchedProduct?.shopProductId || manualMatchedProduct?.id || "")
@@ -3138,37 +2838,8 @@ export async function GET(request: NextRequest) {
             sourceId: getProductSourceIdByPlatform(targetShopProduct, order.platform, parentPlatformSkuId),
           } : null;
 
-          const skuCompositeDisplayItems = hasStrictMatchForAllSegmentsFromSku
-            ? segmentsFromSku.map((candidate) => {
-                const segmentMatchedProduct = resolveStrictLocalSkuMatch(candidate);
-                const segQty = item.quantity > 1 && item.quantity % segmentsFromSku.length === 0
-                  ? Math.max(1, Math.floor(item.quantity / segmentsFromSku.length))
-                  : 1;
-                const segSourceId = getProductSourceIdByPlatform(segmentMatchedProduct, order.platform, parentPlatformSkuId);
-                const displayCost = resolveDisplayCost(
-                  segmentMatchedProduct?.shopProductId,
-                  segmentMatchedProduct?.productId,
-                );
-                return {
-                  name: segmentMatchedProduct?.name || item.productName || "未命名商品",
-                  sku: (
-                    isJDPlatform(order.platform)
-                      ? (segmentMatchedProduct?.jdSkuId || segmentMatchedProduct?.sku)
-                      : (segmentMatchedProduct?.sku || segmentMatchedProduct?.jdSkuId)
-                  ) || candidate,
-                  image: segmentMatchedProduct?.image || null,
-                  quantity: segQty,
-                  ...displayCost,
-                  sourceId: segSourceId || undefined,
-                  displayType: "composite" as const,
-                };
-              })
-            : null;
-
           const displayItems = compositeDisplayItems && compositeDisplayItems.length > 0
             ? [...compositeDisplayItems, ...(effectiveBundleDisplayItems || [])]
-            : skuCompositeDisplayItems && skuCompositeDisplayItems.length > 0
-            ? [...skuCompositeDisplayItems, ...(effectiveBundleDisplayItems || [])]
             : effectiveBundleDisplayItems && mainDisplayItem
             ? [mainDisplayItem, ...effectiveBundleDisplayItems]
             : undefined;

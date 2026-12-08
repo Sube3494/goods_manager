@@ -4213,70 +4213,41 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
       rawPayload: nextRawPayloadWithResolvedShop,
     });
     type ExistingSyncedItem = NonNullable<typeof existing>["items"][number];
-    const exactQueue = new Map<string, ExistingSyncedItem[]>();
-    const productNoQueue = new Map<string, ExistingSyncedItem[]>();
-    const fallbackQueue: ExistingSyncedItem[] = [];
-    const usedExistingItemIds = new Set<string>();
-
-    for (const currentItem of existing?.items || []) {
-      const pName = String(currentItem.productName || "").trim().toLowerCase();
-      const pNo = String(currentItem.productNo || "").trim().toLowerCase();
-      const platformSkuId = String(currentItem.platformSkuId || "").trim().toLowerCase();
-      const pQty = Math.max(1, Number(currentItem.quantity || 1) || 1);
-
-      const exactKey = `${pName}::${pNo}::${pQty}`;
-
-      if (!exactQueue.has(exactKey)) exactQueue.set(exactKey, []);
-      exactQueue.get(exactKey)!.push(currentItem);
-
-      if (pNo) {
-        if (!productNoQueue.has(pNo)) productNoQueue.set(pNo, []);
-        productNoQueue.get(pNo)!.push(currentItem);
-      }
-
-      if (platformSkuId) {
-        if (!productNoQueue.has(platformSkuId)) productNoQueue.set(platformSkuId, []);
-        productNoQueue.get(platformSkuId)!.push(currentItem);
-      }
-
-      fallbackQueue.push(currentItem);
-    }
-
-    const takeUnusedItem = (queue: ExistingSyncedItem[] | undefined) => {
-      while (queue?.length) {
-        const candidate = queue.shift();
-        if (candidate && !usedExistingItemIds.has(candidate.id)) {
-          usedExistingItemIds.add(candidate.id);
-          return candidate;
-        }
-      }
-      return undefined;
+    const existingItemsByIdentity = new Map<string, ExistingSyncedItem[]>();
+    const getItemIdentity = (entry: {
+      rawPayload?: unknown;
+      platformSkuId?: string | null;
+      productName?: string | null;
+      quantity?: number;
+    }) => {
+      const id = readAutoPickPlatformProductIdForMatch(normalized.platform, entry.rawPayload, entry.platformSkuId);
+      if (id) return `platform:${id}`;
+      const raw = readAutoPickRawPayloadRecord(entry.rawPayload);
+      const lineId = readTrimmedCandidateValue([raw.order_goods_id, raw.orderGoodsId, raw.id]);
+      return lineId
+        ? `line:${lineId}`
+        : `unmatched:${entry.productName?.trim().toLowerCase()}:${entry.quantity}`;
     };
 
+    for (const currentItem of existing?.items || []) {
+      const key = getItemIdentity(currentItem);
+      const queue = existingItemsByIdentity.get(key) || [];
+      queue.push(currentItem);
+      existingItemsByIdentity.set(key, queue);
+    }
+
     const items = normalizedItems.map((item) => {
-      const pName = String(item.productName || "").trim().toLowerCase();
-      const pNo = String(item.productNo || "").trim().toLowerCase();
-      const pQty = Math.max(1, Number(item.quantity || 1) || 1);
-
-      const exactKey = `${pName}::${pNo}::${pQty}`;
-
-      const matchedItem =
-        takeUnusedItem(exactQueue.get(exactKey)) ||
-        (pNo ? takeUnusedItem(productNoQueue.get(pNo)) : undefined);
-      const preservedItem = matchedItem ||
-        (normalizedItems.length === (existing?.items?.length || 0) ? takeUnusedItem(fallbackQueue) : undefined);
+      const preservedItem = existingItemsByIdentity.get(getItemIdentity(item))?.shift();
       const preservedRawPayload = preservedItem?.rawPayload;
-      const thumb = item.thumb || (matchedItem
-        ? readPushedOrderItemImage(readAutoPickRawPayloadRecord(preservedRawPayload)) || matchedItem.thumb
+      const thumb = item.thumb || (preservedItem
+        ? readPushedOrderItemImage(readAutoPickRawPayloadRecord(preservedRawPayload)) || preservedItem.thumb
         : null);
 
       return {
         id: preservedItem?.id,
         productName: item.productName,
         productNo: item.productNo,
-        platformSkuId: item.platformSkuId || resolveAutoPickItemPlatformSkuId(normalized.platform, item.rawPayload) || (
-          preservedRawPayload ? resolveAutoPickItemPlatformSkuId(normalized.platform, preservedRawPayload) : ""
-        ) || null,
+        platformSkuId: item.platformSkuId,
         quantity: item.quantity,
         thumb,
         rawPayload: asPrismaJsonValue(mergeAutoPickOrderItemRawPayload(item.rawPayload, preservedRawPayload)),
@@ -5134,6 +5105,12 @@ function readManualMatchedProductFromOrderItemRawPayload(rawPayload: unknown) {
   }
 
   const manual = candidate as AutoPickManualMatchedProductMeta;
+  if (
+    manual.isManual === false && manual.matchMethod === "sku"
+    && record.manualBundleItemsOverride !== true && !Array.isArray(manual.bundleItems)
+  ) {
+    return null;
+  }
   const id = String(manual.id || "").trim();
   const name = String(manual.name || "").trim();
   const sourceType = manual.sourceType === "shopProduct" ? "shopProduct" as const : "product" as const;
@@ -5186,7 +5163,7 @@ function mergeAutoPickOrderItemRawPayload(
     };
   }
 
-  for (const key of ["source_id", "sourceId", "sku_code", "skuCode"]) {
+  for (const key of ["platformSkuId", "platformProductId", "source_id", "sourceId", "sku_id", "skuId"]) {
     if (!String(nextPayload[key] || "").trim() && String(existingPayload[key] || "").trim()) {
       nextPayload[key] = existingPayload[key];
     }
@@ -5329,33 +5306,6 @@ function toNormalizedText(value: string | null | undefined) {
     .toLowerCase();
 }
 
-export function normalizeAutoPickSkuForMatch(value: string | null | undefined) {
-  const raw = String(value || "").trim().toUpperCase();
-  if (!raw) {
-    return "";
-  }
-
-  const compact = raw.replace(/\s+/g, "");
-  const digitsOnly = compact.replace(/\D+/g, "");
-  if (digitsOnly) {
-    return digitsOnly;
-  }
-
-  return compact.replace(/[^A-Z0-9]+/g, "");
-}
-
-function splitCompositeAutoPickSku(value: string | null | undefined) {
-  const raw = String(value || "").trim();
-  if (!raw) {
-    return [];
-  }
-
-  return raw
-    .split(/[+＋]/)
-    .map((part) => normalizeAutoPickSkuForMatch(part))
-    .filter(Boolean);
-}
-
 function normalizeAutoPickDeliveryId(value: unknown) {
   const normalized = String(value || "").trim();
   if (!normalized || normalized === "0") {
@@ -5407,80 +5357,43 @@ function readAutoPickGoodsExtraRecord(rawPayload: unknown) {
 export function readAutoPickPlatformProductIdForMatch(
   platform: string | null | undefined,
   rawPayload: unknown,
-  productNo?: string | null,
+  platformSkuId?: string | null,
 ) {
-  if (isMeituanPlatform(platform)) {
-    return resolveAutoPickItemPlatformSkuId(platform, rawPayload) || normalizeAutoPickSkuForMatch(productNo);
-  }
+  const idFromPayload = resolveAutoPickItemPlatformSkuId(platform, rawPayload);
+  if (idFromPayload) return idFromPayload;
 
-  if (isJdPlatform(platform)) {
-    return resolveAutoPickItemPlatformSkuId(platform, rawPayload) || normalizeAutoPickSkuForMatch(productNo);
-  }
-
-  if (isTaobaoPlatform(platform)) {
-    return resolveAutoPickItemPlatformSkuId(platform, rawPayload) || normalizeAutoPickSkuForMatch(productNo);
-  }
-
-  if (isDoudianPlatform(platform)) {
-    return resolveAutoPickItemPlatformSkuId(platform, rawPayload) || normalizeAutoPickSkuForMatch(productNo);
-  }
-
-  return "";
+  const storedId = platformSkuId?.trim();
+  if (!storedId) return "";
+  const record = readAutoPickRawPayloadRecord(rawPayload);
+  // Older imports sometimes stored the normalized merchant code as a platform ID.
+  const legacyCodes = [record.productNo, record.sku_code, record.skuCode]
+    .map((code) => String(code ?? "").trim().toUpperCase().replace(/\s+/g, ""))
+    .filter(Boolean)
+    .flatMap((code) => [code, code.replace(/\D+/g, "") || code.replace(/[^A-Z0-9]+/g, "")]);
+  return legacyCodes.includes(storedId.toUpperCase()) ? "" : storedId;
 }
 
-export function resolveAutoPickItemPlatformSkuId(
-  platform: string | null | undefined,
-  rawPayload: unknown
-) {
-  const record = rawPayload && typeof rawPayload === "object" && !Array.isArray(rawPayload)
-    ? rawPayload as Record<string, unknown>
-    : {};
+export function resolveAutoPickItemPlatformSkuId(platform: string | null | undefined, rawPayload: unknown) {
+  const record = readAutoPickRawPayloadRecord(rawPayload);
+  const explicitId = readTrimmedCandidateValue([
+    record.platformSkuId,
+    record.platform_sku_id,
+    record.platformProductId,
+    record.platform_product_id,
+  ]);
+  if (explicitId) return explicitId;
 
+  const sourceIds = [record.source_id, record.sourceId];
+  const skuIds = [record.sku_id, record.skuId];
   if (isMeituanPlatform(platform)) {
     const goodsExtra = readAutoPickGoodsExtraRecord(record);
-    return normalizeAutoPickSkuForMatch(String(
-      goodsExtra.original_sku_id
-      || record.source_id
-      || record.sourceId
-      || ""
-    ));
+    return readTrimmedCandidateValue([goodsExtra.original_sku_id, ...sourceIds, ...skuIds]) || "";
   }
-
-  if (isJdPlatform(platform)) {
-    return normalizeAutoPickSkuForMatch(String(
-      record.source_id
-      || record.sourceId
-      || record.sku_code
-      || record.skuCode
-      || record.productNo
-      || ""
-    ));
-  }
-
-  if (isTaobaoPlatform(platform)) {
-    return normalizeAutoPickSkuForMatch(String(
-      record.sku_id
-      || record.skuId
-      || record.source_id
-      || record.sourceId
-      || record.productNo
-      || ""
-    ));
-  }
-
+  if (isJdPlatform(platform)) return readTrimmedCandidateValue([...sourceIds, ...skuIds]) || "";
+  if (isTaobaoPlatform(platform)) return readTrimmedCandidateValue([...skuIds, ...sourceIds]) || "";
   if (isDoudianPlatform(platform)) {
-    return normalizeAutoPickSkuForMatch(String(
-      record.sku_id
-      || record.skuId
-      || record.source_id
-      || record.sourceId
-      || record.goods_id
-      || record.goodsId
-      || record.productNo
-      || ""
-    ));
+    return readTrimmedCandidateValue([...skuIds, ...sourceIds, record.goods_id, record.goodsId]) || "";
   }
-
   return "";
 }
 
@@ -5496,7 +5409,7 @@ async function backfillMeituanIdForAutoPickMatchedShopProduct(
     return { ok: false, reason: "not-meituan" };
   }
 
-  const meituanSkuId = normalizeAutoPickSkuForMatch(platformSkuId) || resolveAutoPickItemPlatformSkuId(platform, rawPayload);
+  const meituanSkuId = readAutoPickPlatformProductIdForMatch(platform, rawPayload, platformSkuId);
   if (!shopProductId || !meituanSkuId) {
     return { ok: false, reason: !shopProductId ? "missing-shop-product" : "missing-meituan-sku-id" };
   }
@@ -5571,10 +5484,9 @@ export async function backfillPlatformIdsForSyncedAutoPickOrder(userId: string, 
   for (const item of order.items) {
     const manualMatchedProduct = readManualMatchedProductFromOrderItemRawPayload(item.rawPayload);
     if (manualMatchedProduct?.orderOnlyReplacement) continue;
-    const platformProductId = normalizeAutoPickSkuForMatch(item.platformSkuId) || readAutoPickPlatformProductIdForMatch(order.platform, item.rawPayload, item.productNo);
-    const skuFallbacks = splitCompositeAutoPickSku(item.productNo);
-    const matchKeys = Array.from(new Set([platformProductId, ...skuFallbacks].filter(Boolean)));
-    const platformSkuForBackfill = normalizeAutoPickSkuForMatch(item.platformSkuId) || resolveAutoPickItemPlatformSkuId(order.platform, item.rawPayload);
+    const platformProductId = readAutoPickPlatformProductIdForMatch(order.platform, item.rawPayload, item.platformSkuId);
+    const platformSkuForBackfill = platformProductId;
+    const matchKeys = platformProductId ? [platformProductId] : [];
 
     // 优先按商品库已有平台 ID 查找：如果商品库已存在明确配置，说明用户已权威维护，绝不可反向覆盖
     const matchedByPlatformId = platformProductId
@@ -5595,17 +5507,10 @@ export async function backfillPlatformIdsForSyncedAutoPickOrder(userId: string, 
       continue;
     }
 
-    const manualShopProductId = String(manualMatchedProduct?.shopProductId || "").trim() || null;
-    let matchedShopProductId = manualShopProductId && !manualShopProductId.includes("+")
+    const manualShopProductId = String(manualMatchedProduct?.shopProductId || "").trim();
+    const matchedShopProductId = manualMatchedProduct?.isManual !== false && !manualShopProductId.includes("+")
       ? manualShopProductId
-      : null;
-
-    if (!matchedShopProductId) {
-      const matched = shopProducts.find((product) =>
-        skuFallbacks.some((key) => doesShopProductMatchAutoPickLocalSku(product, key))
-      );
-      matchedShopProductId = matched?.id || null;
-    }
+      : "";
 
     if (!matchedShopProductId || !shopProductMap.has(matchedShopProductId)) {
       details.push({
@@ -5640,7 +5545,7 @@ export async function backfillPlatformIdsForSyncedAutoPickOrder(userId: string, 
       const rawPayloadRecord = item.rawPayload && typeof item.rawPayload === "object" && !Array.isArray(item.rawPayload)
         ? item.rawPayload as Record<string, unknown>
         : {};
-      const sourceId = String(item.platformSkuId || item.productNo || rawPayloadRecord.source_id || rawPayloadRecord.sourceId || "").trim();
+      const sourceId = readAutoPickPlatformProductIdForMatch("京东", rawPayloadRecord, item.platformSkuId);
       if (sourceId) {
         await syncJdSkuIdForShopProduct(prisma, userId, matchedShopProductId, sourceId);
         count += 1;
@@ -5725,81 +5630,26 @@ export async function backfillPlatformIdsForSyncedAutoPickOrder(userId: string, 
   return { count, details };
 }
 
-function normalizeShopProductSkuForPlatformMatch(
-  platform: string | null | undefined,
-  item: { sku?: string | null; jdSkuId?: string | null; meituanSkuId?: string | null; taobaoSkuId?: string | null; doudianSkuId?: string | null }
-) {
-  if (isJdPlatform(platform)) {
-    return normalizeAutoPickSkuForMatch(item.jdSkuId);
-  }
-  if (isMeituanPlatform(platform)) {
-    return normalizeAutoPickSkuForMatch(item.meituanSkuId);
-  }
-  if (isTaobaoPlatform(platform)) {
-    return normalizeAutoPickSkuForMatch(item.taobaoSkuId);
-  }
-  if (isDoudianPlatform(platform)) {
-    return normalizeAutoPickSkuForMatch(item.doudianSkuId);
-  }
-  return normalizeAutoPickSkuForMatch(item.sku || item.jdSkuId);
+type ShopProductPlatformIds = {
+  jdSkuId?: string | null;
+  meituanSkuId?: string | null;
+  taobaoSkuId?: string | null;
+  doudianSkuId?: string | null;
+};
+
+function listShopProductPlatformIds(platform: string | null | undefined, item: ShopProductPlatformIds) {
+  if (isMeituanPlatform(platform)) return normalizeMeituanSkuIds(item.meituanSkuId);
+  if (isJdPlatform(platform)) return normalizeJdSkuIds(item.jdSkuId);
+  const id = isTaobaoPlatform(platform) ? item.taobaoSkuId : isDoudianPlatform(platform) ? item.doudianSkuId : null;
+  return id?.trim() ? [id.trim()] : [];
 }
 
 export function doesShopProductMatchAutoPickStableKey(
   platform: string | null | undefined,
-  item: { sku?: string | null; jdSkuId?: string | null; meituanSkuId?: string | null; taobaoSkuId?: string | null; doudianSkuId?: string | null },
-  key: string
+  item: ShopProductPlatformIds,
+  key: string,
 ) {
-  const normalizedKey = normalizeAutoPickSkuForMatch(key);
-  if (!normalizedKey) {
-    return false;
-  }
-
-  const platformKeys = isMeituanPlatform(platform)
-    ? normalizeMeituanSkuIds(item.meituanSkuId).map((value) => normalizeAutoPickSkuForMatch(value))
-    : isJdPlatform(platform)
-      ? normalizeJdSkuIds(item.jdSkuId).map((value) => normalizeAutoPickSkuForMatch(value))
-      : [normalizeShopProductSkuForPlatformMatch(platform, item)];
-
-  return platformKeys.includes(normalizedKey);
-}
-
-function doesShopProductMatchAutoPickLocalSku(item: { sku?: string | null }, key: string) {
-  const normalizedKey = normalizeAutoPickSkuForMatch(key);
-  return Boolean(normalizedKey && normalizeAutoPickSkuForMatch(item.sku) === normalizedKey);
-}
-
-async function findExistingShopProductByShopAndSku(
-  tx: Prisma.TransactionClient,
-  shopId: string,
-  sku: string | null | undefined,
-  platform: string | null | undefined,
-  matchKind: "platform" | "local-sku"
-) {
-  const normalizedSku = normalizeAutoPickSkuForMatch(sku);
-  if (!shopId || !normalizedSku) {
-    return null;
-  }
-
-  const candidates = await tx.shopProduct.findMany({
-    where: {
-      shopId,
-    },
-    select: {
-      id: true,
-      productId: true,
-      sourceProductId: true,
-      sku: true,
-      jdSkuId: true,
-      meituanSkuId: true,
-      taobaoSkuId: true,
-      doudianSkuId: true,
-      productName: true,
-    },
-  });
-
-  return candidates.find((item) => matchKind === "platform"
-    ? doesShopProductMatchAutoPickStableKey(platform, item, normalizedSku)
-    : doesShopProductMatchAutoPickLocalSku(item, normalizedSku)) || null;
+  return listShopProductPlatformIds(platform, item).includes(key.trim());
 }
 
 export async function resolveAutoPickInternalShop(
@@ -6757,7 +6607,6 @@ async function resolveBrushOrderItemsForAutoPickOrder(
     shopName: string | null;
   };
   const shopProductPlatformIdMap = new Map<string, AutoPickMatchedShopProduct[]>();
-  const shopProductLocalSkuMap = new Map<string, AutoPickMatchedShopProduct[]>();
   for (const item of shopProducts) {
     const rawBundle = item.bundleItems || item.product?.bundleItems;
     const isBundle = Boolean(item.isBundle || item.product?.isBundle);
@@ -6778,28 +6627,12 @@ async function resolveBrushOrderItemsForAutoPickOrder(
       bundleItems: bundleItems || undefined,
     };
 
-    const platformKeys = isMeituanPlatform(order.platform)
-      ? normalizeMeituanSkuIds(item.meituanSkuId).map((value) => normalizeAutoPickSkuForMatch(value))
-      : isJdPlatform(order.platform)
-        ? normalizeJdSkuIds(item.jdSkuId).map((value) => normalizeAutoPickSkuForMatch(value))
-        : [normalizeShopProductSkuForPlatformMatch(order.platform, item)];
-
-    for (const key of platformKeys.filter(Boolean)) {
+    for (const key of listShopProductPlatformIds(order.platform, item)) {
       const current = shopProductPlatformIdMap.get(key) || [];
       if (!current.some((c) => c.id === entry.id)) {
         current.push(entry);
       }
       shopProductPlatformIdMap.set(key, current);
-    }
-
-    const fallbackKeys = [normalizeAutoPickSkuForMatch(item.sku)].filter(Boolean);
-
-    for (const fallbackKey of fallbackKeys) {
-      const current = shopProductLocalSkuMap.get(fallbackKey) || [];
-      if (!current.some((c) => c.id === entry.id)) {
-        current.push(entry);
-      }
-      shopProductLocalSkuMap.set(fallbackKey, current);
     }
   }
 
@@ -6876,10 +6709,7 @@ async function resolveBrushOrderItemsForAutoPickOrder(
     }
 
     const productName = toAutoPickBaseProductName(item.productName);
-    const isCompositeProductNo = /[+＋]/.test(String(item.productNo || ""));
-    const platformProductId = isCompositeProductNo
-      ? null
-      : (normalizeAutoPickSkuForMatch(item.platformSkuId) || readAutoPickPlatformProductIdForMatch(order.platform, item.rawPayload, item.productNo));
+    const platformProductId = readAutoPickPlatformProductIdForMatch(order.platform, item.rawPayload, item.platformSkuId);
 
     let matchedCandidate: {
       id: string;
@@ -6893,10 +6723,10 @@ async function resolveBrushOrderItemsForAutoPickOrder(
     if (platformProductId) {
       const allCandidates = shopProductPlatformIdMap.get(platformProductId) || [];
       const shopCandidates = allCandidates.filter((candidate) => isCandidateInMappedShop(candidate.shopId, candidate.shopName));
-      matchedCandidate = shopCandidates.find((c) => Boolean(c.productId || c.sourceProductId)) || null;
+      matchedCandidate = shopCandidates.length === 1 ? shopCandidates[0] : null;
 
-      // 若当前店铺没有精确对齐，但全局存在有效候选，平滑回退使用唯一有效候选
-      if (!matchedCandidate && allCandidates.length > 0) {
+      // 未识别店铺时，只有平台 ID 唯一指向同一主库商品才能继续。
+      if (!internalShop?.id && !mappedShopNameText && !matchedCandidate && allCandidates.length > 0) {
         const validCandidates = allCandidates.filter((c) => Boolean(c.productId || c.sourceProductId));
         const uniqueProductIds = Array.from(new Set(validCandidates.map((c) => c.productId || c.sourceProductId)));
         if (uniqueProductIds.length === 1) {
@@ -6913,15 +6743,6 @@ async function resolveBrushOrderItemsForAutoPickOrder(
       ).trim();
 
       if (resolvedProductId) {
-        await backfillMeituanIdForAutoPickMatchedShopProduct(prisma, userId, matchedCandidate.id, item.rawPayload, order.platform, item.platformSkuId);
-        if (!isCompositeProductNo && isDoudianPlatform(order.platform)) {
-          const doudianSkuId = normalizeAutoPickSkuForMatch(item.platformSkuId)
-            || resolveAutoPickItemPlatformSkuId(order.platform, item.rawPayload);
-          if (doudianSkuId) {
-            await syncDoudianSkuIdForShopProduct(prisma, userId, matchedCandidate.id, doudianSkuId);
-          }
-        }
-
         const resolvedCandidateShopName = String(matchedCandidate.shopName || "").trim();
         if (resolvedCandidateShopName) {
           resolvedCandidateShopNames.add(resolvedCandidateShopName);
@@ -6935,54 +6756,7 @@ async function resolveBrushOrderItemsForAutoPickOrder(
       }
     }
 
-    // 2. 降级通过货号/编码 item.productNo 匹配 (支持组合商品拆分)
-    const skuFallbacks = splitCompositeAutoPickSku(item.productNo);
-    const skuParts = skuFallbacks.length > 0 ? skuFallbacks : [normalizeAutoPickSkuForMatch(item.productNo)].filter(Boolean);
-
-    if (skuParts.length > 0) {
-      let allPartsResolved = true;
-      const subResolvedItems: Array<{ productId: string; quantity: number }> = [];
-
-      for (const normalizedSku of skuParts) {
-        const allCandidates = shopProductLocalSkuMap.get(normalizedSku) || [];
-        const shopCandidates = allCandidates.filter((candidate) => isCandidateInMappedShop(candidate.shopId, candidate.shopName));
-        let partCandidate = shopCandidates.find((c) => Boolean(c.productId || c.sourceProductId)) || null;
-
-        if (!partCandidate && allCandidates.length > 0) {
-          const validCandidates = allCandidates.filter((c) => Boolean(c.productId || c.sourceProductId));
-          const uniqueProductIds = Array.from(new Set(validCandidates.map((c) => c.productId || c.sourceProductId)));
-          if (uniqueProductIds.length === 1) {
-            partCandidate = validCandidates[0];
-          }
-        }
-
-        const resolvedPartProductId = String(
-          partCandidate?.productId
-          || partCandidate?.sourceProductId
-          || ""
-        ).trim();
-
-        if (resolvedPartProductId) {
-          if (partCandidate?.shopName) {
-            resolvedCandidateShopNames.add(partCandidate.shopName);
-          }
-          subResolvedItems.push({
-            productId: resolvedPartProductId,
-            quantity: Math.max(1, Number(item.quantity || 1) || 1),
-          });
-        } else {
-          allPartsResolved = false;
-          break;
-        }
-      }
-
-      if (allPartsResolved && subResolvedItems.length > 0) {
-        resolvedItems.push(...subResolvedItems);
-        continue;
-      }
-    }
-
-    missingItems.push(`${productName}${platformProductId ? ` / SKU ${platformProductId}` : (item.productNo ? ` / 编码 ${item.productNo}` : "")}`);
+    missingItems.push(`${productName} / 平台商品 ID ${platformProductId || "未提供"}`);
   }
 
   const resolvedShopNameFromCandidates = resolvedCandidateShopNames.size === 1
@@ -7091,6 +6865,7 @@ async function resolveOutboundItemsForAutoPickOrder(
 
   const shopProducts = await tx.shopProduct.findMany({
       where: {
+        deletedAt: null,
         shop: { userId },
       },
       select: {
@@ -7133,7 +6908,6 @@ async function resolveOutboundItemsForAutoPickOrder(
     shopName: string | null;
   };
   const shopProductPlatformIdMap = new Map<string, OutboundCandidateShopProduct[]>();
-  const shopProductLocalSkuMap = new Map<string, OutboundCandidateShopProduct[]>();
   for (const item of shopProducts) {
     const entry = {
       id: item.id,
@@ -7148,28 +6922,12 @@ async function resolveOutboundItemsForAutoPickOrder(
       shopName: item.shop?.name || null,
     };
 
-    const platformKeys = isMeituanPlatform(order.platform)
-      ? normalizeMeituanSkuIds(item.meituanSkuId).map((value) => normalizeAutoPickSkuForMatch(value))
-      : isJdPlatform(order.platform)
-        ? normalizeJdSkuIds(item.jdSkuId).map((value) => normalizeAutoPickSkuForMatch(value))
-        : [normalizeShopProductSkuForPlatformMatch(order.platform, item)];
-
-    for (const key of platformKeys.filter(Boolean)) {
+    for (const key of listShopProductPlatformIds(order.platform, item)) {
       const current = shopProductPlatformIdMap.get(key) || [];
       if (!current.some((c) => c.id === entry.id)) {
         current.push(entry);
       }
       shopProductPlatformIdMap.set(key, current);
-    }
-
-    const fallbackKeys = [normalizeAutoPickSkuForMatch(item.sku)].filter(Boolean);
-
-    for (const fallbackKey of fallbackKeys) {
-      const current = shopProductLocalSkuMap.get(fallbackKey) || [];
-      if (!current.some((c) => c.id === entry.id)) {
-        current.push(entry);
-      }
-      shopProductLocalSkuMap.set(fallbackKey, current);
     }
   }
 
@@ -7390,21 +7148,17 @@ async function resolveOutboundItemsForAutoPickOrder(
           const originalTargetProduct = (storedManualShopProductId || manualMatchedProduct.id)
             ? await tx.shopProduct.findUnique({
                 where: { id: storedManualShopProductId || manualMatchedProduct.id },
-                select: { productId: true, sourceProductId: true, sku: true },
+                select: { productId: true, sourceProductId: true },
               })
             : null;
 
           const fallbackProductId = originalTargetProduct?.productId || originalTargetProduct?.sourceProductId || manualMatchedProduct.productId || null;
-          const fallbackSku = originalTargetProduct?.sku || manualMatchedProduct.sku || null;
 
-          if (fallbackProductId || fallbackSku) {
+          if (fallbackProductId) {
             matchedShopProduct = await tx.shopProduct.findFirst({
               where: {
                 shopId: internalShop.id,
-                OR: [
-                  ...(fallbackProductId ? [{ productId: fallbackProductId }, { sourceProductId: fallbackProductId }] : []),
-                  ...(fallbackSku ? [{ sku: fallbackSku }] : []),
-                ],
+                OR: [{ productId: fallbackProductId }, { sourceProductId: fallbackProductId }],
               },
               select: {
                 id: true,
@@ -7513,177 +7267,16 @@ async function resolveOutboundItemsForAutoPickOrder(
       continue;
     }
 
-    // 2. 自动匹配：遇到包含 + 组合商品时，禁用平台规格 ID 匹配，直接走组合拆分逻辑
-    const isCompositeProductNo = /[+＋]/.test(String(item.productNo || ""));
-    const platformProductId = isCompositeProductNo
-      ? null
-      : (normalizeAutoPickSkuForMatch(item.platformSkuId) || readAutoPickPlatformProductIdForMatch(order.platform, item.rawPayload, item.productNo));
-    type OutboundMatchedShopProduct = {
-      id: string;
-      productId: string | null;
-      sourceProductId: string | null;
-      sku: string | null;
-      jdSkuId: string | null;
-      meituanSkuId: string | null;
-      shopId: string | null;
-      shopName: string | null;
-    } | null;
-
-    let resolvedShopProduct: OutboundMatchedShopProduct = null;
-
-    if (platformProductId) {
-      const skuCandidates = (shopProductPlatformIdMap.get(platformProductId) || []).filter((candidate) =>
-        isCandidateInMappedShop(candidate.shopId, candidate.shopName)
-      );
-      if (skuCandidates.length > 0) {
-        resolvedShopProduct = skuCandidates[0];
-      } else if (internalShop?.id) {
-        const existingShopProduct = await findExistingShopProductByShopAndSku(tx, internalShop.id, platformProductId, order.platform, "platform");
-        if (existingShopProduct) {
-          resolvedShopProduct = {
-            id: existingShopProduct.id,
-            productId: existingShopProduct.productId || null,
-            sourceProductId: existingShopProduct.sourceProductId || null,
-            sku: existingShopProduct.sku || null,
-            jdSkuId: existingShopProduct.jdSkuId || null,
-            meituanSkuId: existingShopProduct.meituanSkuId || null,
-            shopId: internalShop.id,
-            shopName: internalShop.name,
-          };
-        }
-      }
+    const platformProductId = readAutoPickPlatformProductIdForMatch(order.platform, item.rawPayload, item.platformSkuId);
+    const candidates = (shopProductPlatformIdMap.get(platformProductId) || []).filter((candidate) =>
+      isCandidateInMappedShop(candidate.shopId, candidate.shopName)
+    );
+    if (candidates.length !== 1) {
+      const shopName = internalShop?.name || mappedShopName || "未识别店铺";
+      const reason = candidates.length > 1 ? "店铺商品匹配冲突" : "店铺商品匹配失败";
+      throw new Error(`${reason}：${shopName} / 商品 ${productName || "未命名商品"} / 平台商品 ID ${platformProductId || "未提供"}`);
     }
-
-    // 如果平台规格 ID 成功匹配，直接加入
-    if (resolvedShopProduct) {
-      const targetShopProductId = resolvedShopProduct.id;
-      const rawPayloadRecord = item.rawPayload && typeof item.rawPayload === "object" && !Array.isArray(item.rawPayload)
-        ? (item.rawPayload as Record<string, unknown>)
-        : {};
-      const targetSourceId = String(
-        item.platformSkuId
-        || resolveAutoPickItemPlatformSkuId(order.platform, item.rawPayload)
-        || item.productNo
-        || rawPayloadRecord.source_id
-        || rawPayloadRecord.sourceId
-        || ""
-      ).trim();
-      const isJdOrder = order.platform && (
-        order.platform.includes("京东") ||
-        order.platform.toLowerCase().includes("daojia") ||
-        order.platform.toLowerCase().includes("jd")
-      );
-
-      if (isJdOrder && targetShopProductId && targetSourceId) {
-        await syncJdSkuIdForShopProduct(tx, userId, targetShopProductId, targetSourceId);
-      }
-      if (isDoudianPlatform(order.platform) && targetShopProductId && targetSourceId && !isCompositeProductNo) {
-        const result = await syncDoudianSkuIdForShopProduct(tx, userId, targetShopProductId, targetSourceId);
-        if (!result.ok) {
-          throw new Error(`抖音商品 ID 绑定失败：${result.shopFieldError || result.reason || "未知错误"}`);
-        }
-      }
-      if (!isCompositeProductNo) {
-        await backfillMeituanIdForAutoPickMatchedShopProduct(tx, userId, targetShopProductId, item.rawPayload, order.platform, item.platformSkuId);
-      }
-
-      expandAndPushOutboundItem(resolvedShopProduct, item.quantity, priceShare);
-      continue;
-    }
-
-    // 3. 降级匹配：通过商品编码/货号 item.productNo (支持 A+B 组合拆分) 匹配
-    const skuFallbacks = splitCompositeAutoPickSku(item.productNo);
-    const skuParts = skuFallbacks.length > 0 ? skuFallbacks : [normalizeAutoPickSkuForMatch(item.productNo)].filter(Boolean);
-    const perResolvedPrice = FinanceMath.divide(priceShare, Math.max(1, skuParts.length || 1));
-
-    if (skuParts.length === 0) {
-      throw new Error(
-        `店铺商品匹配失败：${internalShop?.name || mappedShopName || "未识别店铺"} / 商品 ${productName || "未命名商品"} / SKU 未提供`
-      );
-    }
-
-    for (const normalizedSku of skuParts) {
-      let subResolvedShopProduct: OutboundMatchedShopProduct = null;
-      if (normalizedSku) {
-        const skuCandidates = (shopProductLocalSkuMap.get(normalizedSku) || []).filter((candidate) =>
-          isCandidateInMappedShop(candidate.shopId, candidate.shopName)
-        );
-        const uniqueCandidateShopIds = Array.from(
-          new Set(
-            skuCandidates
-              .map((candidate) => String(candidate.shopId || "").trim())
-              .filter(Boolean)
-          )
-        );
-
-        if (!internalShop?.id && uniqueCandidateShopIds.length > 1) {
-          throw new Error(
-            `店铺商品匹配冲突：SKU ${normalizedSku} 命中多个店铺，且当前订单未能唯一识别店铺`
-          );
-        }
-
-        const sameShopSkuCandidate = skuCandidates[0] || null;
-        if (sameShopSkuCandidate) {
-          subResolvedShopProduct = sameShopSkuCandidate;
-        }
-      }
-
-      if (!subResolvedShopProduct && internalShop?.id && normalizedSku) {
-        const existingShopProduct = await findExistingShopProductByShopAndSku(tx, internalShop.id, normalizedSku, order.platform, "local-sku");
-        if (existingShopProduct) {
-          subResolvedShopProduct = {
-            id: existingShopProduct.id,
-            productId: existingShopProduct.productId || null,
-            sourceProductId: existingShopProduct.sourceProductId || null,
-            sku: existingShopProduct.sku || null,
-            jdSkuId: existingShopProduct.jdSkuId || null,
-            meituanSkuId: existingShopProduct.meituanSkuId || null,
-            shopId: internalShop.id,
-            shopName: internalShop.name,
-          };
-        }
-      }
-
-      if (!subResolvedShopProduct) {
-        const failedSkuDesc = platformProductId
-          ? `${normalizedSku} (平台SKU: ${platformProductId})`
-          : normalizedSku;
-        throw new Error(
-          `店铺商品匹配失败：${internalShop?.name || mappedShopName || "未识别店铺"} / 商品 ${productName || "未命名商品"} / SKU ${failedSkuDesc || "未提供"}`
-        );
-      }
-
-      const targetShopProductId = subResolvedShopProduct.id;
-      const rawPayloadRecord = item.rawPayload && typeof item.rawPayload === "object" && !Array.isArray(item.rawPayload)
-        ? (item.rawPayload as Record<string, unknown>)
-        : {};
-      const targetSourceId = String(
-        item.platformSkuId
-        || resolveAutoPickItemPlatformSkuId(order.platform, item.rawPayload)
-        || item.productNo
-        || rawPayloadRecord.source_id
-        || rawPayloadRecord.sourceId
-        || ""
-      ).trim();
-      const isJdOrder = order.platform && (
-        order.platform.includes("京东") ||
-        order.platform.toLowerCase().includes("daojia") ||
-        order.platform.toLowerCase().includes("jd")
-      );
-
-      if (isJdOrder && targetShopProductId && targetSourceId) {
-        await syncJdSkuIdForShopProduct(tx, userId, targetShopProductId, targetSourceId);
-      }
-      if (isDoudianPlatform(order.platform) && targetShopProductId && targetSourceId && !isCompositeProductNo) {
-        const result = await syncDoudianSkuIdForShopProduct(tx, userId, targetShopProductId, targetSourceId);
-        if (!result.ok) {
-          throw new Error(`抖音商品 ID 绑定失败：${result.shopFieldError || result.reason || "未知错误"}`);
-        }
-      }
-      await backfillMeituanIdForAutoPickMatchedShopProduct(tx, userId, targetShopProductId, item.rawPayload, order.platform, item.platformSkuId);
-
-      expandAndPushOutboundItem(subResolvedShopProduct, item.quantity, perResolvedPrice);
-    }
+    expandAndPushOutboundItem(candidates[0], item.quantity, priceShare);
   }
 
   const resolvedShopName = internalShop?.name
@@ -7862,6 +7455,7 @@ export async function createOutboundFromAutoPickOrder(
       items: order.items.map((item) => ({
         productName: item.productName,
         productNo: item.productNo,
+        platformSkuId: item.platformSkuId,
         quantity: item.quantity,
         thumb: item.thumb,
         rawPayload: item.rawPayload,
@@ -9044,7 +8638,7 @@ export async function backfillJdSkuIdForManualMatchedShopProducts(
       ? (rawPayloadRecord.manualMatchedProduct as Record<string, unknown>)
       : null;
     const shopProductId = String(manualMatched?.shopProductId || manualMatched?.id || "").trim();
-    const sourceId = String(item.platformSkuId || item.productNo || rawPayloadRecord.source_id || rawPayloadRecord.sourceId || "").trim();
+    const sourceId = readAutoPickPlatformProductIdForMatch("京东", rawPayloadRecord, item.platformSkuId);
 
     if (shopProductId && sourceId) {
       await syncJdSkuIdForShopProduct(tx, userId, shopProductId, sourceId);
@@ -9086,7 +8680,7 @@ export async function backfillMeituanSkuIdForManualMatchedShopProducts(
       .split(/[+＋]/)
       .map((value) => value.trim())
       .filter(Boolean);
-    const sourceId = normalizeAutoPickSkuForMatch(item.platformSkuId) || resolveAutoPickItemPlatformSkuId("美团", rawPayloadRecord);
+    const sourceId = readAutoPickPlatformProductIdForMatch("美团", rawPayloadRecord, item.platformSkuId);
 
     if (shopProductIds.length > 0 && sourceId) {
       for (const shopProductId of shopProductIds) {

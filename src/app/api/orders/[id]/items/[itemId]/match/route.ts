@@ -5,6 +5,8 @@ import { getStorageStrategy } from "@/lib/storage";
 import { Prisma } from "../../../../../../../../prisma/generated-client";
 import {
   createOutboundFromAutoPickOrder,
+  doesShopProductMatchAutoPickStableKey,
+  readAutoPickPlatformProductIdForMatch,
   readPreferredMaiyatianShopAddress,
   readPreferredMaiyatianShopName,
   readResolvedAutoPickShop,
@@ -68,6 +70,7 @@ function normalizeMatchedProductCandidate(input: unknown) {
   }
 
   const record = input as Record<string, unknown>;
+  if (record.matchMethod === "sku" && record.isManual !== true) return null;
   const id = String(record.id || "").trim();
   const name = String(record.name || "").trim();
   const sourceType = record.sourceType === "shopProduct" ? ("shopProduct" as const) : ("product" as const);
@@ -103,98 +106,6 @@ function readAutoMatchedProductSnapshot(rawPayload: unknown) {
   );
 }
 
-function readRecord(value: unknown) {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function readMeituanSkuId(rawPayload: Record<string, unknown>) {
-  const goodsExtra = rawPayload.goods_extra || rawPayload.goodsExtra;
-  const parsedGoodsExtra =
-    typeof goodsExtra === "string"
-      ? (() => {
-          try {
-            return JSON.parse(goodsExtra) as Record<string, unknown>;
-          } catch {
-            return {};
-          }
-        })()
-      : readRecord(goodsExtra);
-
-  return String(
-    parsedGoodsExtra.original_sku_id ||
-      rawPayload.source_id ||
-      rawPayload.sourceId ||
-      ""
-  ).trim();
-}
-
-function readJdSkuId(rawPayload: Record<string, unknown>) {
-  return String(
-    rawPayload.source_id ||
-      rawPayload.sourceId ||
-      rawPayload.sku_code ||
-      rawPayload.skuCode ||
-      ""
-  ).trim();
-}
-
-function readTaobaoSkuId(rawPayload: Record<string, unknown>) {
-  return String(
-    rawPayload.sku_id ||
-      rawPayload.skuId ||
-      rawPayload.source_id ||
-      rawPayload.sourceId ||
-      ""
-  ).trim();
-}
-
-function readDoudianSkuId(rawPayload: Record<string, unknown>) {
-  return String(
-    rawPayload.sku_id ||
-      rawPayload.skuId ||
-      rawPayload.source_id ||
-      rawPayload.sourceId ||
-      rawPayload.goods_id ||
-      rawPayload.goodsId ||
-      ""
-  ).trim();
-}
-
-function readOrderItemPlatformSkuId(
-  platform: string | null | undefined,
-  platformSkuId: string | null | undefined,
-  rawPayload: Record<string, unknown>,
-  fallbackRawPayload?: Record<string, unknown>
-) {
-  const normalizedPlatformSkuId = String(platformSkuId || "").trim();
-  if (normalizedPlatformSkuId) {
-    return normalizedPlatformSkuId;
-  }
-
-  if (isMeituanPlatform(platform)) {
-    return (
-      readMeituanSkuId(rawPayload) ||
-      (fallbackRawPayload ? readMeituanSkuId(fallbackRawPayload) : "")
-    );
-  }
-
-  if (isJDPlatform(platform)) {
-    return readJdSkuId(rawPayload) || (fallbackRawPayload ? readJdSkuId(fallbackRawPayload) : "");
-  }
-
-  if (isTaobaoPlatform(platform)) {
-    return readTaobaoSkuId(rawPayload) || (fallbackRawPayload ? readTaobaoSkuId(fallbackRawPayload) : "");
-  }
-
-  if (isDoudianPlatform(platform)) {
-    return readDoudianSkuId(rawPayload) || (fallbackRawPayload ? readDoudianSkuId(fallbackRawPayload) : "");
-  }
-
-  return "";
-}
-
 function isMeituanPlatform(platform: string | null | undefined) {
   const normalized = String(platform || "").trim().toLowerCase();
   return (
@@ -218,78 +129,6 @@ function isTaobaoPlatform(platform: string | null | undefined) {
 function isDoudianPlatform(platform: string | null | undefined) {
   const normalized = String(platform || "").trim().toLowerCase();
   return normalized.includes("抖店") || normalized.includes("抖音") || normalized === "doudian" || normalized === "douyin";
-}
-
-function readArray(value: unknown) {
-  return Array.isArray(value) ? value : [];
-}
-
-function normalizeComparable(value: unknown) {
-  return String(value || "").trim().toLowerCase();
-}
-
-function findOrderRawPayloadItemPayload(
-  orderRawPayload: unknown,
-  item: {
-    productNo?: string | null;
-    rawPayload?: unknown;
-  }
-) {
-  const itemPayload = readRawPayloadRecord(item.rawPayload);
-  const orderPayload = readRawPayloadRecord(orderRawPayload);
-  const goods = [
-    ...readArray(orderPayload.goods),
-    ...readArray(orderPayload.items),
-    ...readArray(readRecord(orderPayload.data).goods),
-    ...readArray(readRecord(orderPayload.data).items),
-  ];
-  const itemProductNo = normalizeComparable(item.productNo);
-  const itemName = normalizeComparable(itemPayload.productName || itemPayload.goods_name);
-
-  for (const rawGoods of goods) {
-    const goodsRecord = readRecord(rawGoods);
-    const goodsProductNo = normalizeComparable(
-      goodsRecord.productNo ||
-        goodsRecord.source_id ||
-        goodsRecord.sourceId ||
-        goodsRecord.sku_code ||
-        goodsRecord.skuCode
-    );
-    const goodsName = normalizeComparable(goodsRecord.productName || goodsRecord.goods_name);
-    if (
-      (itemProductNo && goodsProductNo && itemProductNo === goodsProductNo) ||
-      (itemName && goodsName && itemName === goodsName)
-    ) {
-      return goodsRecord;
-    }
-  }
-
-  return {};
-}
-
-async function syncMeituanIdForMatchedShopProduct(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  shopProduct: {
-    id: string;
-    productName: string | null;
-  },
-  rawPayload: Record<string, unknown>,
-  fallbackRawPayload?: Record<string, unknown>,
-  platform?: string | null,
-  productNo?: string | null,
-  platformSkuId?: string | null
-) {
-  if (!isMeituanPlatform(platform)) {
-    return;
-  }
-
-  const meituanId = readOrderItemPlatformSkuId(platform, platformSkuId, rawPayload, fallbackRawPayload);
-  if (!meituanId) {
-    return;
-  }
-
-  await syncMeituanSkuIdForShopProduct(tx, userId, shopProduct.id, meituanId);
 }
 
 async function syncPlatformIdForMatchedShopProduct(
@@ -525,7 +364,6 @@ export async function PATCH(
         return NextResponse.json({ error: "本单替代商品在当前店铺已不可用，请重新选择" }, { status: 409 });
       }
     }
-    const fallbackItemPayload = findOrderRawPayloadItemPayload(orderItem.order.rawPayload, orderItem);
     const {
       manualMatchedProduct: _removedManualMatchedProduct,
       ignoreOutbound: _removedIgnoreOutbound,
@@ -543,7 +381,7 @@ export async function PATCH(
       ...extractShopProductIdsFromCandidate(autoMatchedProduct),
     ]));
 
-    const currentPlatformSkuId = readOrderItemPlatformSkuId(orderItem.order.platform, orderItem.platformSkuId, basePayload, fallbackItemPayload);
+    const currentPlatformSkuId = readAutoPickPlatformProductIdForMatch(orderItem.order.platform, basePayload, orderItem.platformSkuId);
 
     if (shouldClear) {
       const nextPayload = {
@@ -689,48 +527,32 @@ export async function PATCH(
 
       if (needReResolveMainProduct) {
         const targetShopProductId = mainProduct?.shopProductId || mainProduct?.id;
-        let fallbackProductId: string | null = null;
-        let fallbackSku: string | null = null;
-        if (targetShopProductId) {
-          const originalTarget = await prisma.shopProduct.findUnique({
-            where: { id: targetShopProductId },
-            select: { productId: true, sourceProductId: true, sku: true },
-          });
-          fallbackProductId = originalTarget?.productId || originalTarget?.sourceProductId || null;
-          fallbackSku = originalTarget?.sku || null;
-        }
-        const matchedCandidate = await prisma.shopProduct.findFirst({
+        const candidates = await prisma.shopProduct.findMany({
           where: {
-            ...(bundleShopId ? { shopId: bundleShopId } : { shop: { userId: targetUserId } }),
+            deletedAt: null,
+            ...(bundleShopId ? { shopId: bundleShopId } : {}),
+            shop: { userId: targetUserId },
             OR: [
-              ...(targetShopProductId ? [{ id: targetShopProductId }, { productId: targetShopProductId }] : []),
-              ...(orderItem.platformSkuId ? [
-                { meituanSkuId: { contains: orderItem.platformSkuId } },
-                { jdSkuId: orderItem.platformSkuId },
-                { sku: orderItem.platformSkuId },
-              ] : []),
-              ...(orderItem.productNo ? [
-                { sku: orderItem.productNo },
-                { jdSkuId: orderItem.productNo },
+              ...(targetShopProductId ? [{ id: targetShopProductId }] : []),
+              ...(currentPlatformSkuId ? [
+                { meituanSkuId: { contains: currentPlatformSkuId } },
+                { jdSkuId: { contains: currentPlatformSkuId } },
+                { taobaoSkuId: currentPlatformSkuId },
+                { doudianSkuId: currentPlatformSkuId },
               ] : []),
             ],
           },
-          include: {
-            product: true,
-            shop: true,
-          },
-          orderBy: { updatedAt: "desc" },
+          include: { product: true, shop: true },
         });
+        const platformMatches = currentPlatformSkuId ? candidates.filter((candidate) =>
+          doesShopProductMatchAutoPickStableKey(orderItem.order.platform, candidate, currentPlatformSkuId)
+        ) : [];
+        const matchedCandidate = candidates.find((candidate) => candidate.id === targetShopProductId)
+          || (platformMatches.length === 1 ? platformMatches[0] : null);
 
         if (matchedCandidate) {
           const rawMainImg = matchedCandidate.productImage || matchedCandidate.product?.image || null;
-          const isPlatformMatched = Boolean(
-            orderItem.platformSkuId && (
-              matchedCandidate.meituanSkuId?.includes(orderItem.platformSkuId)
-              || matchedCandidate.jdSkuId === orderItem.platformSkuId
-              || matchedCandidate.taobaoSkuId === orderItem.platformSkuId
-            )
-          );
+          const isPlatformMatched = platformMatches.some((candidate) => candidate.id === matchedCandidate.id);
           mainProduct = {
             id: matchedCandidate.id,
             productId: matchedCandidate.productId || matchedCandidate.sourceProductId || null,
@@ -740,7 +562,7 @@ export async function PATCH(
             sourceType: "shopProduct",
             shopProductId: matchedCandidate.id,
             shopName: matchedCandidate.shop?.name || null,
-            matchMethod: isPlatformMatched ? "id" : "sku",
+            matchMethod: isPlatformMatched ? "id" : mainProduct?.matchMethod,
             isManual: mainProduct?.isManual ?? false,
           };
           if (existingBundleItems.length === 0) {
@@ -1147,7 +969,7 @@ export async function PATCH(
       }
     }
     const rawSingleImage = shopProduct.productImage || shopProduct.product?.image || null;
-    const hasPlatformSkuBinding = !isOrderOnlyReplacement && Boolean(currentPlatformSkuId && !/[+＋]/.test(String(orderItem.productNo || "")));
+    const hasPlatformSkuBinding = !isOrderOnlyReplacement && Boolean(currentPlatformSkuId);
     const matchedProduct = {
       id: shopProduct.id,
       productId: shopProduct.productId || shopProduct.sourceProductId || null,
@@ -1164,22 +986,6 @@ export async function PATCH(
     };
 
     await prisma.$transaction(async (tx) => {
-      const targetJdSkuId = String(
-        orderItem.productNo ||
-          basePayload.source_id ||
-          basePayload.sourceId ||
-          basePayload.sku_code ||
-          basePayload.skuCode ||
-          ""
-      ).trim();
-
-      if (!isOrderOnlyReplacement && targetJdSkuId && !orderItem.productNo) {
-        await tx.autoPickOrderItem.update({
-          where: { id: orderItem.id },
-          data: { productNo: targetJdSkuId },
-        });
-      }
-
       const isPlaceholderItem =
         String(orderItem.productNo || "").trim() === "__manual_delivery_placeholder__" ||
         String(orderItem.productName || "").trim() === "手工配送占位商品" ||
@@ -1230,8 +1036,7 @@ export async function PATCH(
       }
     }
 
-    const isCompositeItemSku = /[+＋]/.test(String(orderItem.productNo || ""));
-    if (!isCompositeItemSku) {
+    if (hasPlatformSkuBinding) {
       await syncPlatformIdForMatchedShopProduct(
         prisma,
         targetUserId,
