@@ -45,7 +45,9 @@ mock.module("../src/lib/auth", () => ({
   getAuthorizedUser: async () => viewer,
   getAuthorizedUserAny: async () => viewer,
 }));
-mock.module("../src/lib/storage", () => ({ getStorageStrategy: async () => ({ resolveUrl: value => value }) }));
+mock.module("../src/lib/storage", () => ({
+  getStorageStrategy: async () => ({ resolveUrl: value => value.startsWith("//") ? `https:${value}` : value }),
+}));
 mock.module("../src/lib/autoPickAutoComplete", () => ({ processDueAutoCompleteJobs: async () => { autoCompleteCalls++; } }));
 const autoPick = await import("../src/lib/autoPickOrders");
 mock.module("../src/lib/autoPickOrders", () => ({
@@ -110,6 +112,22 @@ test.each([
   expect(response.status).toBe(200);
   expect((await response.json()).items[0].items[0]).toMatchObject({
     thumb: image, platformImage: hasPlatformImage ? image : null,
+  });
+});
+
+test("只读成员订单面板从历史推送字段读取商品缩略图和美团原图", async () => {
+  viewer = { id: "viewer", role: "USER", permissions: { "members:manage": true, "members:orders": true } };
+  order.platform = "美团";
+  order.items = [{
+    id: "item-1", productName: "原商品", quantity: 1, thumb: null,
+    rawPayload: { thumb: " ", productImage: "//p0.meituan.net/200.200/waimai/photo.jpg" },
+  }];
+
+  const response = await GET(new NextRequest("http://localhost/api/orders?userId=member-1"));
+  expect(response.status).toBe(200);
+  expect((await response.json()).items[0].items[0]).toMatchObject({
+    thumb: "https://p0.meituan.net/200.200/waimai/photo.jpg",
+    platformImage: "https://p0.meituan.net/waimai/photo.jpg",
   });
 });
 

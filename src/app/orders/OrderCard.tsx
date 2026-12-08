@@ -57,6 +57,7 @@ import {
 import { formatLocalDate, formatLocalDateTime } from "@/lib/dateUtils";
 import { isRematchReturnReason } from "@/lib/outboundReturnMeta";
 import { readOrderCustomerRemark } from "@/lib/customerRemark";
+import { readPushedOrderItemImage } from "@/lib/orderProductImage";
 import { getOrderCostStatusText } from "@/lib/outboundCostSnapshot";
 import { hasOrderRefundState, resolveCancelledJDDeliveredCommissionLoss } from "@/lib/orderFinancials";
 import { readMaiyatianItemRefundDetails, readMaiyatianItemRefundQuantity } from "@/lib/maiyatianRefund";
@@ -810,17 +811,7 @@ export function getOrderItemDisplay(item: AutoPickOrderItem, platform?: string |
     || rawPayload.item_title
     || ""
   ).trim();
-  const rawThumbCandidate = String(
-    rawPayload.thumb
-    || rawPayload.image
-    || rawPayload.picture
-    || rawPayload.pic_url
-    || rawPayload.app_picture_url
-    || rawPayload.goods_image
-    || rawPayload.product_image
-    || rawPayload.cover_image
-    || ""
-  ).trim() || null;
+  const rawThumbCandidate = readPushedOrderItemImage(rawPayload);
 
   const realResolvedName = (matchedProduct?.name && matchedProduct.name !== MANUAL_DELIVERY_PLACEHOLDER_PRODUCT_NAME ? matchedProduct.name : "")
     || (item.productName && item.productName !== MANUAL_DELIVERY_PLACEHOLDER_PRODUCT_NAME ? item.productName : "")

@@ -5,32 +5,12 @@ import { getAuthorizedUser } from "@/lib/auth";
 import { getStorageStrategy } from "@/lib/storage";
 import { MAX_UPLOAD_SIZE_BYTES } from "@/lib/uploadValidation";
 import { getMeituanOriginalImageUrl } from "@/lib/meituanImage";
-
-const IMAGE_FIELDS = [
-  "thumb",
-  "image",
-  "picture",
-  "pic_url",
-  "app_picture_url",
-  "goods_image",
-  "product_image",
-  "productImage",
-  "cover_image",
-] as const;
+import { readPushedOrderItemImage } from "@/lib/orderProductImage";
 
 function readRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
     : {};
-}
-
-function readMeituanImage(item: { thumb: string | null; rawPayload: unknown }) {
-  const raw = readRecord(item.rawPayload);
-  for (const field of IMAGE_FIELDS) {
-    const value = String(raw[field] || "").trim();
-    if (value) return value;
-  }
-  return String(item.thumb || "").trim();
 }
 
 function isMeituanPlatform(platform: string) {
@@ -211,7 +191,7 @@ export async function POST(
       return NextResponse.json({ error: "该店铺商品与当前订单项不匹配" }, { status: 409 });
     }
 
-    const sourceImage = getMeituanOriginalImageUrl(readMeituanImage(item));
+    const sourceImage = getMeituanOriginalImageUrl(readPushedOrderItemImage(readRecord(item.rawPayload)) || item.thumb);
     if (!sourceImage) {
       return NextResponse.json({ error: "当前美团订单没有商品图" }, { status: 400 });
     }

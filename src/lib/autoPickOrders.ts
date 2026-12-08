@@ -4,6 +4,7 @@ import { mergeOrderCustomerPayload, readRetainedCustomerAddress, retainCustomerA
 import { assertMaiyatianCookieResponse } from "@/lib/maiyatianCookieResponse";
 import { formatLocalDate, parseAsShanghaiTime } from "@/lib/dateUtils";
 import { cleanCustomerRemark, readOrderCustomerRemark } from "@/lib/customerRemark";
+import { readPushedOrderItemImage } from "@/lib/orderProductImage";
 import { readConfirmedRefundAmountFromRawPayload, readEffectiveConfirmedRefunds } from "@/lib/orderFinancials";
 import { getMaiyatianFulfillmentItems, resolveMaiyatianRefundStatus, summarizeMaiyatianRefund } from "@/lib/maiyatianRefund";
 import {
@@ -3811,18 +3812,7 @@ export function normalizeAutoPickOrderPayload(payload: unknown): AutoPickInbound
         || current.auction_title
         || ""
       ).trim();
-      const resolvedThumb = String(
-        current.thumb
-        || current.image
-        || current.picture
-        || current.pic_url
-        || current.app_picture_url
-        || current.goods_image
-        || current.product_image
-        || current.productImage
-        || current.cover_image
-        || ""
-      ).trim() || undefined;
+      const resolvedThumb = readPushedOrderItemImage(current) ?? undefined;
       return {
         ...current,
         productName: resolvedProductName,
@@ -3998,6 +3988,7 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
             productNo: true,
             platformSkuId: true,
             quantity: true,
+            thumb: true,
             rawPayload: true,
           },
           orderBy: { createdAt: "asc" },
@@ -4269,11 +4260,15 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
 
       const exactKey = `${pName}::${pNo}::${pQty}`;
 
-      const preservedItem =
+      const matchedItem =
         takeUnusedItem(exactQueue.get(exactKey)) ||
-        (pNo ? takeUnusedItem(productNoQueue.get(pNo)) : undefined) ||
+        (pNo ? takeUnusedItem(productNoQueue.get(pNo)) : undefined);
+      const preservedItem = matchedItem ||
         (normalizedItems.length === (existing?.items?.length || 0) ? takeUnusedItem(fallbackQueue) : undefined);
       const preservedRawPayload = preservedItem?.rawPayload;
+      const thumb = item.thumb || (matchedItem
+        ? readPushedOrderItemImage(readAutoPickRawPayloadRecord(preservedRawPayload)) || matchedItem.thumb
+        : null);
 
       return {
         id: preservedItem?.id,
@@ -4283,7 +4278,7 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
           preservedRawPayload ? resolveAutoPickItemPlatformSkuId(normalized.platform, preservedRawPayload) : ""
         ) || null,
         quantity: item.quantity,
-        thumb: item.thumb,
+        thumb,
         rawPayload: asPrismaJsonValue(mergeAutoPickOrderItemRawPayload(item.rawPayload, preservedRawPayload)),
       };
     });

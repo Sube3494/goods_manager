@@ -42,6 +42,7 @@ import { doesAutoPickOrderRequirePickConfirmation, isAutoPickOrderCancelledStatu
 import { createRequestPerfTracker } from "@/lib/perf";
 import { getStorageStrategy } from "@/lib/storage";
 import { getMeituanOriginalImageUrl } from "@/lib/meituanImage";
+import { readPushedOrderItemImage } from "@/lib/orderProductImage";
 import { Prisma } from "../../../../prisma/generated-client";
 import { buildShopDedupeKey, normalizeExternalId, normalizeShopNameKey, isShopNameMatch } from "@/lib/shopIdentity";
 import { isPrismaMissingColumnError } from "@/lib/prismaSchemaCompat";
@@ -3197,17 +3198,7 @@ export async function GET(request: NextRequest) {
               )
             : item.productName;
 
-          const rawThumbCandidate = String(
-            rawItemRecord?.thumb
-            || rawItemRecord?.image
-            || rawItemRecord?.picture
-            || rawItemRecord?.pic_url
-            || rawItemRecord?.app_picture_url
-            || rawItemRecord?.goods_image
-            || rawItemRecord?.product_image
-            || rawItemRecord?.cover_image
-            || ""
-          ).trim();
+          const rawThumbCandidate = readPushedOrderItemImage(rawItemRecord);
           const fallbackResolvedThumb = item.thumb
             ? storage.resolveUrl(item.thumb)
             : (
@@ -3225,14 +3216,15 @@ export async function GET(request: NextRequest) {
           const platformThumbnail = hasPlatformOrderItems && !isManualDeliveryPlaceholderOrderItem(item)
             ? (isMeituan ? rawThumbCandidate || item.thumb : item.thumb || rawThumbCandidate)
             : null;
-          const platformImage = platformThumbnail
-            ? storage.resolveUrl(isMeituan ? getMeituanOriginalImageUrl(platformThumbnail) : platformThumbnail)
-            : null;
+          const resolvedPlatformThumbnail = platformThumbnail ? storage.resolveUrl(platformThumbnail) : null;
+          const platformImage = isMeituan && resolvedPlatformThumbnail
+            ? getMeituanOriginalImageUrl(resolvedPlatformThumbnail)
+            : resolvedPlatformThumbnail;
 
           return {
             ...item,
             productName: fallbackResolvedName,
-            thumb: platformThumbnail ? storage.resolveUrl(platformThumbnail) : fallbackResolvedThumb,
+            thumb: resolvedPlatformThumbnail || fallbackResolvedThumb,
             platformImage,
             displayItems,
             matchedProduct,

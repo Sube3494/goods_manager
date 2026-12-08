@@ -4,12 +4,18 @@ const address = "测试市测试路12号1栋101室";
 const hidden = "为保护用户隐私，根据小时达平台要求，订单完成/取消后将不支持地址信息查看";
 let saved;
 let selectedFields;
+let itemUpserts;
 const tx = {
   user: { findUnique: async () => ({ permissions: {} }) },
   shop: { findMany: async () => [] },
   autoPickOrder: {
     findMany: async ({ select }) => { selectedFields = select; return [saved]; },
-    update: async ({ data }) => { const { items, ...fields } = data; saved = { ...saved, ...fields }; return saved; },
+    update: async ({ data }) => {
+      const { items, ...fields } = data;
+      if (items?.upsert) itemUpserts = items.upsert;
+      saved = { ...saved, ...fields };
+      return saved;
+    },
   },
 };
 mock.module("../src/lib/prisma", () => ({ default: {
@@ -30,11 +36,32 @@ const { readMainSystemSelfDeliveryFlag } = await import("../src/lib/autoPickOrde
 const { getOrderGroup } = await import("../src/lib/orderGroups");
 
 beforeEach(() => {
+  itemUpserts = [];
   saved = { id: "local-order", userId: "user-1", sourceId: "source-order", orderNo: "order-31",
     platform: "抖店", shopId: "shop-1", status: "completed", userAddress: address,
     createdAt: new Date("2026-10-01T00:00:00Z"), lastSyncedAt: new Date("2026-10-01T00:00:00Z"),
     rawPayload: { userAddress: address, secret_phone: "138****1234" }, items: [] };
   Object.assign(saved, buildCustomerMemoryFields(saved));
+});
+
+test("订单重新推送时保留同一商品的历史推送图，替换商品不沿用旧图", async () => {
+  const oldImage = "https://example.com/old.jpg";
+  const newImage = "https://example.com/new.jpg";
+  saved.items = [{
+    id: "item-1", productName: "巧克力", productNo: "A01", quantity: 1, thumb: null,
+    rawPayload: { productImage: oldImage },
+  }];
+  const pushItem = async (item) => {
+    await upsertAutoPickOrder("user-1", {
+      id: "source-order", orderNo: "order-31", platform: "抖店", shopId: "shop-1",
+      orderTime: "2026-10-01 08:00:00", userAddress: address, status: "completed",
+      items: [{ quantity: 1, ...item }],
+    });
+    return itemUpserts[0]?.update.thumb;
+  };
+  expect(await pushItem({ productName: "巧克力", productNo: "A01" })).toBe(oldImage);
+  expect(await pushItem({ productName: "巧克力", productNo: "A01", productImage: newImage })).toBe(newImage);
+  expect(await pushItem({ productName: "蛋糕", productNo: "A02" })).toBeNull();
 });
 
 for (const status of ["completed", "cancelled"]) {

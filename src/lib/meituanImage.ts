@@ -1,6 +1,7 @@
 export function getMeituanOriginalImageUrl(value: string | null | undefined) {
-  const input = String(value || "").trim();
-  if (!input) return "";
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "";
+  const input = trimmed.startsWith("//") ? `https:${trimmed}` : trimmed;
 
   try {
     const url = new URL(input);
