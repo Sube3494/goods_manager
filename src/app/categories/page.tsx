@@ -160,9 +160,9 @@ export default function CategoriesPage() {
   const hasFilters = Boolean(query) || filter !== "all";
 
   return (
-    <div className={cn("space-y-5 sm:space-y-6", checkedIds.length > 0 && "pb-16")}>
-      <header className="flex items-center justify-between gap-4">
-        <div>
+    <div className={cn("space-y-4 sm:space-y-6", checkedIds.length > 0 && "pb-16")}>
+      <header className="flex items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl">分类管理</h1>
           <p className="mt-2 hidden text-lg text-muted-foreground md:block">维护商品分类，查看各分类的商品数量。</p>
         </div>
@@ -171,17 +171,17 @@ export default function CategoriesPage() {
             type="button"
             size="lg"
             onClick={() => openCategory()}
-            className="gap-2 rounded-full px-4 text-xs font-bold shadow-lg shadow-primary/25 hover:-translate-y-0.5 hover:shadow-primary/40 md:h-10 md:px-6 md:text-sm"
+            className="h-9 shrink-0 gap-1.5 rounded-full px-3.5 text-xs font-bold shadow-md shadow-primary/20 hover:-translate-y-0.5 hover:shadow-primary/35 sm:h-10 sm:gap-2 sm:px-6 sm:text-sm"
           >
-            <Plus aria-hidden="true" />
+            <Plus className="size-4" aria-hidden="true" />
             新建分类
           </Button>
         )}
       </header>
 
-      <div className="space-y-3">
-        <div className="flex h-10 items-center gap-3 rounded-full border border-border bg-white px-4 transition-colors focus-within:ring-2 focus-within:ring-primary/20 sm:h-11 sm:px-5 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10">
-          <Search size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+      <div className="space-y-2.5 sm:space-y-3">
+        <div className="flex h-10 items-center gap-2.5 rounded-full border border-border bg-white px-3.5 transition-colors focus-within:ring-2 focus-within:ring-primary/20 sm:h-11 sm:gap-3 sm:px-5 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10">
+          <Search size={17} className="shrink-0 text-muted-foreground sm:size-[18px]" aria-hidden="true" />
           <input
             type="text"
             aria-label="搜索分类"
@@ -197,8 +197,12 @@ export default function CategoriesPage() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div role="group" aria-label="筛选分类" className="inline-flex gap-0.5 rounded-full border border-border/60 bg-muted/40 p-1 dark:border-white/10 dark:bg-white/5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-2">
+          <div
+            role="group"
+            aria-label="筛选分类"
+            className="grid w-full grid-cols-3 gap-0.5 rounded-full border border-border/60 bg-muted/40 p-1 sm:inline-flex sm:w-auto dark:border-white/10 dark:bg-white/5"
+          >
             {categoryFilters.map(({ value, label }) => (
               <button
                 key={value}
@@ -206,22 +210,34 @@ export default function CategoriesPage() {
                 aria-pressed={filter === value}
                 onClick={() => updateFilter(value)}
                 className={cn(
-                  "inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3",
+                  "inline-flex h-8 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-7 sm:gap-1.5 sm:px-3",
                   filter === value
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:bg-background/70 hover:text-foreground dark:hover:bg-white/10",
                 )}
               >
-                {label}
+                <span>{label}</span>
                 {!isLoading && !loadFailed && (
                   <span className="text-[11px] tabular-nums opacity-75">{numberFormatter.format(totals[value])}</span>
                 )}
               </button>
             ))}
           </div>
-          <div className="flex min-w-0 items-center gap-3">
-            <span role="status" className="whitespace-nowrap text-xs text-muted-foreground tabular-nums empty:hidden">
-              {isLoading ? "加载中…" : loadFailed ? "加载失败" : query ? `找到 ${numberFormatter.format(visibleCategories.length)} 个分类` : ""}
+          <div className="flex w-full min-w-0 items-center justify-between gap-3 sm:ml-auto sm:w-auto sm:justify-end">
+            <span
+              role="status"
+              className={cn(
+                "whitespace-nowrap pl-1 text-xs text-muted-foreground tabular-nums sm:pl-0",
+                !isLoading && !loadFailed && !query && "sm:hidden",
+              )}
+            >
+              {isLoading
+                ? "加载中…"
+                : loadFailed
+                  ? "加载失败"
+                  : query
+                    ? `找到 ${numberFormatter.format(visibleCategories.length)} 个分类`
+                    : `共 ${numberFormatter.format(visibleCategories.length)} 个分类`}
             </span>
             <CustomSelect
               value={countSort}
@@ -232,7 +248,9 @@ export default function CategoriesPage() {
               options={countSortOptions}
               searchable={false}
               align="right"
-              triggerClassName="h-9 whitespace-nowrap rounded-full border-border bg-white px-3 text-xs font-medium dark:border-white/10 dark:bg-white/5"
+              matchTriggerWidth={false}
+              className="shrink-0"
+              triggerClassName="h-8.5 whitespace-nowrap rounded-full border-border bg-white px-3 text-xs font-medium sm:h-9 dark:border-white/10 dark:bg-white/5"
             />
           </div>
         </div>
@@ -240,9 +258,9 @@ export default function CategoriesPage() {
 
       <section aria-label="商品分类" aria-busy={isLoading}>
         {isLoading ? (
-          <div aria-hidden="true" className="space-y-2.5">
+          <div aria-hidden="true" className="space-y-2 sm:space-y-2.5">
             {Array.from({ length: 5 }, (_, index) => (
-              <div key={index} className="glass-card h-16 rounded-2xl border border-border motion-safe:animate-pulse" />
+              <div key={index} className="glass-card h-15 rounded-2xl border border-border motion-safe:animate-pulse sm:h-16" />
             ))}
           </div>
         ) : loadFailed || visibleCategories.length === 0 ? (
@@ -267,7 +285,7 @@ export default function CategoriesPage() {
             )}
           </div>
         ) : (
-          <ul className="space-y-2.5">
+          <ul className="space-y-2 sm:space-y-2.5">
             {visibleCategories.map((category) => (
               <ManagementListRow
                 key={category.id}
