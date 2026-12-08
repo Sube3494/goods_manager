@@ -2106,7 +2106,7 @@ export default function ShopGoodsPage() {
       id: `PO-${today.toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(Math.random() * 1000).toString().padStart(3, "0")}`,
       status: "Confirmed",
       type: "Purchase",
-      date: today.toLocaleString("sv-SE").slice(0, 16).replace("T", " "),
+      date: today.toISOString(),
       items: [
         {
           productId: productId,

@@ -1,9 +1,10 @@
 /**
  * 格式化日期时间为本地时间和时区兼容 (Asia/Shanghai)
  * @param date - 日期对象或 ISO 字符串
- * @returns 格式化后的日期时间字符串 (YYYY-MM-DD HH:mm)
+ * @param includeSeconds - 是否显示秒
+ * @returns 格式化后的日期时间字符串
  */
-export function formatLocalDateTime(date: Date | string): string {
+export function formatLocalDateTime(date: Date | string, includeSeconds = false): string {
   let d: Date;
   
   if (typeof date === 'string') {
@@ -29,6 +30,7 @@ export function formatLocalDateTime(date: Date | string): string {
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
+      second: includeSeconds ? '2-digit' : undefined,
       hour12: false
     });
     
@@ -40,7 +42,8 @@ export function formatLocalDateTime(date: Date | string): string {
     const day = String(d.getDate()).padStart(2, '0');
     const hours = String(d.getHours()).padStart(2, '0');
     const minutes = String(d.getMinutes()).padStart(2, '0');
-    return `${year}-${month}-${day} ${hours}:${minutes}`;
+    const seconds = String(d.getSeconds()).padStart(2, '0');
+    return `${year}-${month}-${day} ${hours}:${minutes}${includeSeconds ? `:${seconds}` : ''}`;
   }
 }
 

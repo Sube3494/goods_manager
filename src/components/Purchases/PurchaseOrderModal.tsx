@@ -16,7 +16,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { AUTO_INBOUND_TYPE } from "@/lib/purchaseOrderTypes";
-import { formatLocalDateTime } from "@/lib/dateUtils";
+import { formatLocalDateTime, parseAsShanghaiTime } from "@/lib/dateUtils";
 import { isShopNameMatch } from "@/lib/shopIdentity";
 import { isAddressDisabled } from "@/lib/addressBook";
 
@@ -339,22 +339,23 @@ const FeePill = memo(({
     colorClass: string;
     prefix?: string;
 }) => (
-    <div className={cn("flex shrink-0 items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 shadow-2xs transition-all hover:border-primary/40 group", colorClass)}>
-        <div className={cn("p-1 rounded-full", colorClass.replace('border-', 'bg-').replace('/30', '/10'))}>
+    <div className={cn("flex min-w-0 items-center gap-1 rounded-full border border-border/80 bg-white px-2 py-2 shadow-2xs transition-all hover:border-primary/40 sm:gap-2 sm:px-3 sm:py-1.5 dark:border-white/10 dark:bg-white/5", colorClass)}>
+        <div className={cn("hidden rounded-full p-1 sm:block", colorClass.replace('border-', 'bg-').replace('/30', '/10'))}>
             <Icon size={11} />
         </div>
-        <span className="text-[11px] font-bold text-muted-foreground">{label}</span>
+        <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-muted-foreground">{label}</span>
         {readOnly ? (
-            <span className="text-xs font-mono font-black text-foreground">{prefix}{value}</span>
+            <span className="min-w-0 wrap-anywhere text-xs font-mono font-black text-foreground">{prefix}{value}</span>
         ) : (
-            <div className="flex items-center text-xs font-mono font-black border-none outline-none">
+            <div className="flex min-w-0 flex-1 items-center text-xs font-mono font-black">
                 <span className="text-[10px] text-muted-foreground/60 mr-0.5">{prefix}</span>
                 <input 
                     type="number" 
+                    aria-label={label}
                     value={inputValue}
                     onChange={(e) => onChange(e.target.value)}
                     onBlur={onBlur}
-                    className="w-12 sm:w-14 bg-transparent text-foreground outline-none no-spinner p-0 h-auto font-mono font-bold"
+                    className="h-auto w-full min-w-0 bg-transparent p-0 font-mono font-bold text-foreground outline-none no-spinner"
                 />
             </div>
         )}
@@ -391,7 +392,7 @@ export function PurchaseOrderModal({
       id: `PO-${today.toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(Math.random() * 1000).toString().padStart(3, "0")}`,
       status: "Confirmed",
       type: defaultType,
-      date: today.toLocaleString('sv-SE').slice(0, 16).replace('T', ' '),
+      date: defaultType === "Purchase" ? today.toISOString() : today.toLocaleString('sv-SE').slice(0, 16).replace('T', ' '),
       items: [],
       shippingFees: 0,
       extraFees: 0,
@@ -414,6 +415,9 @@ export function PurchaseOrderModal({
   const effectiveReadOnly = readOnly || formData.status === "Received" || (initialData?.status === "Received");
   const isNewPurchase = (!initialData || Boolean(initialData.isDraft)) && formData.type === "Purchase";
   const isPurchaseShopLocked = formData.type === "Purchase" && !isNewPurchase;
+  const [purchaseDate, purchaseTime] = formData.type === "Purchase" && formData.date
+    ? formatLocalDateTime(parseAsShanghaiTime(formData.date), true).split(" ")
+    : [];
   
   // Derived: system-generated records (auto-created from outbound returns) are always locked
   const isSystemGenerated =
@@ -680,7 +684,7 @@ export function PurchaseOrderModal({
             setFormData(() => ({
                 id: newId,
                 status: "Confirmed",
-                date: new Date().toLocaleString('sv-SE').slice(0, 16).replace('T', ' '),
+                date: defaultType === "Purchase" ? new Date().toISOString() : new Date().toLocaleString('sv-SE').slice(0, 16).replace('T', ' '),
                 items: [],
                 type: defaultType,
                 shippingFees: 0,
@@ -1074,7 +1078,7 @@ export function PurchaseOrderModal({
     <AnimatePresence>
       {isOpen && (
         <>
-          <div className="fixed inset-0 z-80000 flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-hidden">
+          <div className="fixed inset-0 z-80000 flex items-center justify-center overflow-hidden px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4 md:p-6">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1087,7 +1091,7 @@ export function PurchaseOrderModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 16 }}
             transition={{ type: "spring", stiffness: 350, damping: 28 }}
-            className="relative z-10 w-full max-w-5xl h-full max-h-[min(92vh,920px)] rounded-[28px] sm:rounded-[32px] border border-border/60 dark:border-white/10 bg-white dark:bg-gray-900/75 backdrop-blur-2xl shadow-2xl overflow-hidden flex flex-col"
+            className="relative z-10 flex h-full max-h-[min(100dvh,920px)] w-full max-w-5xl flex-col overflow-hidden rounded-[24px] border border-border/60 bg-white shadow-2xl backdrop-blur-2xl sm:max-h-[min(92dvh,920px)] sm:rounded-[32px] dark:border-white/10 dark:bg-gray-900/75"
           >
             {/* Expiration Batch Form Modal */}
             {shelfLifeModalOpen && activeShelfLifeItem && (
@@ -1155,7 +1159,7 @@ export function PurchaseOrderModal({
               </div>
             )}
             
-            <div className="flex items-center justify-between border-b border-border/60 dark:border-white/10 p-5 sm:px-8 sm:py-6 shrink-0">
+            <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-3 sm:px-8 sm:py-6 dark:border-white/10">
               <div className="flex flex-col gap-0.5 min-w-0">
                 <h2 className="text-lg sm:text-2xl font-black text-foreground flex items-center gap-2 sm:gap-3 truncate">
                   {formData.type === "Inbound" || formData.type === AUTO_INBOUND_TYPE || formData.type === "Return" || formData.type === "InternalReturn" ? (
@@ -1223,19 +1227,19 @@ export function PurchaseOrderModal({
                     )}
                   </div>
                 )}
-                <button onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors active:scale-95 shrink-0">
+                <button type="button" aria-label="关闭采购单" onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors active:scale-95 shrink-0">
                   <X className="w-5 h-5 sm:w-5.5 sm:h-5.5" />
                 </button>
               </div>
             </div>
 
             <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1 overflow-hidden">
-                <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-7 space-y-5 sm:space-y-6">
+                <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:space-y-6 sm:p-7">
                     {/* Basic Info - 通透无套盒的高级卡片 */}
-                    <div className="rounded-[22px] sm:rounded-[26px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent p-4 sm:p-5 shadow-xs backdrop-blur-md">
+                    <div className="rounded-[20px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-3 shadow-xs backdrop-blur-md sm:rounded-[26px] sm:p-5 dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent">
                         {formData.type === "Purchase" ? (
-                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                                <div className="space-y-1.5">
+                            <div className="grid grid-cols-[minmax(7.25rem,1fr)_minmax(0,1fr)] gap-x-2 gap-y-3.5 sm:gap-x-3.5 lg:grid-cols-3">
+                                <div className="col-span-2 min-w-0 space-y-1.5 lg:col-span-1">
                                     <label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
                                         <FileText size={13} className="text-primary/70" /> 单据编号
                                     </label>
@@ -1244,33 +1248,46 @@ export function PurchaseOrderModal({
                                     </div>
                                 </div>
 
-                                <div className="space-y-1.5">
+                                <div className="min-w-0 space-y-1.5">
                                     <label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                                        <Calendar size={13} className="text-primary/70" /> {effectiveReadOnly ? "订单时间" : "下单时间"}
+                                        <Calendar size={13} className="text-primary/70" /> 下单时间
                                     </label>
                                     {effectiveReadOnly ? (
-                                        <div className="h-10 px-4 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 flex items-center text-xs sm:text-sm font-semibold text-foreground shadow-2xs">
-                                            {formatLocalDateTime(formData.date)}
+                                        <div className="flex min-h-11 flex-col items-center justify-center rounded-full border border-border/80 bg-white px-2.5 py-1 text-xs font-semibold text-foreground tabular-nums shadow-2xs sm:px-4 sm:text-sm dark:border-white/10 dark:bg-white/5">
+                                            <span>{purchaseDate || "未设置时间"}</span>
+                                            {purchaseTime && <span className="text-[11px] leading-tight text-muted-foreground">{purchaseTime}</span>}
                                         </div>
                                     ) : (
                                         <DatePicker 
-                                            value={formData.date}
-                                            onChange={(val) => setFormData({...formData, date: val})}
+                                            value={purchaseTime ? purchaseDate : ""}
+                                            onChange={(value) => {
+                                                if (value === purchaseDate) return;
+                                                setFormData((current) => ({
+                                                    ...current,
+                                                    date: purchaseTime ? `${value} ${purchaseTime}` : value,
+                                                }));
+                                            }}
                                             placeholder="选择日期"
                                             showClear={false}
-                                            className="h-10 w-full"
-                                            triggerClassName="h-10 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 px-4 text-xs sm:text-sm text-foreground shadow-2xs font-mono"
+                                            isCompact
+                                            secondaryLabel={purchaseTime}
+                                            className="h-11 w-full"
+                                            triggerClassName="h-11 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 px-2 sm:px-4 text-xs sm:text-sm text-foreground shadow-2xs font-mono"
                                         />
                                     )}
                                 </div>
 
-                                <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
-                                    <label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                                        <MapPin size={13} className="text-primary/70" /> 收货店铺 / 地址
+                                <div className="min-w-0 space-y-1.5">
+                                    <label className="flex items-center gap-1 whitespace-nowrap text-xs font-bold text-muted-foreground sm:gap-1.5 sm:tracking-wider">
+                                        <MapPin size={13} className="shrink-0 text-primary/70" /> 收货店铺
                                     </label>
                                     {effectiveReadOnly || isPurchaseShopLocked ? (
-                                        <div className="h-10 px-4 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 flex items-center text-xs sm:text-sm font-semibold text-foreground shadow-2xs truncate">
-                                            {[formData.shopName, formData.shippingAddress].filter(Boolean).join(" · ") || "未设置店铺及地址"}
+                                        <div className="flex h-11 items-center rounded-full border border-border/80 bg-white px-2.5 text-xs font-semibold shadow-2xs sm:px-4 sm:text-sm dark:border-white/10 dark:bg-white/5">
+                                            <span className="min-w-0 truncate">
+                                                {formData.shopName?.trim()
+                                                    || addressList.find((item) => item.address && item.address === formData.shippingAddress)?.label?.trim()
+                                                    || "未设置店铺简称"}
+                                            </span>
                                         </div>
                                     ) : (
                                         <CustomSelect 
@@ -1288,19 +1305,19 @@ export function PurchaseOrderModal({
                                                 .sort((left, right) => Number(Boolean(right.isDefault)) - Number(Boolean(left.isDefault)))
                                                 .map((item) => ({
                                                     value: item.address || "",
-                                                    label: item.label || item.address || "未命名地址"
+                                                    label: item.label?.trim() || "未命名店铺"
                                                 }))}
-                                            placeholder="选择个人资料里的收货地址..."
-                                            className="h-10"
-                                            triggerClassName="h-10 rounded-full border border-border/80 dark:border-white/10 bg-white dark:bg-white/5 px-4 text-xs sm:text-sm shadow-2xs"
+                                            placeholder="选择店铺"
+                                            className="h-11"
+                                            triggerClassName="h-11 rounded-full border border-border/80 dark:border-white/10 bg-white dark:bg-white/5 px-2.5 sm:px-4 text-xs sm:text-sm shadow-2xs"
                                             onAddNew={() => router.push("/profile#address-library")}
                                             addNewLabel="管理地址"
                                         />
                                     )}
-                                    {isPurchaseShopLocked && !effectiveReadOnly && (
-                                        <p className="text-xs text-muted-foreground">保存后不可更换收货店铺或地址，如需换店请新建采购单。</p>
-                                    )}
                                 </div>
+                                {isPurchaseShopLocked && !effectiveReadOnly && (
+                                    <p className="col-span-full text-[11px] leading-snug text-muted-foreground lg:col-start-3">更换店铺需新建采购单。</p>
+                                )}
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -1334,7 +1351,7 @@ export function PurchaseOrderModal({
                     {/* Items Section */}
                     <div className="space-y-3">
                         {/* Title & Buttons Row */}
-                        <div className="flex items-center justify-between px-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                             <label className="text-sm font-black text-foreground flex items-center gap-2 shrink-0 tracking-wide">
                                 <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">
                                     <ListOrdered size={13} />
@@ -1509,12 +1526,12 @@ export function PurchaseOrderModal({
                 </div>
 
                 {/* Modern Footer Summary Panel */}
-                <div className="bg-white/90 dark:bg-gray-900/80 border-t border-border/60 dark:border-white/10 p-3.5 sm:p-4 px-4 sm:px-8 shrink-0 backdrop-blur-xl relative z-10">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6">
-                        {/* Fee Pills Group - Horizontal Scroll on Mobile */}
+                <div className="relative z-10 shrink-0 border-t border-border/60 bg-white/90 p-3 backdrop-blur-xl sm:p-4 sm:px-8 dark:border-white/10 dark:bg-gray-900/80">
+                    <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center lg:gap-6">
+                        {/* Fee inputs */}
                         {!isSystemGenerated && formData.type !== "Inbound" && (
-                            <div className="flex flex-col gap-2 min-w-0">
-                                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-2 px-2 py-0.5 sm:mx-0 sm:px-0 sm:py-0">
+                            <div className="flex min-w-0 flex-1 flex-col gap-2">
+                                <div className="grid grid-cols-3 items-center gap-1.5 sm:gap-2">
                                     <FeePill 
                                         icon={Truck}
                                         label="运费"
@@ -1546,14 +1563,14 @@ export function PurchaseOrderModal({
                                         colorClass="bg-amber-500/5 border-amber-500/20 hover:border-amber-500/40"
                                     />
                                 </div>
-                                <p className="px-2 text-[10px] leading-4 text-muted-foreground sm:px-0 sm:text-[11px]">
+                                <p className="text-[10px] leading-snug text-muted-foreground sm:text-[11px]">
                                     运费和其它费用会按采购单总件数自动均摊到单件成本，折扣仅抵扣整单金额。
                                 </p>
                             </div>
                         )}
 
                         {/* Total & Primary Action Container */}
-                        <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-8">
+                        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-8">
                             {/* Final Total */}
                             <div className="flex flex-col sm:flex-row sm:items-center gap-0 sm:gap-3">
                                 <span className="text-[9px] sm:text-[10px] font-black text-muted-foreground uppercase tracking-widest opacity-60">实付总计</span>

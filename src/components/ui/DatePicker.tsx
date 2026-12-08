@@ -30,6 +30,7 @@ interface DatePickerProps {
   maxDate?: string;
   isCompact?: boolean;
   triggerClassName?: string;
+  secondaryLabel?: string;
 }
 
 export function DatePicker({
@@ -43,6 +44,7 @@ export function DatePicker({
   maxDate,
   isCompact,
   triggerClassName,
+  secondaryLabel,
 }: DatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(() => parseSafeDate(value));
@@ -187,9 +189,14 @@ export function DatePicker({
       >
         <div className="flex items-center justify-center gap-2 min-w-0 flex-1">
             {!isCompact && <CalendarIcon size={14} className={cn("shrink-0", selectedDate ? "text-primary" : "text-muted-foreground")} />}
-            <span className={cn("truncate", selectedDate ? "text-foreground font-medium" : "text-muted-foreground")}>
-            {selectedDate ? format(selectedDate, mode === "month" ? "yyyy-MM" : "yyyy-MM-dd") : placeholder}
-            </span>
+            <div className="min-w-0">
+              <span className={cn("block truncate", selectedDate ? "text-foreground font-medium" : "text-muted-foreground")}>
+                {selectedDate ? format(selectedDate, mode === "month" ? "yyyy-MM" : "yyyy-MM-dd") : placeholder}
+              </span>
+              {selectedDate && secondaryLabel && (
+                <span className="block text-[11px] leading-tight text-muted-foreground tabular-nums">{secondaryLabel}</span>
+              )}
+            </div>
         </div>
         {showClear && selectedDate && (
             <X 

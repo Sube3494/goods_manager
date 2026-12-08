@@ -37,7 +37,7 @@ export function createOrderShortagePurchaseDraft(
     id: `PO-${today.toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(Math.random() * 1000).toString().padStart(3, "0")}`,
     status: "Confirmed" as PurchaseStatus,
     type: "Purchase",
-    date: today.toLocaleString("sv-SE").slice(0, 16).replace("T", " "),
+    date: today.toISOString(),
     items: items.map((item) => ({
       productId: item.productId || null,
       shopProductId: item.shopProductId || undefined,
