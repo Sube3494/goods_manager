@@ -1,59 +1,67 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { Plus, Search, Edit2, Trash2, Tag, Layers, Check } from "lucide-react";
-import { Category } from "@/lib/types";
-import { useToast } from "@/components/ui/Toast";
+import { useCallback, useEffect, useState } from "react";
+import { Layers, Plus, Search, X } from "lucide-react";
 import { CategoryModal } from "@/components/Categories/CategoryModal";
-import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { ActionBar } from "@/components/ui/ActionBar";
-
+import { Button } from "@/components/ui/button";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { ManagementListRow } from "@/components/ui/ManagementListRow";
+import { useToast } from "@/components/ui/Toast";
 import { useUser } from "@/hooks/useUser";
+import { pinyinMatch } from "@/lib/pinyin";
+import type { Category } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const CATEGORY_COLOR = { 
-  id: 'blue', 
-  text: 'text-blue-500', 
-  bg: 'bg-blue-500/10', 
-  ring: 'group-hover:ring-blue-500/30', 
-  border: 'border-blue-500/20', 
-  hoverBorder: 'hover:border-blue-500/30' 
+const categoryFilters = [
+  { value: "all", label: "全部分类" },
+  { value: "populated", label: "有商品" },
+  { value: "empty", label: "空分类" },
+] as const;
+
+type CategoryFilter = (typeof categoryFilters)[number]["value"];
+type CountSort = "default" | "descending" | "ascending";
+
+const countSortOptions: { value: CountSort; label: string }[] = [
+  { value: "default", label: "按分类名称" },
+  { value: "descending", label: "商品数从多到少" },
+  { value: "ascending", label: "商品数从少到多" },
+];
+
+type DeleteRequest = {
+  ids: string[];
+  title: string;
+  message: string;
 };
 
-import { pinyinMatch } from "@/lib/pinyin";
+const numberFormatter = new Intl.NumberFormat("zh-CN");
 
 export default function CategoriesPage() {
   const { user } = useUser();
+  const { showToast } = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [filter, setFilter] = useState<CategoryFilter>("all");
+  const [countSort, setCountSort] = useState<CountSort>("default");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingCategory, setEditingCategory] = useState<Category | undefined>(undefined);
-  const [confirmConfig, setConfirmConfig] = useState<{
-    isOpen: boolean;
-    title: string;
-    message: string;
-    onConfirm: () => void;
-  }>({
-    isOpen: false,
-    title: "",
-    message: "",
-    onConfirm: () => {},
-  });
-
-  const { showToast } = useToast();
+  const [editingCategory, setEditingCategory] = useState<Category>();
+  const [deleteRequest, setDeleteRequest] = useState<DeleteRequest>();
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const fetchCategories = useCallback(async () => {
+    setIsLoading(true);
+    setLoadFailed(false);
     try {
-      setIsLoading(true);
-      const res = await fetch("/api/categories");
-      if (res.ok) {
-        const data = await res.json();
-        setCategories(data);
-      }
-    } catch (err) {
-      console.error("Failed to fetch categories", err);
+      const response = await fetch("/api/categories");
+      if (!response.ok) throw new Error("Failed to fetch categories");
+      const data: Category[] = await response.json();
+      setCategories(data);
+    } catch {
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -63,256 +71,260 @@ export default function CategoriesPage() {
     fetchCategories();
   }, [fetchCategories]);
 
-  const handleOpenCreate = () => {
-    setEditingCategory(undefined);
-    setIsModalOpen(true);
-  };
-
-  const handleOpenEdit = (category: Category) => {
+  function openCategory(category?: Category) {
     setEditingCategory(category);
     setIsModalOpen(true);
-  };
+  }
 
-  const handleDelete = (id: string, name: string) => {
-    setConfirmConfig({
-      isOpen: true,
-      title: "删除分类",
-      message: `确定要删除分类 "${name}" 吗？此操作不可恢复。`,
-      onConfirm: async () => {
-        try {
-          const res = await fetch(`/api/categories/${id}`, {
-            method: "DELETE",
-          });
-          if (res.ok) {
-            showToast("分类已删除", "success");
-            fetchCategories();
-            setConfirmConfig(prev => ({ ...prev, isOpen: false }));
-          } else {
-            const data = await res.json();
-            showToast(data.error || "删除失败", "error");
-          }
-        } catch {
-          showToast("删除请求失败", "error");
-        }
-      },
-    });
-  };
-
-  const handleSubmit = async (data: Partial<Category>) => {
+  async function saveCategory(data: Partial<Category>) {
     try {
-      const method = editingCategory ? "PUT" : "POST";
-      const url = editingCategory ? `/api/categories/${editingCategory.id}` : "/api/categories";
-      
-      const body = editingCategory ? { ...data, id: editingCategory.id } : data;
-
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
-      if (res.ok) {
-        showToast(editingCategory ? "分类更新成功" : "分类创建成功", "success");
-        setIsModalOpen(false);
-        fetchCategories();
-      } else {
+      const response = await fetch(
+        editingCategory ? `/api/categories/${editingCategory.id}` : "/api/categories",
+        {
+          method: editingCategory ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(editingCategory ? { ...data, id: editingCategory.id } : data),
+        },
+      );
+      if (!response.ok) {
         showToast("操作失败", "error");
+        return;
       }
+      showToast(editingCategory ? "分类更新成功" : "分类创建成功", "success");
+      setIsModalOpen(false);
+      await fetchCategories();
     } catch {
       showToast("请求失败", "error");
     }
-  };
+  }
 
-  const toggleSelect = (id: string) => {
-    setSelectedIds(prev => 
-      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+  async function deleteCategories() {
+    if (!deleteRequest || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const response = await fetch(`/api/categories/${deleteRequest.ids.join(",")}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const { error } = await response.json();
+        showToast(error || "删除失败", "error");
+        setDeleteRequest(undefined);
+        return;
+      }
+      showToast(deleteRequest.ids.length === 1 ? "分类已删除" : "所选分类已删除", "success");
+      setSelectedIds((current) => current.filter((id) => !deleteRequest.ids.includes(id)));
+      setDeleteRequest(undefined);
+      await fetchCategories();
+    } catch {
+      showToast("删除请求失败", "error");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  function updateSearch(value: string) {
+    setSearchQuery(value);
+    setSelectedIds([]);
+  }
+
+  function updateFilter(value: CategoryFilter) {
+    if (value === filter) return;
+    setFilter(value);
+    setSelectedIds([]);
+  }
+
+  const populatedCount = categories.filter(({ count }) => count > 0).length;
+  const totals: Record<CategoryFilter, number> = {
+    all: categories.length,
+    populated: populatedCount,
+    empty: categories.length - populatedCount,
+  };
+  const query = searchQuery.trim();
+  const visibleCategories = categories.filter(({ name, count }) => {
+    const matchesFilter =
+      filter === "all" || (filter === "populated" ? count > 0 : count === 0);
+    return matchesFilter && pinyinMatch(name, query);
+  });
+
+  if (countSort !== "default") {
+    visibleCategories.sort((a, b) =>
+      countSort === "ascending" ? a.count - b.count : b.count - a.count,
     );
-  };
+  }
 
-  const filteredCategories = categories.filter((c: Category) => 
-    pinyinMatch(c.name, searchQuery)
-  );
+  const selectedSet = new Set(selectedIds);
+  const checkedIds = visibleCategories
+    .filter(({ id }) => selectedSet.has(id))
+    .map(({ id }) => id);
+  const allChecked = visibleCategories.length > 0 && checkedIds.length === visibleCategories.length;
+  const hasFilters = Boolean(query) || filter !== "all";
 
   return (
-    <div className="space-y-8 animate-in fade-in zoom-in-95 duration-500">
-      {/* Header section with unified style */}
-      <div className="flex flex-row items-center justify-between gap-4 mb-6 md:mb-8 transition-all">
+    <div className={cn("space-y-5 sm:space-y-6", checkedIds.length > 0 && "pb-16")}>
+      <header className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground">分类管理</h1>
-          <p className="hidden md:block text-muted-foreground mt-2 text-sm sm:text-lg">管理商品类别与属性。</p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl">分类管理</h1>
+          <p className="mt-2 hidden text-lg text-muted-foreground md:block">维护商品分类，查看各分类的商品数量。</p>
         </div>
-        
         {user && (
-            <button 
-                onClick={handleOpenCreate}
-                className="h-9 md:h-10 flex items-center gap-2 rounded-full bg-primary px-4 md:px-6 text-xs md:text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 hover:shadow-primary/50 hover:-translate-y-0.5 transition-all shrink-0"
-            >
-                <Plus size={16} className="md:w-[18px] md:h-[18px]" />
-                新建分类
-            </button>
+          <Button
+            type="button"
+            size="lg"
+            onClick={() => openCategory()}
+            className="gap-2 rounded-full px-4 text-xs font-bold shadow-lg shadow-primary/25 hover:-translate-y-0.5 hover:shadow-primary/40 md:h-10 md:px-6 md:text-sm"
+          >
+            <Plus aria-hidden="true" />
+            新建分类
+          </Button>
         )}
-      </div>
+      </header>
 
-      <div className="h-11 px-5 rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 flex items-center gap-3 focus-within:ring-2 focus-within:ring-primary/20 transition-all dark:hover:bg-white/10 w-full mb-6 md:mb-8">
-          <Search size={18} className="text-muted-foreground shrink-0" />
-          <input 
-              type="text"
-              placeholder="搜索分类..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-transparent border-none outline-none w-full text-foreground placeholder:text-muted-foreground text-sm h-full"
+      <div className="space-y-3">
+        <div className="flex h-10 items-center gap-3 rounded-full border border-border bg-white px-4 transition-colors focus-within:ring-2 focus-within:ring-primary/20 sm:h-11 sm:px-5 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10">
+          <Search size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            type="text"
+            aria-label="搜索分类"
+            placeholder="搜索分类名称或拼音…"
+            value={searchQuery}
+            onChange={(event) => updateSearch(event.target.value)}
+            className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
+          {searchQuery && (
+            <Button type="button" variant="ghost" size="icon-sm" className="rounded-full text-muted-foreground" aria-label="清除搜索" onClick={() => updateSearch("")}>
+              <X aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div role="group" aria-label="筛选分类" className="inline-flex gap-0.5 rounded-full border border-border/60 bg-muted/40 p-1 dark:border-white/10 dark:bg-white/5">
+            {categoryFilters.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={filter === value}
+                onClick={() => updateFilter(value)}
+                className={cn(
+                  "inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3",
+                  filter === value
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:bg-background/70 hover:text-foreground dark:hover:bg-white/10",
+                )}
+              >
+                {label}
+                {!isLoading && !loadFailed && (
+                  <span className="text-[11px] tabular-nums opacity-75">{numberFormatter.format(totals[value])}</span>
+                )}
+              </button>
+            ))}
+          </div>
+          <div className="flex min-w-0 items-center gap-3">
+            <span role="status" className="whitespace-nowrap text-xs text-muted-foreground tabular-nums empty:hidden">
+              {isLoading ? "加载中…" : loadFailed ? "加载失败" : query ? `找到 ${numberFormatter.format(visibleCategories.length)} 个分类` : ""}
+            </span>
+            <CustomSelect
+              value={countSort}
+              onChange={(value) => {
+                const option = countSortOptions.find((item) => item.value === value);
+                if (option) setCountSort(option.value);
+              }}
+              options={countSortOptions}
+              searchable={false}
+              align="right"
+              triggerClassName="h-9 whitespace-nowrap rounded-full border-border bg-white px-3 text-xs font-medium dark:border-white/10 dark:bg-white/5"
+            />
+          </div>
+        </div>
       </div>
 
-      {/* Grid */}
-      {isLoading ? (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-          {[1, 2, 3, 4, 5].map(i => (
-            <div key={i} className="h-32 rounded-2xl bg-muted/20 animate-pulse border border-border" />
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-            {filteredCategories.map((category) => {
-                const isSelected = selectedIds.includes(category.id);
-                const color = CATEGORY_COLOR;
-                return (
-                    <div 
-                      key={category.id} 
-                      className={cn(
-                        "group relative overflow-hidden rounded-2xl glass-card border p-4 transition-all duration-300",
-                        isSelected ? "border-primary bg-primary/5 shadow-lg shadow-primary/5" : cn("border-border", color.hoverBorder)
-                      )}
-                    >
-                        <div className="flex items-start justify-between mb-3 relative z-10">
-                            <div className={cn(
-                              "h-10 w-10 rounded-xl flex items-center justify-center shadow-sm transition-all duration-300",
-                              color.bg, color.text
-                            )}>
-                                <Layers className="opacity-90 drop-shadow-sm" size={20} />
-                            </div>
-                            {user && (
-                                <div className={cn(
-                                  "relative transition-all duration-300",
-                                  isSelected || selectedIds.length > 0 ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                                )}>
-                                    <button 
-                                        onClick={(e) => { e.stopPropagation(); toggleSelect(category.id); }}
-                                        className={cn(
-                                          "relative h-5 w-5 rounded-full border-2 transition-all duration-300 flex items-center justify-center",
-                                          isSelected 
-                                            ? "bg-foreground border-foreground text-background scale-110" 
-                                            : "border-muted-foreground/30 hover:border-foreground/50"
-                                        )}
-                                    >
-                                        {isSelected && (
-                                            <Check size={12} strokeWidth={4} />
-                                        )}
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                        
-                        <h3 className="text-base font-bold text-foreground mb-4 group-hover:text-primary transition-colors duration-300">{category.name}</h3>
-                        
-                        <div className="flex justify-between items-center w-full mt-auto">
-                              <div className={cn(
-                                "flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg transition-colors border",
-                                color.bg, color.text, color.border
-                              )}>
-                                  <Tag size={12} strokeWidth={2.5} />
-                                  <span>{category.count || 0}</span>
-                              </div>
-                              
-                              {user && (
-                                <div className="flex gap-1 opacity-100 translate-y-0 lg:opacity-0 lg:translate-y-1 lg:group-hover:opacity-100 lg:group-hover:translate-y-0 transition-all duration-300">
-                                    <button 
-                                        onClick={() => handleOpenEdit(category)} 
-                                        className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 hover:text-primary transition-colors"
-                                        title="编辑"
-                                    >
-                                        <Edit2 size={14} />
-                                    </button>
-                                    <button 
-                                        onClick={() => handleDelete(category.id, category.name)} 
-                                        className="p-1.5 rounded-lg hover:bg-destructive/10 hover:text-destructive transition-colors"
-                                        title="删除"
-                                    >
-                                        <Trash2 size={14} />
-                                    </button>
-                                </div>
-                              )}
-                            </div>
-                        </div>
-                );
-            })}
-            {filteredCategories.length === 0 && (
-              <div className="col-span-full py-20 flex flex-col items-center justify-center text-center">
-                <div className="h-20 w-20 rounded-full bg-muted/30 flex items-center justify-center mb-6 text-muted-foreground/50 border border-dashed border-border group-hover:scale-110 transition-transform duration-500">
-                  <Tag size={40} strokeWidth={1.5} />
-                </div>
-                <h3 className="text-xl font-bold text-foreground">暂无分类数据</h3>
-                <p className="text-muted-foreground text-sm mt-2 max-w-[280px] leading-relaxed">
-                  {searchQuery ? '未找到匹配结果，尝试更改搜索关键词。' : '还没有任何分类，点击右上角“新建分类”开始。'}
-                </p>
-              </div>
+      <section aria-label="商品分类" aria-busy={isLoading}>
+        {isLoading ? (
+          <div aria-hidden="true" className="space-y-2.5">
+            {Array.from({ length: 5 }, (_, index) => (
+              <div key={index} className="glass-card h-16 rounded-2xl border border-border motion-safe:animate-pulse" />
+            ))}
+          </div>
+        ) : loadFailed || visibleCategories.length === 0 ? (
+          <div className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border px-4 py-8 text-center">
+            <div className="mb-1 grid size-12 place-items-center rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+              <Layers aria-hidden="true" size={22} />
+            </div>
+            <p className="font-bold text-foreground">
+              {loadFailed ? "分类加载失败" : query ? "没有匹配的分类" : filter === "empty" ? "暂无空分类" : filter === "populated" ? "暂无有商品的分类" : "还没有分类"}
+            </p>
+            {loadFailed ? (
+              <Button type="button" variant="outline" className="rounded-full px-4" onClick={fetchCategories}>重试</Button>
+            ) : hasFilters ? (
+              <Button type="button" variant="outline" className="rounded-full px-4" onClick={() => {
+                updateSearch("");
+                updateFilter("all");
+              }}>
+                清除筛选
+              </Button>
+            ) : user && (
+              <Button type="button" variant="outline" className="rounded-full px-4" onClick={() => openCategory()}>新建分类</Button>
             )}
-        </div>
-      )}
+          </div>
+        ) : (
+          <ul className="space-y-2.5">
+            {visibleCategories.map((category) => (
+              <ManagementListRow
+                key={category.id}
+                label="分类"
+                name={category.name}
+                icon={<Layers size={17} />}
+                productCount={category.count}
+                actions={user ? {
+                  selected: selectedSet.has(category.id),
+                  onSelect: () => setSelectedIds((current) =>
+                    current.includes(category.id)
+                      ? current.filter((id) => id !== category.id)
+                      : [...current, category.id],
+                  ),
+                  onEdit: () => openCategory(category),
+                  onDelete: () => setDeleteRequest({
+                    ids: [category.id],
+                    title: "删除分类",
+                    message: `确定删除分类「${category.name}」吗？此操作不可恢复。`,
+                  }),
+                } : undefined}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
 
+      {user && !isLoading && !loadFailed && (
+        <ActionBar
+          selectedCount={checkedIds.length}
+          totalCount={visibleCategories.length}
+          onToggleSelectAll={() => setSelectedIds(allChecked ? [] : visibleCategories.map(({ id }) => id))}
+          onClear={() => setSelectedIds([])}
+          label="个分类"
+          onDelete={() => setDeleteRequest({
+            ids: checkedIds,
+            title: "批量删除分类",
+            message: `确定删除选中的 ${checkedIds.length} 个分类吗？此操作不可恢复。`,
+          })}
+        />
+      )}
       <CategoryModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSubmit={handleSubmit}
+        onSubmit={saveCategory}
         initialData={editingCategory}
       />
-
-      <ConfirmModal 
-        isOpen={confirmConfig.isOpen}
-        onClose={() => setConfirmConfig(prev => ({ ...prev, isOpen: false }))}
-        onConfirm={confirmConfig.onConfirm}
-        message={confirmConfig.message}
-        title={confirmConfig.title}
-        confirmLabel="确认删除"
+      <ConfirmModal
+        isOpen={Boolean(deleteRequest)}
+        onClose={() => { if (!isDeleting) setDeleteRequest(undefined); }}
+        onConfirm={deleteCategories}
+        message={deleteRequest?.message}
+        title={deleteRequest?.title}
+        confirmLabel={isDeleting ? "删除中…" : "确认删除"}
+        confirmDisabled={isDeleting}
+        closeOnConfirm={false}
         variant="danger"
-      />
-
-      <ActionBar 
-        selectedCount={selectedIds.length}
-        totalCount={filteredCategories.length}
-        onToggleSelectAll={() => {
-          if (selectedIds.length === filteredCategories.length) {
-            setSelectedIds([]);
-          } else {
-            setSelectedIds(filteredCategories.map((c: Category) => c.id));
-          }
-        }}
-        onClear={() => setSelectedIds([])}
-        label="个分类"
-        onDelete={() => {
-          setConfirmConfig({
-            isOpen: true,
-            title: "批量删除分类",
-            message: `确定要删除选中的 ${selectedIds.length} 个分类吗？此操作不可恢复。`,
-            onConfirm: async () => {
-              try {
-                const res = await fetch(`/api/categories/${selectedIds.join(",")}`, {
-                  method: "DELETE",
-                });
-                if (res.ok) {
-                  showToast("所选分类已删除", "success");
-                  setSelectedIds([]);
-                  fetchCategories();
-                } else {
-                  const data = await res.json();
-                  showToast(data.error || "删除失败", "error");
-                }
-              } catch {
-                showToast("删除请求失败", "error");
-              }
-            },
-          });
-        }}
       />
     </div>
   );

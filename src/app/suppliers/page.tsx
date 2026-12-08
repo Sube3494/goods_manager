@@ -1,21 +1,27 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Plus, Search, Edit2, Trash2, Truck, Check, Package } from "lucide-react";
+import { Plus, Search, Truck, X } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { SupplierModal } from "@/components/Suppliers/SupplierModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { ActionBar } from "@/components/ui/ActionBar";
+import { Button } from "@/components/ui/button";
+import { ManagementListRow } from "@/components/ui/ManagementListRow";
 import { useUser } from "@/hooks/useUser";
-import { hasPermission } from "@/lib/permissions";
-import { Supplier } from "@/lib/types";
-import { SessionUser } from "@/lib/permissions";
-
+import { hasPermission, type SessionUser } from "@/lib/permissions";
 import { pinyinMatch } from "@/lib/pinyin";
+import type { Supplier } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+function supplierCode(supplier: Supplier) {
+  return supplier.code || `SUP__${supplier.id.substring(0, 4)}`;
+}
 
 export default function SuppliersPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
@@ -37,19 +43,18 @@ export default function SuppliersPage() {
   const canManage = hasPermission(user as SessionUser | null, "supplier:manage");
 
   const fetchSuppliers = useCallback(async () => {
+    setIsLoading(true);
+    setLoadFailed(false);
     try {
-      setIsLoading(true);
       const res = await fetch("/api/suppliers");
-      if (res.ok) {
-        setSuppliers(await res.json());
-      }
-    } catch (error) {
-      console.error("Failed to fetch suppliers:", error);
-      showToast("加载供应商失败", "error");
+      if (!res.ok) throw new Error("Failed to fetch suppliers");
+      setSuppliers(await res.json());
+    } catch {
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
-  }, [showToast]);
+  }, []);
 
   useEffect(() => {
     fetchSuppliers();
@@ -101,7 +106,7 @@ export default function SuppliersPage() {
           const res = await fetch(`/api/suppliers/${id}`, { method: "DELETE" });
           if (res.ok) {
             fetchSuppliers();
-            setSelectedIds(selectedIds.filter(sid => sid !== id));
+            setSelectedIds((current) => current.filter((selectedId) => selectedId !== id));
             showToast("供应商已删除", "success");
           } else {
             const data = await res.json();
@@ -115,138 +120,115 @@ export default function SuppliersPage() {
     });
   };
 
-  const toggleSelect = (id: string) => {
-    if (selectedIds.includes(id)) {
-        setSelectedIds(selectedIds.filter(sid => sid !== id));
-    } else {
-        setSelectedIds([...selectedIds, id]);
-    }
-  };
+  function updateSearch(value: string) {
+    setSearchQuery(value);
+    setSelectedIds([]);
+  }
 
-  const filteredSuppliers = suppliers.filter(s => 
-    pinyinMatch(s.name, searchQuery) ||
-    (s.contact && pinyinMatch(s.contact, searchQuery)) ||
-    (s.code && s.code.toLowerCase().includes(searchQuery.toLowerCase()))
+  const query = searchQuery.trim();
+  const filteredSuppliers = suppliers.filter((supplier) =>
+    pinyinMatch(supplier.name, query) ||
+    pinyinMatch(supplier.contact, query) ||
+    supplierCode(supplier).toLowerCase().includes(query.toLowerCase()),
   );
+  const selectedSet = new Set(selectedIds);
+  const checkedIds = filteredSuppliers.filter(({ id }) => selectedSet.has(id)).map(({ id }) => id);
 
   return (
-    <div className="space-y-8 animate-in fade-in zoom-in-95 duration-500">
-      {/* Header section with unified style */}
-      <div className="flex flex-row items-center justify-between gap-4 mb-6 md:mb-8 transition-all">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground truncate">供应商管理</h1>
-          <p className="hidden md:block text-muted-foreground mt-1 sm:mt-2 text-xs sm:text-lg truncate">
-            管理供应链合作伙伴与联系信息
-          </p>
+    <div className={cn("space-y-5 sm:space-y-6", checkedIds.length > 0 && "pb-16")}>
+      <header className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl">供应商管理</h1>
+          <p className="mt-2 hidden text-lg text-muted-foreground md:block">管理供应商资料与联系信息。</p>
         </div>
-        
         {canManage && (
-          <button 
-              onClick={handleOpenCreate}
-              className="h-9 md:h-10 flex items-center gap-2 rounded-full bg-primary px-4 md:px-6 text-xs md:text-sm font-bold text-primary-foreground shadow-lg shadow-primary/30 hover:shadow-primary/50 hover:-translate-y-0.5 transition-all shrink-0"
+          <Button
+            type="button"
+            size="lg"
+            onClick={handleOpenCreate}
+            className="gap-2 rounded-full px-4 text-xs font-bold shadow-lg shadow-primary/25 hover:-translate-y-0.5 hover:shadow-primary/40 md:h-10 md:px-6 md:text-sm"
           >
-              <Plus size={16} className="md:w-[18px] md:h-[18px]" />
-              新建供应商
-          </button>
+            <Plus aria-hidden="true" />
+            新建供应商
+          </Button>
         )}
+      </header>
+
+      <div className="space-y-3">
+        <div className="flex h-10 items-center gap-3 rounded-full border border-border bg-white px-4 transition-colors focus-within:ring-2 focus-within:ring-primary/20 sm:h-11 sm:px-5 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10">
+          <Search size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            type="text"
+            aria-label="搜索供应商"
+            placeholder="搜索名称、编号或联系人…"
+            value={searchQuery}
+            onChange={(event) => updateSearch(event.target.value)}
+            className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+          />
+          {searchQuery && (
+            <Button type="button" variant="ghost" size="icon-sm" className="rounded-full text-muted-foreground" aria-label="清除搜索" onClick={() => updateSearch("")}>
+              <X aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+        <p role="status" className="px-1 text-xs text-muted-foreground tabular-nums">
+          {isLoading ? "加载中…" : loadFailed ? "加载失败" : `${query ? "找到" : "共"} ${filteredSuppliers.length} 个供应商`}
+        </p>
       </div>
 
-      {/* Search Box */}
-      <div className="h-10 sm:h-11 px-5 rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 flex items-center gap-3 focus-within:ring-2 focus-within:ring-primary/20 transition-all dark:hover:bg-white/10 mb-6 md:mb-8">
-        <Search size={18} className="text-muted-foreground shrink-0" />
-        <input
-          type="text"
-          placeholder="搜索供应商..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="bg-transparent border-none outline-none w-full text-foreground placeholder:text-muted-foreground text-sm"
-        />
-      </div>
-
-      {/* Grid */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+      <section aria-label="供应商列表" aria-busy={isLoading}>
         {isLoading ? (
-          [1, 2, 3, 4, 5].map(i => (
-            <div key={i} className="h-32 rounded-2xl bg-muted/20 animate-pulse border border-border" />
-          ))
-        ) : filteredSuppliers.length > 0 ? (
-           filteredSuppliers.map((supplier) => {
-             const isSelected = selectedIds.includes(supplier.id);
-             return (
-                <div 
-                  key={supplier.id} 
-                  className={`group relative overflow-hidden rounded-2xl glass-card border p-4 transition-all duration-300 ${
-                    isSelected ? "border-primary bg-primary/5" : "border-border hover:border-primary/30"
-                  }`}
-                >
-                    <div className="flex items-start justify-between mb-3 relative z-10">
-                        <div className="h-9 w-9 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-500 shadow-sm transition-transform duration-300 group-hover:scale-110">
-                            <Truck size={18} strokeWidth={1.5} />
-                        </div>
-                        
-                        <div className={`relative transition-all duration-300 ${isSelected || selectedIds.length > 0 ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
-                            <button 
-                                onClick={(e) => { e.stopPropagation(); toggleSelect(supplier.id); }}
-                                className={`relative h-5 w-5 rounded-full border-2 transition-all duration-300 flex items-center justify-center ${
-                                    isSelected 
-                                    ? "bg-foreground border-foreground text-background scale-110" 
-                                    : "border-muted-foreground/30 hover:border-foreground/50"
-                                }`}
-                            >
-                                {isSelected && <Check size={12} strokeWidth={4} />}
-                            </button>
-                        </div>
-                    </div>
-                    
-                    <h3 className="text-lg font-bold text-foreground mb-3 truncate group-hover:text-primary transition-colors">
-                      {supplier.name}
-                    </h3>
-                    
-                    <div className="flex justify-between items-center w-full">
-                        <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded uppercase tracking-wider">
-                                {supplier.code ? supplier.code : `SUP__${supplier.id.substring(0, 4)}`}
-                            </div>
-                            <div className="flex items-center gap-1 text-[10px] font-bold text-green-500 bg-green-500/10 px-2 py-0.5 rounded-full w-fit">
-                                <Package size={12} strokeWidth={2.5} />
-                                <span>{supplier._count?.products || 0}</span>
-                            </div>
-                        </div>
-                        
-                        {canManage && (
-                          <div className="flex gap-1 opacity-100 translate-y-0 lg:opacity-0 lg:translate-y-1 lg:group-hover:opacity-100 lg:group-hover:translate-y-0 transition-all duration-300">
-                              <button 
-                                  onClick={(e) => { e.stopPropagation(); handleOpenEdit(supplier); }} 
-                                  className="p-1.5 rounded-lg hover:bg-primary/10 hover:text-primary transition-colors"
-                                  title="编辑"
-                              >
-                                  <Edit2 size={14} />
-                              </button>
-                              <button 
-                                  onClick={(e) => { e.stopPropagation(); handleDelete(supplier.id, supplier.name); }} 
-                                  className="p-1.5 rounded-lg hover:bg-destructive/10 hover:text-destructive transition-colors"
-                                  title="删除"
-                              >
-                                  <Trash2 size={14} />
-                              </button>
-                          </div>
-                        )}
-                    </div>
-                </div>
-             );
-           })
-        ) : (
-          <div className="col-span-full py-20 flex flex-col items-center justify-center text-center">
-            <div className="h-20 w-20 rounded-full bg-muted/30 flex items-center justify-center mb-6 text-muted-foreground/50 border border-dashed border-border group-hover:scale-110 transition-transform duration-500">
-              <Truck size={40} strokeWidth={1.5} />
-            </div>
-            <h3 className="text-xl font-bold text-foreground">暂无供应商数据</h3>
-            <p className="text-muted-foreground text-sm mt-2 max-w-[280px] leading-relaxed">
-              {searchQuery ? '未找到匹配的供应商，尝试调整关键词。' : '当前没有任何供应商，点击右上角“新建供应商”开始。'}
-            </p>
+          <div aria-hidden="true" className="space-y-2.5">
+            {Array.from({ length: 5 }, (_, index) => (
+              <div key={index} className="glass-card h-16 rounded-2xl border border-border motion-safe:animate-pulse" />
+            ))}
           </div>
+        ) : loadFailed || filteredSuppliers.length === 0 ? (
+          <div className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border px-4 py-8 text-center">
+            <div className="mb-1 grid size-12 place-items-center rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+              <Truck aria-hidden="true" size={22} />
+            </div>
+            <p className="font-bold text-foreground">
+              {loadFailed ? "供应商加载失败" : query ? "没有匹配的供应商" : "还没有供应商"}
+            </p>
+            {loadFailed ? (
+              <Button type="button" variant="outline" className="rounded-full px-4" onClick={fetchSuppliers}>重试</Button>
+            ) : query ? (
+              <Button type="button" variant="outline" className="rounded-full px-4" onClick={() => updateSearch("")}>清除搜索</Button>
+            ) : canManage && (
+              <Button type="button" variant="outline" className="rounded-full px-4" onClick={handleOpenCreate}>新建供应商</Button>
+            )}
+          </div>
+        ) : (
+          <ul className="space-y-2.5">
+            {filteredSuppliers.map((supplier) => (
+              <ManagementListRow
+                key={supplier.id}
+                label="供应商"
+                name={supplier.name}
+                icon={<Truck size={17} />}
+                productCount={supplier._count?.products ?? 0}
+                details={
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-muted-foreground">
+                    <span className="font-mono wrap-anywhere tabular-nums">{supplierCode(supplier)}</span>
+                    {supplier.contact && <span className="wrap-anywhere">{supplier.contact}</span>}
+                  </div>
+                }
+                actions={canManage ? {
+                  selected: selectedSet.has(supplier.id),
+                  onSelect: () => setSelectedIds((current) =>
+                    current.includes(supplier.id)
+                      ? current.filter((id) => id !== supplier.id)
+                      : [...current, supplier.id],
+                  ),
+                  onEdit: () => handleOpenEdit(supplier),
+                  onDelete: () => handleDelete(supplier.id, supplier.name),
+                } : undefined}
+              />
+            ))}
+          </ul>
         )}
-      </div>
+      </section>
 
       <SupplierModal
         key={editingSupplier?.id || 'create'}
@@ -267,10 +249,10 @@ export default function SuppliersPage() {
       />
 
       <ActionBar 
-        selectedCount={selectedIds.length}
+        selectedCount={canManage && !isLoading && !loadFailed ? checkedIds.length : 0}
         totalCount={filteredSuppliers.length}
         onToggleSelectAll={() => {
-          if (selectedIds.length === filteredSuppliers.length) {
+          if (checkedIds.length === filteredSuppliers.length) {
             setSelectedIds([]);
           } else {
             setSelectedIds(filteredSuppliers.map(s => s.id));
@@ -282,11 +264,11 @@ export default function SuppliersPage() {
           setConfirmConfig({
             isOpen: true,
             title: "批量删除供应商",
-            message: `确定要删除选中的 ${selectedIds.length} 个供应商吗？此操作不可恢复。`,
+            message: `确定要删除选中的 ${checkedIds.length} 个供应商吗？此操作不可恢复。`,
             variant: "danger",
             onConfirm: async () => {
               try {
-                const res = await fetch(`/api/suppliers/${selectedIds.join(",")}`, {
+                const res = await fetch(`/api/suppliers/${checkedIds.join(",")}`, {
                   method: "DELETE",
                 });
                 if (res.ok) {
