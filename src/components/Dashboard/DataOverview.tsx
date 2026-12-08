@@ -1170,6 +1170,133 @@ export function DataOverview({
           </section>
         </div>
 
+      <div className={cn("grid gap-6", isChartsFullWidth ? "grid-cols-1" : "grid-cols-1 xl:grid-cols-2")}>
+        <Panel
+          className="relative z-20 transition-all duration-200"
+          title="每日盈亏"
+          subtitle="每日净利润走势"
+          action={(
+            <div className="flex items-center gap-2">
+              <CustomSelect
+                value={profitPlatform}
+                onChange={setProfitPlatform}
+                options={platformOptions}
+                className="h-9 min-w-29"
+                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/3"
+              />
+              <button
+                type="button"
+                onClick={() => setIsChartsFullWidth((prev) => !prev)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-black/8 bg-white text-muted-foreground hover:text-foreground hover:bg-black/3 dark:border-white/10 dark:bg-white/3 dark:hover:bg-white/10 transition-all active:scale-95 cursor-pointer shadow-2xs"
+                title={isChartsFullWidth ? "收起为单行并排" : "独占整行全宽展示"}
+              >
+                {isChartsFullWidth ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              </button>
+            </div>
+          )}
+        >
+          <div className={cn(
+            "w-full [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:transition-none! [&_*:focus]:outline-none",
+            isChartsFullWidth ? "h-85 sm:h-97.5" : "h-65 sm:h-72.5"
+          )}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart accessibilityLayer={false} data={profitTrend} margin={{ top: 18, right: 10, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="netProfitStroke" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset={profitGradientOffset} stopColor="#22c55e" stopOpacity={1} />
+                    <stop offset={profitGradientOffset} stopColor="#ef4444" stopOpacity={1} />
+                  </linearGradient>
+                  <linearGradient id="netProfitFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#22c55e" stopOpacity={0.25} />
+                    <stop offset={profitGradientOffset} stopColor="#22c55e" stopOpacity={0.03} />
+                    <stop offset={profitGradientOffset} stopColor="#ef4444" stopOpacity={0.03} />
+                    <stop offset="100%" stopColor="#ef4444" stopOpacity={0.25} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
+                <YAxis tickLine={false} axisLine={false} fontSize={12} width={52} />
+                <Tooltip
+                  isAnimationActive={false}
+                  animationDuration={0}
+                  allowEscapeViewBox={{ x: false, y: true }}
+                  wrapperStyle={{ zIndex: 1000, outline: "none", pointerEvents: "none", transition: "none" }}
+                  content={<ChartTooltip valueFormatter={amountTooltip} nameMap={{ netProfit: "净利润" }} />}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="netProfit"
+                  name="netProfit"
+                  stroke="url(#netProfitStroke)"
+                  fill="url(#netProfitFill)"
+                  strokeWidth={profitTrend.length > 31 ? 1.75 : 2.5}
+                  baseValue={0}
+                  dot={profitTrend.length > 31 ? false : <CustomizedDot />}
+                  activeDot={<CustomizedActiveDot />}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+
+        <Panel
+          className="relative z-10 transition-all duration-200"
+          title="订单波动"
+          subtitle={orderScope === "true" ? "按日期查看真单变化" : "按日期查看订单变化"}
+          actionMobileStack
+          action={(
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+              <CustomSelect
+                value={orderScope}
+                onChange={(value) => setOrderScope(value as "all" | "true")}
+                options={[
+                  { value: "all", label: "全部订单" },
+                  { value: "true", label: "去除刷单" },
+                ]}
+                className="h-9 min-w-0 sm:min-w-29"
+                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/3"
+              />
+              <CustomSelect
+                value={orderPlatform}
+                onChange={setOrderPlatform}
+                options={platformOptions}
+                className="h-9 min-w-0 sm:min-w-29"
+                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/3"
+              />
+              <button
+                type="button"
+                onClick={() => setIsChartsFullWidth((prev) => !prev)}
+                className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-full border border-black/8 bg-white text-muted-foreground hover:text-foreground hover:bg-black/3 dark:border-white/10 dark:bg-white/3 dark:hover:bg-white/10 transition-all active:scale-95 cursor-pointer shrink-0 shadow-2xs"
+                title={isChartsFullWidth ? "收起为单行并排" : "独占整行全宽展示"}
+              >
+                {isChartsFullWidth ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              </button>
+            </div>
+          )}
+        >
+          <div className={cn(
+            "w-full [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:transition-none! [&_*:focus]:outline-none",
+            isChartsFullWidth ? "h-85 sm:h-97.5" : "h-65 sm:h-72.5"
+          )}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart accessibilityLayer={false} data={orderTrend} margin={{ top: 18, right: 10, left: 0, bottom: 0 }}>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
+                <YAxis tickLine={false} axisLine={false} fontSize={12} width={40} allowDecimals={false} />
+                <Tooltip
+                  isAnimationActive={false}
+                  animationDuration={0}
+                  allowEscapeViewBox={{ x: false, y: true }}
+                  wrapperStyle={{ zIndex: 1000, outline: "none", pointerEvents: "none", transition: "none" }}
+                  content={<OrderTooltip orderScope={orderScope} />}
+                />
+                <Line type="monotone" dataKey={orderSeriesKey} name={orderSeriesKey} stroke={orderSeriesColor} strokeWidth={2.5} dot={{ r: 2.5 }} activeDot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+      </div>
+
       <Panel
         title="客户分析"
         subtitle="新老客占比与老客常买商品"
@@ -1768,133 +1895,6 @@ export function DataOverview({
       </Panel>
 
       <OrderTimeAnalysis buckets={data?.orderTimeDistribution || []} rangeDays={data?.rangeDays || 1} brushWithoutTime={data?.orderTimeBrushWithoutTime || 0} />
-
-      <div className={cn("grid gap-6", isChartsFullWidth ? "grid-cols-1" : "grid-cols-1 xl:grid-cols-2")}>
-        <Panel
-          className="relative z-20 transition-all duration-200"
-          title="每日盈亏"
-          subtitle="每日净利润走势"
-          action={(
-            <div className="flex items-center gap-2">
-              <CustomSelect
-                value={profitPlatform}
-                onChange={setProfitPlatform}
-                options={platformOptions}
-                className="h-9 min-w-29"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/3"
-              />
-              <button
-                type="button"
-                onClick={() => setIsChartsFullWidth((prev) => !prev)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-black/8 bg-white text-muted-foreground hover:text-foreground hover:bg-black/3 dark:border-white/10 dark:bg-white/3 dark:hover:bg-white/10 transition-all active:scale-95 cursor-pointer shadow-2xs"
-                title={isChartsFullWidth ? "收起为单行并排" : "独占整行全宽展示"}
-              >
-                {isChartsFullWidth ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-              </button>
-            </div>
-          )}
-        >
-          <div className={cn(
-            "w-full [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:transition-none! [&_*:focus]:outline-none",
-            isChartsFullWidth ? "h-85 sm:h-97.5" : "h-65 sm:h-72.5"
-          )}>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart accessibilityLayer={false} data={profitTrend} margin={{ top: 18, right: 10, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="netProfitStroke" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset={profitGradientOffset} stopColor="#22c55e" stopOpacity={1} />
-                    <stop offset={profitGradientOffset} stopColor="#ef4444" stopOpacity={1} />
-                  </linearGradient>
-                  <linearGradient id="netProfitFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#22c55e" stopOpacity={0.25} />
-                    <stop offset={profitGradientOffset} stopColor="#22c55e" stopOpacity={0.03} />
-                    <stop offset={profitGradientOffset} stopColor="#ef4444" stopOpacity={0.03} />
-                    <stop offset="100%" stopColor="#ef4444" stopOpacity={0.25} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
-                <YAxis tickLine={false} axisLine={false} fontSize={12} width={52} />
-                <Tooltip
-                  isAnimationActive={false}
-                  animationDuration={0}
-                  allowEscapeViewBox={{ x: false, y: true }}
-                  wrapperStyle={{ zIndex: 1000, outline: "none", pointerEvents: "none", transition: "none" }}
-                  content={<ChartTooltip valueFormatter={amountTooltip} nameMap={{ netProfit: "净利润" }} />}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="netProfit"
-                  name="netProfit"
-                  stroke="url(#netProfitStroke)"
-                  fill="url(#netProfitFill)"
-                  strokeWidth={profitTrend.length > 31 ? 1.75 : 2.5}
-                  baseValue={0}
-                  dot={profitTrend.length > 31 ? false : <CustomizedDot />}
-                  activeDot={<CustomizedActiveDot />}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </Panel>
-
-        <Panel
-          className="relative z-10 transition-all duration-200"
-          title="订单波动"
-          subtitle={orderScope === "true" ? "按日期查看真单变化" : "按日期查看订单变化"}
-          actionMobileStack
-          action={(
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
-              <CustomSelect
-                value={orderScope}
-                onChange={(value) => setOrderScope(value as "all" | "true")}
-                options={[
-                  { value: "all", label: "全部订单" },
-                  { value: "true", label: "去除刷单" },
-                ]}
-                className="h-9 min-w-0 sm:min-w-29"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/3"
-              />
-              <CustomSelect
-                value={orderPlatform}
-                onChange={setOrderPlatform}
-                options={platformOptions}
-                className="h-9 min-w-0 sm:min-w-29"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/3"
-              />
-              <button
-                type="button"
-                onClick={() => setIsChartsFullWidth((prev) => !prev)}
-                className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-full border border-black/8 bg-white text-muted-foreground hover:text-foreground hover:bg-black/3 dark:border-white/10 dark:bg-white/3 dark:hover:bg-white/10 transition-all active:scale-95 cursor-pointer shrink-0 shadow-2xs"
-                title={isChartsFullWidth ? "收起为单行并排" : "独占整行全宽展示"}
-              >
-                {isChartsFullWidth ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-              </button>
-            </div>
-          )}
-        >
-          <div className={cn(
-            "w-full [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:transition-none! [&_*:focus]:outline-none",
-            isChartsFullWidth ? "h-85 sm:h-97.5" : "h-65 sm:h-72.5"
-          )}>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart accessibilityLayer={false} data={orderTrend} margin={{ top: 18, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
-                <YAxis tickLine={false} axisLine={false} fontSize={12} width={40} allowDecimals={false} />
-                <Tooltip
-                  isAnimationActive={false}
-                  animationDuration={0}
-                  allowEscapeViewBox={{ x: false, y: true }}
-                  wrapperStyle={{ zIndex: 1000, outline: "none", pointerEvents: "none", transition: "none" }}
-                  content={<OrderTooltip orderScope={orderScope} />}
-                />
-                <Line type="monotone" dataKey={orderSeriesKey} name={orderSeriesKey} stroke={orderSeriesColor} strokeWidth={2.5} dot={{ r: 2.5 }} activeDot={{ r: 4 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </Panel>
-      </div>
         </div>
       )}
       {isCalendarOpen && (

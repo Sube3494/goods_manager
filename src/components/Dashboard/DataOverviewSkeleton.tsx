@@ -85,7 +85,32 @@ export function DataOverviewSkeleton() {
         </section>
       </div>
 
-      {/* 2. 客户分析双列卡片骨架 */}
+      {/* 2. 每日盈亏与订单波动图表骨架 */}
+      <div className="grid gap-6 grid-cols-1 xl:grid-cols-2">
+        {[1, 2].map((i) => (
+          <section key={i} className="rounded-[28px] border border-black/8 bg-white/75 p-4 shadow-xs backdrop-blur-sm dark:border-white/10 dark:bg-white/4 sm:p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="space-y-1.5">
+                <div className="h-5 w-20 rounded-lg bg-black/8 dark:bg-white/10" />
+                <div className="h-3 w-28 rounded-md bg-black/5 dark:bg-white/6" />
+              </div>
+              <div className="h-8 w-24 rounded-full bg-black/6 dark:bg-white/8" />
+            </div>
+            <div className="h-65 sm:h-72.5 w-full rounded-2xl bg-black/[0.02] dark:bg-white/[0.015] border border-black/4 dark:border-white/6 flex items-end p-4 gap-2">
+              {/* 模拟图表条形网格微波 */}
+              {[40, 65, 30, 80, 55, 90, 45, 70, 85, 60, 75, 50].map((h, idx) => (
+                <div
+                  key={idx}
+                  style={{ height: `${h}%` }}
+                  className="flex-1 rounded-t-md bg-black/4 dark:bg-white/5"
+                />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      {/* 3. 客户分析双列卡片骨架 */}
       <section className="rounded-[28px] border border-black/8 bg-white/75 p-4 shadow-xs backdrop-blur-sm dark:border-white/10 dark:bg-white/4 sm:p-5">
         <div className="mb-4 flex items-center justify-between">
           <div className="space-y-1.5">
@@ -146,7 +171,7 @@ export function DataOverviewSkeleton() {
         </div>
       </section>
 
-      {/* 3. 平台结构卡片骨架 */}
+      {/* 4. 平台结构卡片骨架 */}
       <section className="rounded-[28px] border border-black/8 bg-white/75 p-4 shadow-xs backdrop-blur-sm dark:border-white/10 dark:bg-white/4 sm:p-5">
         <div className="mb-4 flex items-center justify-between">
           <div className="space-y-1.5">
@@ -189,31 +214,6 @@ export function DataOverviewSkeleton() {
           ))}
         </div>
       </section>
-
-      {/* 4. 每日盈亏与订单波动图表骨架 */}
-      <div className="grid gap-6 grid-cols-1 xl:grid-cols-2">
-        {[1, 2].map((i) => (
-          <section key={i} className="rounded-[28px] border border-black/8 bg-white/75 p-4 shadow-xs backdrop-blur-sm dark:border-white/10 dark:bg-white/4 sm:p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="space-y-1.5">
-                <div className="h-5 w-20 rounded-lg bg-black/8 dark:bg-white/10" />
-                <div className="h-3 w-28 rounded-md bg-black/5 dark:bg-white/6" />
-              </div>
-              <div className="h-8 w-24 rounded-full bg-black/6 dark:bg-white/8" />
-            </div>
-            <div className="h-65 sm:h-72.5 w-full rounded-2xl bg-black/[0.02] dark:bg-white/[0.015] border border-black/4 dark:border-white/6 flex items-end p-4 gap-2">
-              {/* 模拟图表条形网格微波 */}
-              {[40, 65, 30, 80, 55, 90, 45, 70, 85, 60, 75, 50].map((h, idx) => (
-                <div
-                  key={idx}
-                  style={{ height: `${h}%` }}
-                  className="flex-1 rounded-t-md bg-black/4 dark:bg-white/5"
-                />
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
     </div>
   );
 }
