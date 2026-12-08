@@ -919,6 +919,7 @@ model OperatingCostProfile {
   monthlyRent       Float    @default(0)
   rentStartDate     String?
   monthlyLabor      Float    @default(0)
+  laborStartDate    String?
   allocationBaseDays Int     @default(30)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt

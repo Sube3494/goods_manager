@@ -8,6 +8,13 @@ function getOperatingCostProfileClient() {
   return (prisma as unknown as Record<string, any>).operatingCostProfile;
 }
 
+function isOptionalDateKey(value: unknown): value is string | null | undefined {
+  if (value == null) return true;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 export async function POST(request: Request) {
   try {
     const user = await getAuthorizedUser("operating-costs:manage");
@@ -23,15 +30,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing shop name" }, { status: 400 });
     }
     const rentStartDate = body.rentStartDate === "" ? null : body.rentStartDate;
-    if (rentStartDate != null) {
-      const validFormat = typeof rentStartDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rentStartDate);
-      const date = validFormat ? new Date(`${rentStartDate}T00:00:00Z`) : null;
-      if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== rentStartDate) {
-        return NextResponse.json({ error: "始租日期无效" }, { status: 400 });
-      }
+    if (!isOptionalDateKey(rentStartDate)) {
+      return NextResponse.json({ error: "始租日期无效" }, { status: 400 });
+    }
+    const laborStartDate = body.laborStartDate === "" ? null : body.laborStartDate;
+    if (!isOptionalDateKey(laborStartDate)) {
+      return NextResponse.json({ error: "人工开始日期无效" }, { status: 400 });
     }
 
-    const profileData = { shopName, monthlyRent, rentStartDate, monthlyLabor, allocationBaseDays: 30 };
+    const profileData = { shopName, monthlyRent, rentStartDate, monthlyLabor, laborStartDate, allocationBaseDays: 30 };
     const operatingCostProfileClient = getOperatingCostProfileClient();
     if (!operatingCostProfileClient) {
       const profile = await saveStoredOperatingCostProfile({

@@ -403,8 +403,9 @@ export async function GET(request: NextRequest) {
       const [firstOrderDate, profiles] = await Promise.all([getFirstOrderDate(shopName), operatingCostProfilesQuery]);
       const firstOrderDateKey = firstOrderDate ? formatDateKey(firstOrderDate) : endDateKey;
       const firstCostDateKey = profiles.reduce((earliest, profile) => {
-        const rentStartDate = profile.rentStartDate;
-        return profile.monthlyRent > 0 && rentStartDate && rentStartDate < earliest ? rentStartDate : earliest;
+        const { monthlyRent, rentStartDate, monthlyLabor, laborStartDate } = profile;
+        const earliestRent = monthlyRent > 0 && rentStartDate && rentStartDate < earliest ? rentStartDate : earliest;
+        return monthlyLabor > 0 && laborStartDate && laborStartDate < earliestRent ? laborStartDate : earliestRent;
       }, firstOrderDateKey);
       startDate = parseAsShanghaiTime(firstCostDateKey);
     }

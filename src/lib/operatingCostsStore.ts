@@ -7,6 +7,7 @@ type StoredProfile = {
   monthlyRent: number;
   rentStartDate?: string | null;
   monthlyLabor: number;
+  laborStartDate?: string | null;
   allocationBaseDays: number;
 };
 
@@ -65,6 +66,7 @@ export async function saveStoredOperatingCostProfile(profile: StoredProfile) {
   const savedProfile = {
     ...profile,
     rentStartDate: profile.rentStartDate === undefined ? previousProfile?.rentStartDate ?? null : profile.rentStartDate,
+    laborStartDate: profile.laborStartDate === undefined ? previousProfile?.laborStartDate ?? null : profile.laborStartDate,
   };
   const nextProfiles = store.profiles.filter((item) => !matchesProfile(item));
   nextProfiles.push(savedProfile);

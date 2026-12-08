@@ -88,29 +88,18 @@ export function DatePicker({
       const windowHeight = window.innerHeight;
       const windowWidth = window.innerWidth;
       const dropdownHeight = 350;
-      const dropdownMinWidth = 280;
+      const viewportMargin = 16;
       const spaceBelow = windowHeight - rect.bottom - 16;
       const spaceAbove = rect.top - 16;
       const showAbove = spaceBelow < dropdownHeight && spaceAbove > spaceBelow;
-
-      // 可用高度：取上方或下方的较大可用空间，最小 200px
-      const maxHeight = Math.max(showAbove ? spaceAbove : spaceBelow, 200);
-
-      // 始终优先左对齐，但在右侧空间不足时左移以防止溢出
-      let left = rect.left;
-
-      // 边界溢出保护 (保持 16px 间距)
-      if (left + dropdownMinWidth > windowWidth - 16) {
-        left = windowWidth - dropdownMinWidth - 16;
-      }
-      if (left < 16) {
-        left = 16;
-      }
+      const maxHeight = Math.max(0, showAbove ? spaceAbove : spaceBelow);
+      const width = Math.min(Math.max(rect.width, 280), windowWidth - viewportMargin * 2);
+      const left = Math.max(viewportMargin, Math.min(rect.left, windowWidth - viewportMargin - width));
 
       setDropdownPosition({
         top: showAbove ? rect.top - 8 : rect.bottom + 8,
-        left: left,
-        width: rect.width,
+        left,
+        width,
         maxHeight,
         showAbove
       });
@@ -229,8 +218,6 @@ export function DatePicker({
               bottom: dropdownPosition.showAbove ? `${window.innerHeight - dropdownPosition.top}px` : 'auto',
               left: `${dropdownPosition.left}px`,
               width: `${dropdownPosition.width}px`,
-              minWidth: '280px',
-              maxWidth: 'calc(100vw - 2rem)',
               maxHeight: `${dropdownPosition.maxHeight}px`,
               overflowY: 'auto',
               pointerEvents: 'auto'

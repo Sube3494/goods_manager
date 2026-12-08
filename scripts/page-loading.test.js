@@ -101,6 +101,41 @@ test('saved rent start dates control the operating cost in the profit trend', as
   }
 });
 
+test('the saved labor date sets the profit trend start and can be cleared independently of rent', async () => {
+  const originalProfile = { ...operatingProfiles[0] };
+  const priorDay = formatLocalDate(new Date(date.getTime() - 86_400_000));
+  const nextDay = formatLocalDate(new Date(date.getTime() + 86_400_000));
+  const save = (laborStartDate) => saveProfile(new Request('http://localhost/api/operating-costs/profile', {
+    method: 'POST',
+    body: JSON.stringify({ ...originalProfile, monthlyLabor: 6000, rentStartDate: day, laborStartDate }),
+  }));
+  const getTrend = async (range) => {
+    const response = await stats(new NextRequest(`http://localhost/api/stats?${range}&endDate=${day}`));
+    expect(response.status).toBe(200);
+    return (await response.json()).businessTrend.map(point => [point.date, point.operatingExpense]);
+  };
+
+  try {
+    expect((await save('2026-02-30')).status).toBe(400);
+    expect((await save(priorDay)).status).toBe(200);
+    expect((await save(undefined)).status).toBe(200);
+    const read = await readCosts(new NextRequest(`http://localhost/api/operating-costs?shopName=${encodeURIComponent(originalProfile.shopName)}`));
+    expect(read.status).toBe(200);
+    expect((await read.json()).profile).toMatchObject({ rentStartDate: day, laborStartDate: priorDay });
+    expect(await getTrend('range=all')).toEqual([[priorDay, 200], [day, 300]]);
+
+    expect((await save(nextDay)).status).toBe(200);
+    expect(await getTrend(`startDate=${priorDay}`)).toEqual([[priorDay, 0], [day, 100]]);
+
+    const cleared = await save(null);
+    expect(cleared.status).toBe(200);
+    expect(await cleared.json()).toMatchObject({ rentStartDate: day, laborStartDate: null });
+    expect(await getTrend('range=all')).toEqual([[day, 300]]);
+  } finally {
+    operatingProfiles[0] = originalProfile;
+  }
+});
+
 test.each([
   { refundAmount: 460, retainedIncome: 10, deliveryExpense: 8.82, pureProfit: 1.18 },
   { refundAmount: 470, retainedIncome: 0, deliveryExpense: 0, pureProfit: 0 },

@@ -48,6 +48,7 @@ export async function GET(request: NextRequest) {
           monthlyRent: 0,
           rentStartDate: null,
           monthlyLabor: 0,
+          laborStartDate: null,
           allocationBaseDays: 30,
         },
         selectedMonthBill: selectedMonthBill || {
@@ -104,6 +105,7 @@ export async function GET(request: NextRequest) {
         monthlyRent: 0,
         rentStartDate: null,
         monthlyLabor: 0,
+        laborStartDate: null,
         allocationBaseDays: 30,
       },
       selectedMonthBill: selectedMonthBill || {

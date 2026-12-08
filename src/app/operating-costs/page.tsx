@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Building2, Calculator, Loader2, Pencil, ReceiptText, Users, WalletCards, X } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useToast } from "@/components/ui/Toast";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { useUser } from "@/hooks/useUser";
 import { hasPermission, SessionUser } from "@/lib/permissions";
@@ -18,6 +19,7 @@ type OperatingCostProfile = {
   monthlyRent: number;
   rentStartDate?: string | null;
   monthlyLabor: number;
+  laborStartDate?: string | null;
   allocationBaseDays: number;
 };
 
@@ -176,6 +178,7 @@ export default function OperatingCostsPage() {
   const [rentInput, setRentInput] = useState("");
   const [rentStartDate, setRentStartDate] = useState("");
   const [laborInput, setLaborInput] = useState("");
+  const [laborStartDate, setLaborStartDate] = useState("");
   const [waterInput, setWaterInput] = useState("");
   const [electricInput, setElectricInput] = useState("");
   const [sharedElectricInput, setSharedElectricInput] = useState("");
@@ -219,6 +222,7 @@ export default function OperatingCostsPage() {
       setRentInput(data.profile.monthlyRent > 0 ? String(data.profile.monthlyRent) : "");
       setRentStartDate(data.profile.rentStartDate || "");
       setLaborInput(data.profile.monthlyLabor > 0 ? String(data.profile.monthlyLabor) : "");
+      setLaborStartDate(data.profile.laborStartDate || "");
       setWaterInput(data.selectedMonthBill.waterAmount > 0 ? String(data.selectedMonthBill.waterAmount) : "");
       setElectricInput(data.selectedMonthBill.electricAmount > 0 ? String(data.selectedMonthBill.electricAmount) : "");
       setSharedElectricInput(data.selectedMonthBill.sharedElectricAmount > 0 ? String(data.selectedMonthBill.sharedElectricAmount) : "");
@@ -287,6 +291,7 @@ export default function OperatingCostsPage() {
           monthlyRent,
           rentStartDate: rentStartDate || null,
           monthlyLabor,
+          laborStartDate: laborStartDate || null,
         }),
       });
       if (!response.ok) {
@@ -434,11 +439,11 @@ export default function OperatingCostsPage() {
       </div>
 
       {/* 第二层：录入配置单独一行 */}
-      <section className="relative overflow-hidden rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-5 shadow-xs backdrop-blur-md dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent sm:p-6 space-y-6">
+      <section className="relative space-y-4 overflow-hidden rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-3.5 shadow-xs backdrop-blur-md dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent sm:space-y-6 sm:p-6">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="text-xl font-black tracking-tight text-foreground">成本录入与设置</h2>
-            <p className="mt-1 text-xs sm:text-sm text-muted-foreground">切换店铺与录入模式，实时折算每日运营成本。</p>
+            <p className="mt-1 hidden text-sm text-muted-foreground sm:block">切换店铺与录入模式，实时折算每日运营成本。</p>
           </div>
           {isLoading ? (
             <div className="flex items-center gap-2 px-3 py-1 rounded-full border border-border/60 bg-muted/30 text-xs font-bold text-muted-foreground dark:border-white/10">
@@ -449,37 +454,24 @@ export default function OperatingCostsPage() {
         </div>
 
         <div className="w-full">
-          <div className="rounded-[24px] border border-border/60 bg-white/70 p-5 md:p-6 shadow-xs backdrop-blur-xl dark:border-white/8 dark:bg-white/[0.03] space-y-6">
+          <div className="space-y-4 sm:space-y-6 sm:rounded-[24px] sm:border sm:border-border/60 sm:bg-white/70 sm:p-5 sm:shadow-xs sm:backdrop-blur-xl sm:dark:border-white/8 sm:dark:bg-white/[0.03] md:p-6">
             {/* 一行里面的切换行 */}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between pb-4 border-b border-border/60 dark:border-white/10">
-              {/* 左侧：店铺切换胶囊组 */}
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-                <span className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground mr-1 shrink-0">选择店铺:</span>
-                <div className="inline-flex items-center gap-1.5 p-1 rounded-full border border-border/60 bg-muted/30 dark:border-white/10 dark:bg-white/[0.03] shadow-inner">
-                  {shops.map((shop) => {
-                    const isActive = shop.label === activeShop;
-                    return (
-                      <button
-                        key={shop.id}
-                        type="button"
-                        onClick={() => setActiveShop(shop.label)}
-                        className={cn(
-                          "h-8 px-4 rounded-full text-xs font-bold transition-all shrink-0 flex items-center gap-1.5",
-                          isActive
-                            ? "bg-primary text-primary-foreground shadow-sm shadow-primary/30"
-                            : "text-muted-foreground hover:text-foreground hover:bg-muted/50 dark:hover:bg-white/5"
-                        )}
-                      >
-                        <span className={cn("h-1.5 w-1.5 rounded-full transition-colors", isActive ? "bg-white" : "bg-muted-foreground/45")} />
-                        {shop.label}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="flex min-w-0 items-center gap-3 sm:w-64 lg:shrink-0">
+                <span className="shrink-0 text-[11px] font-black tracking-[0.14em] text-muted-foreground">选择店铺</span>
+                <CustomSelect
+                  options={shops.map((shop) => ({ value: shop.label, label: shop.label }))}
+                  value={activeShop}
+                  onChange={setActiveShop}
+                  placeholder="选择店铺"
+                  searchPlaceholder="搜索店铺"
+                  className="h-11 min-w-0 flex-1"
+                  triggerClassName="h-full rounded-full border border-border/60 bg-white/70 px-4 text-sm font-bold dark:border-white/10 dark:bg-white/[0.05]"
+                />
               </div>
 
               {/* 右侧：模式切换胶囊 */}
-              <div className="inline-flex p-1 bg-muted/40 dark:bg-white/5 border border-border/50 dark:border-white/10 rounded-full self-start lg:self-auto shrink-0 shadow-inner">
+              <div className="grid w-full shrink-0 grid-cols-2 rounded-full border border-border/50 bg-muted/40 p-1 shadow-inner dark:border-white/10 dark:bg-white/5 sm:inline-flex sm:w-auto sm:self-start lg:self-auto">
                 <button
                   type="button"
                   onClick={() => setActiveFormTab("bill")}
@@ -511,7 +503,7 @@ export default function OperatingCostsPage() {
             {activeFormTab === "bill" ? (
               <div className="space-y-5">
                 <div className="space-y-5">
-                  <div>
+                  <div className="hidden sm:block">
                     <h3 className="text-lg font-black text-foreground">月账单录入</h3>
                     <p className="mt-1 text-xs sm:text-sm text-muted-foreground">选择月份并填写当月的水电物业费用</p>
                   </div>
@@ -541,7 +533,7 @@ export default function OperatingCostsPage() {
                   </div>
                 </div>
 
-                <div className="mt-6 flex flex-col gap-4 rounded-[24px] border border-border/60 bg-muted/30 p-5 dark:border-white/10 dark:bg-white/[0.03] backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-4 border-t border-border/60 pt-4 dark:border-white/10 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:rounded-[24px] sm:border sm:bg-muted/30 sm:p-5 sm:backdrop-blur-md sm:dark:bg-white/[0.03]">
                   <div className="flex flex-wrap items-center gap-6 sm:gap-8">
                     <div className="space-y-1">
                       <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground/80">当月合计</div>
@@ -575,32 +567,49 @@ export default function OperatingCostsPage() {
             ) : (
               <div className="space-y-5">
                 <div className="space-y-5">
-                  <div>
+                  <div className="hidden sm:block">
                     <h3 className="text-lg font-black text-foreground">固定成本设置</h3>
                     <p className="mt-1 text-xs sm:text-sm text-muted-foreground">维护房租和人工，系统自动折算每日固定成本。</p>
                   </div>
 
-                  <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
-                    <NumberField label="每月房租" value={rentInput} onChange={setRentInput} placeholder="0.00" />
-                    <div className="space-y-1.5">
-                      <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground/80">始租日期</div>
-                      <DatePicker
-                        value={rentStartDate}
-                        onChange={setRentStartDate}
-                        placeholder="选择始租日期"
-                        className="h-11 w-full"
-                        triggerClassName="rounded-full border border-border/60 bg-white/70 px-4 text-sm font-bold text-foreground transition-all focus:border-primary/50 focus:ring-4 focus:ring-primary/10 dark:border-white/10 dark:bg-white/[0.05] dark:focus:border-primary/40"
-                      />
-                      <p className="text-xs text-muted-foreground">始租当天起计租。留空时从首单当天计租。</p>
+                  <div className="grid gap-4 xl:grid-cols-2">
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:gap-x-4">
+                      <NumberField label="每月房租" value={rentInput} onChange={setRentInput} placeholder="0.00" />
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground/80">始租日期</div>
+                        <DatePicker
+                          value={rentStartDate}
+                          onChange={setRentStartDate}
+                          placeholder="选择始租日期"
+                          className="h-11 w-full"
+                          isCompact
+                          triggerClassName="rounded-full border border-border/60 bg-white/70 px-2 text-sm font-bold text-foreground transition-all focus:border-primary/50 focus:ring-4 focus:ring-primary/10 dark:border-white/10 dark:bg-white/[0.05] dark:focus:border-primary/40 sm:px-4"
+                        />
+                      </div>
+                      <p className="col-span-2 text-xs text-muted-foreground">始租当天起计租。留空时从首单当天计租。</p>
                     </div>
-                    <NumberField label="每月人工" value={laborInput} onChange={setLaborInput} placeholder="0.00" />
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:gap-x-4">
+                      <NumberField label="每月人工" value={laborInput} onChange={setLaborInput} placeholder="0.00" />
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground/80">人工开始日期</div>
+                        <DatePicker
+                          value={laborStartDate}
+                          onChange={setLaborStartDate}
+                          placeholder="选择人工开始日期"
+                          className="h-11 w-full"
+                          isCompact
+                          triggerClassName="rounded-full border border-border/60 bg-white/70 px-2 text-sm font-bold text-foreground transition-all focus:border-primary/50 focus:ring-4 focus:ring-primary/10 dark:border-white/10 dark:bg-white/[0.05] dark:focus:border-primary/40 sm:px-4"
+                        />
+                      </div>
+                      <p className="col-span-2 text-xs text-muted-foreground">从所选日期当天计入人工。留空时从首单当天计入。</p>
+                    </div>
                   </div>
                 </div>
 
-                <div className="mt-6 flex flex-col gap-4 rounded-[24px] border border-border/60 bg-muted/30 p-5 dark:border-white/10 dark:bg-white/[0.03] backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-4 border-t border-border/60 pt-4 dark:border-white/10 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:rounded-[24px] sm:border sm:bg-muted/30 sm:p-5 sm:backdrop-blur-md sm:dark:bg-white/[0.03]">
                   <div className="flex flex-wrap items-center gap-6 sm:gap-8">
                     <div className="space-y-1">
-                      <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground/80">计租后固定日成本</div>
+                      <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground/80">固定成本日折算</div>
                       <div className="text-3xl font-black tabular-nums leading-none text-foreground tracking-tight">
                         {toCurrency(dailyFixedCost)}
                       </div>
@@ -635,20 +644,22 @@ export default function OperatingCostsPage() {
       </section>
 
       {/* 第三层：趋势图表单独一行 */}
-      <section className="relative overflow-hidden rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-5 shadow-xs backdrop-blur-md dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent sm:p-6">
+      <section className="relative overflow-hidden rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-3.5 shadow-xs backdrop-blur-md dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent sm:p-6">
         <div>
           <h2 className="text-lg font-black tracking-tight text-foreground">月账单走势</h2>
-          <p className="mt-1 text-xs sm:text-sm text-muted-foreground">分析最近几个月的非订单成本变化趋势与费用构成对比</p>
+          <p className="mt-1 hidden text-sm text-muted-foreground sm:block">分析最近几个月的非订单成本变化趋势与费用构成对比</p>
         </div>
 
-        <div className="mt-5 grid gap-4 xl:grid-cols-2">
-          <div className="rounded-[22px] border border-border/50 bg-muted/20 p-4.5 dark:border-white/8 dark:bg-white/[0.02]">
-            <div className="mb-3">
-              <h3 className="text-sm font-black text-foreground">总账单合计</h3>
-              <p className="mt-1 text-xs text-muted-foreground">看每个月整体费用波动趋势</p>
-            </div>
-            <div className="h-[220px] [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus]:outline-none">
-              {chartData.length > 0 ? (
+        {chartData.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">录入月账单后显示费用走势。</p>
+        ) : (
+          <div className="mt-4 grid gap-4 sm:mt-5 xl:grid-cols-2">
+            <div className="min-w-0 sm:rounded-[22px] sm:border sm:border-border/50 sm:bg-muted/20 sm:p-4.5 sm:dark:border-white/8 sm:dark:bg-white/[0.02]">
+              <div className="mb-3">
+                <h3 className="text-sm font-black text-foreground">总账单合计</h3>
+                <p className="mt-1 hidden text-xs text-muted-foreground sm:block">看每个月整体费用波动趋势</p>
+              </div>
+              <div className="h-[200px] sm:h-[220px] [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus]:outline-none">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={chartData} margin={{ top: 16, right: 10, left: 0, bottom: 0 }}>
                     <defs>
@@ -664,21 +675,15 @@ export default function OperatingCostsPage() {
                     <Area type="monotone" dataKey="total" name="月账单合计" stroke="#0ea5e9" fill="url(#operatingCostFill)" strokeWidth={2.5} />
                   </AreaChart>
                 </ResponsiveContainer>
-              ) : (
-                <div className="flex h-full items-center justify-center rounded-[18px] border border-dashed border-border/60 px-6 text-sm font-medium text-muted-foreground dark:border-white/10">
-                  录入月份账单后，这里会显示趋势
-                </div>
-              )}
+              </div>
             </div>
-          </div>
 
-          <div className="rounded-[22px] border border-border/50 bg-muted/20 p-4.5 dark:border-white/8 dark:bg-white/[0.02]">
-            <div className="mb-3">
-              <h3 className="text-sm font-black text-foreground">费用明细对比</h3>
-              <p className="mt-1 text-xs text-muted-foreground">对比水费、电费、公摊和物业费变化</p>
-            </div>
-            <div className="h-[220px] [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus]:outline-none">
-              {chartData.length > 0 ? (
+            <div className="min-w-0 border-t border-border/50 pt-4 dark:border-white/8 sm:rounded-[22px] sm:border sm:bg-muted/20 sm:p-4.5 sm:dark:bg-white/[0.02]">
+              <div className="mb-3">
+                <h3 className="text-sm font-black text-foreground">费用明细对比</h3>
+                <p className="mt-1 hidden text-xs text-muted-foreground sm:block">对比水费、电费、公摊和物业费变化</p>
+              </div>
+              <div className="h-[200px] sm:h-[220px] [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus]:outline-none">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={chartData} margin={{ top: 16, right: 10, left: 0, bottom: 0 }}>
                     <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" />
@@ -691,42 +696,40 @@ export default function OperatingCostsPage() {
                     <Area type="monotone" dataKey="propertyFeeAmount" name="物业费" stroke="#8b5cf6" fill="none" strokeWidth={2.5} dot={{ r: 3.5 }} />
                   </AreaChart>
                 </ResponsiveContainer>
-              ) : (
-                <div className="flex h-full items-center justify-center rounded-[18px] border border-dashed border-border/60 px-6 text-sm font-medium text-muted-foreground dark:border-white/10">
-                  录入月份账单后，这里会显示趋势
-                </div>
-              )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </section>
 
       {/* 第四层：历史账单明细数据表格 (满宽) */}
-      <section className="relative overflow-hidden rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-5 shadow-xs backdrop-blur-md dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent sm:p-6">
-        <div className="flex items-center justify-between gap-3 mb-5">
+      <section className="relative overflow-hidden rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-3.5 shadow-xs backdrop-blur-md dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent sm:p-6">
+        <div className="mb-3 sm:mb-5">
           <div>
             <h2 className="text-lg font-black tracking-tight text-foreground">历史明细表格</h2>
-            <p className="mt-1 text-xs sm:text-sm text-muted-foreground">各月份历史成本账单细节对比，点击编辑可在弹窗中直接修改</p>
+            <p className="mt-1 hidden text-sm text-muted-foreground sm:block">各月份历史成本账单细节对比，点击编辑可在弹窗中直接修改</p>
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-[20px] border border-border/60 dark:border-white/10 bg-white/50 dark:bg-white/[0.02]">
-          <table className="w-full min-w-[900px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-border/60 dark:border-white/10 text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground bg-muted/40 dark:bg-white/5">
-                <th className="px-5 py-3.5 text-center">账单月份</th>
-                <th className="px-5 py-3.5 text-center">水费</th>
-                <th className="px-5 py-3.5 text-center">电费</th>
-                <th className="px-5 py-3.5 text-center">电费公摊</th>
-                <th className="px-5 py-3.5 text-center">物业费</th>
-                <th className="px-5 py-3.5 text-center">当月账单合计</th>
-                <th className="px-5 py-3.5 text-center">当月日摊成本</th>
-                <th className="px-5 py-3.5 text-center">操作</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/40 dark:divide-white/5">
-              {recentBills.length > 0 ? (
-                [...recentBills]
+        {recentBills.length === 0 ? (
+          <p className="text-sm text-muted-foreground">暂无历史账单。</p>
+        ) : (
+          <div className="overflow-x-auto sm:rounded-[20px] sm:border sm:border-border/60 sm:bg-white/50 sm:dark:border-white/10 sm:dark:bg-white/[0.02]">
+            <table className="w-full min-w-[900px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-border/60 dark:border-white/10 text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground bg-muted/40 dark:bg-white/5">
+                  <th className="px-5 py-3.5 text-center">账单月份</th>
+                  <th className="px-5 py-3.5 text-center">水费</th>
+                  <th className="px-5 py-3.5 text-center">电费</th>
+                  <th className="px-5 py-3.5 text-center">电费公摊</th>
+                  <th className="px-5 py-3.5 text-center">物业费</th>
+                  <th className="px-5 py-3.5 text-center">当月账单合计</th>
+                  <th className="px-5 py-3.5 text-center">当月日摊成本</th>
+                  <th className="px-5 py-3.5 text-center">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/40 dark:divide-white/5">
+                {[...recentBills]
                   .sort((a, b) => b.monthKey.localeCompare(a.monthKey))
                   .map((bill) => {
                     const billTotal = bill.waterAmount + bill.electricAmount + bill.sharedElectricAmount + bill.propertyFeeAmount;
@@ -766,17 +769,11 @@ export default function OperatingCostsPage() {
                         </td>
                       </tr>
                     );
-                  })
-              ) : (
-                <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-muted-foreground">
-                    还没有录入过月份账单数据
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                  })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {editingBill && billDraft ? (

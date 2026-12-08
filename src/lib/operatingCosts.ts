@@ -3,6 +3,7 @@ export type OperatingCostProfileLike = {
   monthlyRent?: number | null;
   rentStartDate?: string | null;
   monthlyLabor?: number | null;
+  laborStartDate?: string | null;
   allocationBaseDays?: number | null;
 };
 
@@ -71,9 +72,11 @@ export function getDailyOperatingCostAfterFirstOrder(
   const operating = Boolean(firstOrderDateKey && dateKey >= firstOrderDateKey);
   const rentStartDate = profile?.rentStartDate || firstOrderDateKey;
   const rentActive = Boolean(rentStartDate && dateKey >= rentStartDate);
+  const laborStartDate = profile?.laborStartDate || firstOrderDateKey;
+  const laborActive = Boolean(laborStartDate && dateKey >= laborStartDate);
   const fixedCost = getDailyFixedOperatingCost({
     monthlyRent: rentActive ? profile?.monthlyRent : 0,
-    monthlyLabor: operating ? profile?.monthlyLabor : 0,
+    monthlyLabor: laborActive ? profile?.monthlyLabor : 0,
     allocationBaseDays: profile?.allocationBaseDays,
   });
   const utilityCost = operating && bill && normalizeMonthKey(dateKey) === normalizeMonthKey(bill.monthKey)
