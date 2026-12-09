@@ -1,13 +1,11 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { motion } from "framer-motion";
+import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from "react";
 import Link from "next/link";
-import { ShieldCheck, Database, Zap, Info, ShieldAlert, Users } from "lucide-react";
+import { ShieldCheck, Database, Zap, Info, ShieldAlert, Users, Loader2, AlertCircle } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { useTheme } from "next-themes";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
 import { cn } from "@/lib/utils";
 import { useUser } from "@/hooks/useUser";
 import { GeneralTab } from "@/components/Settings/GeneralTab";
@@ -23,7 +21,6 @@ interface TabMeta {
   label: string;
   icon: typeof Zap;
   desc: string;
-  accent: string;
 }
 
 interface SystemInfo {
@@ -33,21 +30,16 @@ interface SystemInfo {
   lastBackup: string;
 }
 
-const FALLBACK_TAB_META: TabMeta = {
-  id: "system",
-  label: "系统工作台",
-  icon: Info,
-  desc: "正在整理当前账号可访问的系统能力。",
-  accent: "from-slate-500/20 via-slate-500/10 to-transparent",
-};
-
 export default function SettingsPage() {
   return (
-    <Suspense fallback={
-      <div className="flex h-[60dvh] items-center justify-center">
-        <div className="animate-pulse text-muted-foreground font-medium">准备配置中心...</div>
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="flex h-[60dvh] items-center justify-center gap-2.5 text-sm font-medium text-muted-foreground">
+          <Loader2 size={16} className="animate-spin" />
+          <span>准备配置中心...</span>
+        </div>
+      }
+    >
       <SettingsContent />
     </Suspense>
   );
@@ -78,7 +70,6 @@ function SettingsContent() {
   const [isBackfillingThumbnails, setIsBackfillingThumbnails] = useState(false);
   const [thumbnailBackfillRemaining, setThumbnailBackfillRemaining] = useState<number | null>(null);
 
-  // Initialize tab based on search params
   const initialTab = (searchParams.get("tab") as ActiveTab) || (canManageSettings ? "general" : "data");
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
 
@@ -94,8 +85,7 @@ function SettingsContent() {
   const [uploadConflictStrategy, setUploadConflictStrategy] = useState<"overwrite" | "rename" | "skip">("rename");
   const [shareExpireDuration, setShareExpireDuration] = useState<number | "">(1);
   const [shareExpireUnit, setShareExpireUnit] = useState<"minutes" | "hours" | "days">("hours");
-  
-  // Use refs to track last saved values to prevent initial auto-save and loops
+
   const lastSavedSettings = useRef<Record<string, unknown>>({});
   const isInitialized = useRef(false);
 
@@ -115,8 +105,8 @@ function SettingsContent() {
           minioAccessKey,
           minioSecretKey,
           minioBucket,
-          minioUseSSL
-        })
+          minioUseSSL,
+        }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -210,59 +200,59 @@ function SettingsContent() {
 
   useEffect(() => {
     const initData = async () => {
-        try {
-            const [settingsRes, infoRes] = await Promise.all([
-                fetch("/api/system/settings"),
-                fetch("/api/system/info"),
-            ]);
+      try {
+        const [settingsRes, infoRes] = await Promise.all([
+          fetch("/api/system/settings"),
+          fetch("/api/system/info"),
+        ]);
 
-            if (settingsRes.ok) {
-                const data = await settingsRes.json();
-                setLowStockThreshold(data.lowStockThreshold);
-                setTtlockClientId(data.ttlockClientId || "");
-                setTtlockClientSecret(data.ttlockClientSecret || "");
-                setMaxLoginDevices(data.maxLoginDevices ?? 2);
-                setAllowGalleryUpload(data.allowGalleryUpload ?? true);
-                setRequireLoginForLightbox(data.requireLoginForLightbox ?? false);
-                setGallerySortDesc(data.gallerySortDesc ?? true);
-                
-                // Storage settings
-                setStorageType(data.storageType || "local");
-                setMinioEndpoint(data.minioEndpoint || "");
-                setMinioPort(data.minioPort || "");
-                setMinioAccessKey(data.minioAccessKey || "");
-                setMinioSecretKey(data.minioSecretKey || "");
-                setMinioBucket(data.minioBucket || "");
-                setMinioUseSSL(data.minioUseSSL ?? true);
-                setMinioPublicUrl(data.minioPublicUrl || "");
-                setUploadConflictStrategy(
-                    data.uploadConflictStrategy || "uuid"
-                );
-                setShareExpireDuration(data.shareExpireDuration ?? 1);
-                setShareExpireUnit(data.shareExpireUnit || "hours");
+        if (settingsRes.ok) {
+          const data = await settingsRes.json();
+          setLowStockThreshold(data.lowStockThreshold);
+          setTtlockClientId(data.ttlockClientId || "");
+          setTtlockClientSecret(data.ttlockClientSecret || "");
+          setMaxLoginDevices(data.maxLoginDevices ?? 2);
+          setAllowGalleryUpload(data.allowGalleryUpload ?? true);
+          setRequireLoginForLightbox(data.requireLoginForLightbox ?? false);
+          setGallerySortDesc(data.gallerySortDesc ?? true);
 
-                lastSavedSettings.current = data;
-            }
+          setStorageType(data.storageType || "local");
+          setMinioEndpoint(data.minioEndpoint || "");
+          setMinioPort(data.minioPort || "");
+          setMinioAccessKey(data.minioAccessKey || "");
+          setMinioSecretKey(data.minioSecretKey || "");
+          setMinioBucket(data.minioBucket || "");
+          setMinioUseSSL(data.minioUseSSL ?? true);
+          setMinioPublicUrl(data.minioPublicUrl || "");
+          setUploadConflictStrategy(data.uploadConflictStrategy || "rename");
+          setShareExpireDuration(data.shareExpireDuration ?? 1);
+          setShareExpireUnit(data.shareExpireUnit || "hours");
 
-            if (infoRes.ok) {
-                setSystemInfo(await infoRes.json());
-            }
-        } catch (_error) {
-            console.error("Failed to load settings:", _error);
-            showToast("加载配置失败", "error");
-        } finally {
-            setIsLoading(false);
-            setTimeout(() => { isInitialized.current = true; }, 100);
+          lastSavedSettings.current = data;
         }
+
+        if (infoRes.ok) {
+          setSystemInfo(await infoRes.json());
+        }
+      } catch (error) {
+        console.error("Failed to load settings:", error);
+        showToast("加载配置失败", "error");
+      } finally {
+        setIsLoading(false);
+        setTimeout(() => {
+          isInitialized.current = true;
+        }, 100);
+      }
     };
     initData();
     void fetchThumbnailBackfillRemaining();
   }, [fetchThumbnailBackfillRemaining, showToast]);
 
-  const saveSettings = useCallback(async (newSettings: Record<string, unknown>, options: { silent?: boolean } = {}) => {
-    setSaveStatus("saving");
-    
-    const payload = {
+  const saveSettings = useCallback(
+    async (newSettings: Record<string, unknown>, options: { silent?: boolean } = {}) => {
+      setSaveStatus("saving");
+
+      const payload = {
         lowStockThreshold,
         ttlockRegion: "cn",
         ttlockClientId,
@@ -282,50 +272,53 @@ function SettingsContent() {
         uploadConflictStrategy,
         shareExpireDuration,
         shareExpireUnit,
-        ...newSettings
-    };
+        ...newSettings,
+      };
 
-    try {
-      const res = await fetch("/api/system/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      
-      if (res.ok) {
-        setSaveStatus("saved");
-        lastSavedSettings.current = { ...lastSavedSettings.current, ...payload };
-        if (!options.silent) {
+      try {
+        const res = await fetch("/api/system/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        if (res.ok) {
+          setSaveStatus("saved");
+          lastSavedSettings.current = { ...lastSavedSettings.current, ...payload };
+          if (!options.silent) {
             showToast("系统设置已更新", "success");
+          }
+        } else {
+          setSaveStatus("error");
+          showToast("自动保存失败", "error");
         }
-      } else {
+      } catch {
         setSaveStatus("error");
         showToast("自动保存失败", "error");
       }
-    } finally {
-      // Done saving
-    }
-  }, [
-    lowStockThreshold, 
-    ttlockClientId,
-    ttlockClientSecret,
-    maxLoginDevices,
-    allowGalleryUpload, 
-    requireLoginForLightbox,
-    gallerySortDesc,
-    storageType, 
-    minioEndpoint, 
-    minioPort, 
-    minioAccessKey, 
-    minioSecretKey, 
-    minioBucket, 
-    minioUseSSL, 
-    minioPublicUrl, 
-    uploadConflictStrategy, 
-    shareExpireDuration,
-    shareExpireUnit,
-    showToast
-  ]);
+    },
+    [
+      lowStockThreshold,
+      ttlockClientId,
+      ttlockClientSecret,
+      maxLoginDevices,
+      allowGalleryUpload,
+      requireLoginForLightbox,
+      gallerySortDesc,
+      storageType,
+      minioEndpoint,
+      minioPort,
+      minioAccessKey,
+      minioSecretKey,
+      minioBucket,
+      minioUseSSL,
+      minioPublicUrl,
+      uploadConflictStrategy,
+      shareExpireDuration,
+      shareExpireUnit,
+      showToast,
+    ]
+  );
 
   // Debounced save for text inputs
   useEffect(() => {
@@ -333,7 +326,7 @@ function SettingsContent() {
     if (lowStockThreshold === lastSavedSettings.current.lowStockThreshold) return;
 
     const timer = setTimeout(() => {
-      saveSettings({ lowStockThreshold }, { silent: true });
+      void saveSettings({ lowStockThreshold }, { silent: true });
     }, 800);
 
     return () => clearTimeout(timer);
@@ -345,7 +338,7 @@ function SettingsContent() {
 
     const timer = setTimeout(() => {
       if (typeof maxLoginDevices === "number" && maxLoginDevices >= 1) {
-        saveSettings({ maxLoginDevices }, { silent: true });
+        void saveSettings({ maxLoginDevices }, { silent: true });
       }
     }, 800);
 
@@ -365,74 +358,56 @@ function SettingsContent() {
 
     if (canManageSettings) {
       nextTabs.push(
-        { id: "general", label: "常规设置", icon: Zap, desc: "主题偏好、预警阈值与工作台体验。", accent: "from-amber-500/20 via-orange-500/10 to-transparent" },
-        { id: "storage", label: "存储中心", icon: Database, desc: "文件驱动、对象存储与冲突处理策略。", accent: "from-sky-500/20 via-cyan-500/10 to-transparent" },
+        { id: "general", label: "常规设置", icon: Zap, desc: "主题外观、门锁凭据与库存预警" },
+        { id: "storage", label: "存储中心", icon: Database, desc: "文件驱动、对象存储与缩略图维护" }
       );
     }
 
     if (canManageBackups || canTransferData) {
-      nextTabs.push(
-        { id: "data", label: canManageSettings ? "数据管理" : "备份与恢复", icon: ShieldCheck, desc: "备份归档、恢复流程和高风险数据操作。", accent: "from-emerald-500/20 via-teal-500/10 to-transparent" },
-      );
+      nextTabs.push({
+        id: "data",
+        label: canManageSettings ? "数据管理" : "备份与恢复",
+        icon: ShieldCheck,
+        desc: "访问趋势、业务策略与备份归档",
+      });
     }
 
     if (canAccessSettingsPage) {
-      nextTabs.push(
-        { id: "system", label: "关于系统", icon: Info, desc: "版本、运行环境与模块概览。", accent: "from-violet-500/20 via-fuchsia-500/10 to-transparent" },
-      );
+      nextTabs.push({
+        id: "system",
+        label: "关于系统",
+        icon: Info,
+        desc: "运行环境、技术底座与模块说明",
+      });
     }
 
     return nextTabs;
   }, [canAccessSettingsPage, canManageBackups, canManageSettings, canTransferData]);
 
-  const activeTabMeta = tabs.find((tab) => tab.id === activeTab) ?? tabs[0] ?? FALLBACK_TAB_META;
-  const overviewCards = [
-    {
-      label: "当前工作区",
-      value: activeTabMeta.label,
-      hint: activeTabMeta.desc,
-      tone: "text-foreground",
-    },
-    {
-      label: "自动同步",
-      value: saveStatus === "saving" ? "同步中" : saveStatus === "error" ? "异常" : "正常",
-      hint: saveStatus === "saving" ? "设置变更正在写入系统。" : saveStatus === "error" ? "最近一次保存失败，请重试。" : "最近一次设置已落盘。",
-      tone: saveStatus === "error" ? "text-red-500" : saveStatus === "saving" ? "text-primary" : "text-emerald-500",
-    },
-    {
-      label: "管理边界",
-      value: isSuperAdmin ? "超级管理员" : canManageSettings ? "系统配置管理员" : canManageBackups ? "备份管理员" : "数据管理员",
-      hint: isSuperAdmin ? "可访问高风险系统级配置与恢复能力。" : "仅展示当前账号被授权的系统能力。",
-      tone: "text-foreground",
-    },
-  ];
-
   useEffect(() => {
-    if (tabs.length === 0) {
-      return;
-    }
+    if (tabs.length === 0) return;
     if (!tabs.some((tab) => tab.id === activeTab)) {
       setActiveTab(tabs[0].id);
     }
   }, [activeTab, tabs]);
 
-  // Immediate save for toggle
   const toggleGalleryUpload = () => {
     const newValue = !allowGalleryUpload;
     setAllowGalleryUpload(newValue);
-    saveSettings({ allowGalleryUpload: newValue });
+    void saveSettings({ allowGalleryUpload: newValue });
   };
 
   const toggleRequireLoginForLightbox = () => {
     const newValue = !requireLoginForLightbox;
     setRequireLoginForLightbox(newValue);
-    saveSettings({ requireLoginForLightbox: newValue });
+    void saveSettings({ requireLoginForLightbox: newValue });
   };
 
   if (isLoading) {
     return (
-      <div className="flex h-[60dvh] items-center justify-center">
-        <div className="animate-pulse text-muted-foreground font-medium">读取系统配置中...</div>
+      <div className="flex h-[60dvh] items-center justify-center gap-2.5 text-sm font-medium text-muted-foreground">
+        <Loader2 size={16} className="animate-spin" />
+        <span>读取系统配置中...</span>
       </div>
     );
   }
@@ -440,144 +415,130 @@ function SettingsContent() {
   if (!canAccessSettingsPage || tabs.length === 0) {
     return (
       <div className="flex h-[60dvh] items-center justify-center">
-        <div className="text-center">
+        <div className="rounded-[28px] border border-black/[0.08] bg-white px-8 py-10 text-center dark:border-white/[0.08] dark:bg-[#111622]">
           <div className="text-lg font-black text-foreground">当前账号没有系统管理权限</div>
-          <div className="mt-2 text-sm text-muted-foreground">需要被授予系统设置、备份管理或数据导入导出中的至少一项权限。</div>
+          <div className="mt-2 text-sm text-muted-foreground">
+            需要被授予系统设置、备份管理或数据导入导出中的至少一项权限。
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full min-w-0 space-y-6 overflow-x-hidden">
-      <div className="relative overflow-hidden rounded-[28px] sm:rounded-[32px] border border-border/70 bg-linear-to-br from-white/95 via-white/90 to-background dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent p-5 sm:p-7 shadow-sm backdrop-blur-md">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className={cn("absolute right-8 top-8 h-36 w-36 rounded-full opacity-50 blur-3xl", activeTabMeta.accent)} />
-        </div>
-        <div className="relative space-y-5 md:space-y-6">
-          <div className="flex flex-col gap-4 md:gap-5 lg:flex-row lg:items-start lg:justify-between">
-            <div className="space-y-2.5 max-w-2xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-white/80 dark:bg-white/5 px-3.5 py-1 text-[11px] font-black tracking-[0.18em] text-muted-foreground uppercase shadow-2xs backdrop-blur-xs">
-                <ShieldCheck size={13} className="text-primary" />
-                配置中心
-              </div>
-              <div>
-                <h1 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-foreground">
-                  {canManageSettings ? "系统管理中心" : "系统工作台"}
-                </h1>
-                <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  {canManageSettings
-                    ? "统一管理全局逻辑、文件存储、备份恢复与系统运行状态，提供稳定可靠的运行底座。"
-                    : "仅展示当前账号被授权的系统能力，避免将危险配置与日常运营工作相混淆。"}
-                </p>
-              </div>
-            </div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-white/80 dark:bg-white/5 px-3.5 py-1.5 text-[11px] md:text-xs font-bold shadow-2xs backdrop-blur-xs self-start">
-              {saveStatus === "saving" && (
+    <div className="w-full min-w-0 space-y-3.5 sm:space-y-5 overflow-x-hidden pb-12">
+      {/* 1. 统一无图标大标题与状态操作栏 */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center justify-between gap-2 sm:justify-start sm:gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+              {canManageSettings ? "系统设置" : "系统工作台"}
+            </h1>
+            <span
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold",
+                saveStatus === "saving"
+                  ? "border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                  : saveStatus === "error"
+                    ? "border-rose-500/25 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                    : "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              )}
+            >
+              {saveStatus === "saving" ? (
                 <>
-                  <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-                  <span className="text-primary font-bold">设置正在同步</span>
+                  <Loader2 size={11} className="animate-spin" />
+                  正在同步
+                </>
+              ) : saveStatus === "error" ? (
+                <>
+                  <AlertCircle size={11} />
+                  同步异常
+                </>
+              ) : (
+                <>
+                  <ShieldCheck size={11} />
+                  改动自动同步
                 </>
               )}
-              {saveStatus === "saved" && (
-                <>
-                  <ShieldCheck size={14} className="text-emerald-500" />
-                  <span className="text-muted-foreground font-semibold">改动已同步</span>
-                </>
-              )}
-              {saveStatus === "error" && <span className="text-rose-500 font-bold">同步异常</span>}
-            </div>
+            </span>
           </div>
+          <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
+            {canManageSettings
+              ? "集中管理外观主题、文件存储、备份归档与运行环境参数"
+              : "仅展示当前账号已授权的系统备份与运维能力"}
+          </p>
+        </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {overviewCards.map((card) => (
-              <div key={card.label} className="rounded-2xl border border-border/60 bg-white/70 dark:bg-white/[0.03] px-4 py-3.5 shadow-2xs transition-all hover:border-primary/25">
-                <div className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground/70">{card.label}</div>
-                <div className={cn("mt-1.5 text-lg font-black", card.tone)}>{card.value}</div>
-                <div className="mt-1 text-xs text-muted-foreground leading-relaxed">{card.hint}</div>
-              </div>
-            ))}
+        {canManageRoles && (
+          <div
+            className={cn(
+              "grid gap-2 shrink-0 sm:flex sm:items-center",
+              canManageMembers ? "grid-cols-2" : "grid-cols-1"
+            )}
+          >
+            <Link
+              href="/admin/roles"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-black/10 bg-white px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-black/5 dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/10"
+            >
+              <ShieldAlert size={13} className="text-amber-500" />
+              角色管理
+            </Link>
+            {canManageMembers && (
+              <Link
+                href="/admin/members"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-black/10 bg-white px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-black/5 dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/10"
+              >
+                <Users size={13} className="text-sky-500" />
+                成员管理
+              </Link>
+            )}
           </div>
-        </div>
+        )}
       </div>
 
-      <div className="space-y-6">
-        <section className="rounded-[28px] sm:rounded-[32px] border border-border/70 bg-linear-to-br from-white/95 via-white/90 to-background dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent p-4 sm:p-6 shadow-sm backdrop-blur-md">
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground/70">
-                  设置分区
-                </div>
-                <div className="mt-0.5 text-xs sm:text-sm text-muted-foreground">
-                  按用途划分模块，集中处理特定维度的全局配置。
-                </div>
-              </div>
-              {canManageRoles && (
-                <div className="flex flex-wrap gap-2">
-                  <Link
-                    href="/admin/roles"
-                    className="group inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-white/80 dark:bg-white/5 px-3.5 py-1.5 text-xs font-bold text-foreground transition-all hover:border-primary/40 hover:bg-primary/5 hover:scale-105 active:scale-95 shadow-2xs"
-                  >
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      <ShieldAlert size={12} />
-                    </span>
-                    角色管理
-                  </Link>
-                  {canManageMembers && (
-                    <Link
-                      href="/admin/members"
-                      className="group inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-white/80 dark:bg-white/5 px-3.5 py-1.5 text-xs font-bold text-foreground transition-all hover:border-sky-500/40 hover:bg-sky-500/5 hover:scale-105 active:scale-95 shadow-2xs"
-                    >
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-500/10 text-sky-500">
-                        <Users size={12} />
-                      </span>
-                      成员管理
-                    </Link>
-                  )}
-                </div>
-              )}
-            </div>
+      {/* 2. 扁平直出单行圆胶囊分段页签栏 */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className={cn(
+            "grid gap-1 rounded-full border border-black/[0.08] bg-black/[0.03] p-1 dark:border-white/[0.08] dark:bg-white/[0.04] sm:inline-flex",
+            tabs.length === 1
+              ? "grid-cols-1"
+              : tabs.length === 2
+                ? "grid-cols-2"
+                : tabs.length === 3
+                  ? "grid-cols-3"
+                  : "grid-cols-4"
+          )}
+        >
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "inline-flex h-8.5 sm:h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 sm:px-4 text-xs font-bold whitespace-nowrap transition-colors",
+                  isActive
+                    ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Icon size={14} className="hidden shrink-0 sm:block" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-              {tabs.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={cn(
-                      "group relative w-full overflow-hidden rounded-2xl border p-3.5 text-left transition-all cursor-pointer",
-                      isActive
-                        ? "border-primary/40 bg-primary/[0.08] shadow-xs ring-2 ring-primary/20"
-                        : "border-border/50 bg-white/60 hover:border-border/80 hover:bg-white dark:bg-white/[0.02] dark:hover:bg-white/[0.04]"
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={cn(
-                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all",
-                        isActive
-                          ? "bg-primary text-primary-foreground shadow-sm scale-105"
-                          : "border border-border/60 bg-muted/40 text-foreground/70 group-hover:bg-muted group-hover:text-foreground"
-                      )}>
-                        <tab.icon size={16} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className={cn("text-sm font-black tracking-wide", isActive ? "text-foreground" : "text-foreground/80")}>
-                          {tab.label}
-                        </div>
-                        <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground line-clamp-1">{tab.desc}</div>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </section>
+        <span className="hidden text-xs text-muted-foreground lg:inline">
+          {tabs.find((t) => t.id === activeTab)?.desc}
+        </span>
+      </div>
 
-        <div className="min-w-0 overflow-hidden rounded-[28px] sm:rounded-[32px] border border-border/70 bg-linear-to-br from-white/95 via-white/90 to-background dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent p-5 sm:p-7 shadow-sm backdrop-blur-md">
-          <div className="grid min-w-0 w-full grid-cols-1 gap-6 overflow-hidden">
+      {/* 3. 直出页签内容区（减少嵌套层级） */}
+      <div className="min-w-0">
         {activeTab === "general" && (
           <GeneralTab
             theme={theme}
@@ -641,11 +602,7 @@ function SettingsContent() {
           />
         )}
 
-        {activeTab === "system" && (
-          <SystemTab systemInfo={systemInfo} />
-        )}
-          </div>
-        </div>
+        {activeTab === "system" && <SystemTab systemInfo={systemInfo} />}
       </div>
     </div>
   );

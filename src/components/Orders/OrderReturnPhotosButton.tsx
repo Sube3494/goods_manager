@@ -249,8 +249,8 @@ export function OrderReturnPhotosButton({ orderId, orderVersion = "", compact = 
       </DialogTrigger>}
       <DialogContent
         showCloseButton={!saving}
-        overlayClassName="z-[90010] bg-black/55 backdrop-blur-[2px]"
-        className="z-[90011] flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl border border-black/8 bg-white/85 p-0 text-foreground shadow-2xl ring-0 backdrop-blur-xl sm:max-h-[85dvh] sm:max-w-xl dark:border-white/10 dark:bg-[color-mix(in_srgb,var(--card)_95%,white)]"
+        overlayClassName="z-[90010] bg-black/55"
+        className="z-[90011] flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-[28px] border border-black/10 bg-white p-0 text-foreground shadow-2xl ring-0 sm:max-h-[85dvh] sm:max-w-xl dark:border-white/12 dark:bg-[#111622]"
         onEscapeKeyDown={(event) => {
           if (saving) event.preventDefault();
         }}

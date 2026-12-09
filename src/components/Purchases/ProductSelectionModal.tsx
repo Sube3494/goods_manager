@@ -2,17 +2,68 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { X, Search, Loader2, Package, LayoutGrid, List } from "lucide-react";
+import Image from "next/image";
+import {
+  CheckSquare,
+  LayoutGrid,
+  List,
+  Loader2,
+  Minus,
+  Package,
+  Plus,
+  Search,
+  Square,
+  X,
+} from "lucide-react";
 import { ProductSelectionIndicator, ProductSelectionThumbnail } from "@/components/Goods/ProductSelectionVisuals";
 import { Category, Product } from "@/lib/types";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useToast } from "@/components/ui/Toast";
 import { useDebounce } from "@/hooks/useDebounce";
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { cn, getPlatformMeta } from "@/lib/utils";
 
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
+type ExtendedProduct = Product & {
+  shopProductId?: string | null;
+  categoryName?: string | null;
+};
+
+interface ProductLibraryItem {
+  id: string;
+  name: string;
+}
+
+const PLATFORM_OPTIONS = ["美团", "淘宝", "京东", "抖店"] as const;
+const CUID_OR_UUID_PATTERN =
+  /^(?:c[a-z0-9]{20,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+function getPlatformIcon(platform: string): string {
+  return getPlatformMeta(platform)?.iconSrc || "/platform/其他.svg";
+}
+
+function getDisplaySku(product: Product): string {
+  const raw = String(product.sku || "")
+    .replace(/\(自编\)|（自编）/gi, "")
+    .trim();
+  if (!raw || CUID_OR_UUID_PATTERN.test(raw)) {
+    return "";
+  }
+  return raw;
+}
+
+function getProductCategoryName(product: Product): string {
+  const ext = product as ExtendedProduct;
+  return String(product.category?.name || ext.categoryName || "").trim();
+}
+
+function formatPrice(value: number | null | undefined): string {
+  const num = Number(value);
+  if (value === null || value === undefined || !Number.isFinite(num)) {
+    return "";
+  }
+  return `¥${num.toLocaleString("zh-CN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 
@@ -53,10 +104,6 @@ function isShopNameMatch(candidate: string | null | undefined, scopedShopName: s
   );
 }
 
-function getProductCode(product: Product) {
-  return String(product.sku || product.shopProductId || product.sourceProductId || "").trim();
-}
-
 const naturalSortCollator = new Intl.Collator("zh-CN", {
   numeric: true,
   sensitivity: "base",
@@ -73,19 +120,17 @@ const SORT_OPTIONS = [
 ];
 
 function sortProducts(items: Product[], sortKey: string) {
+  const getSortCode = (item: Product) => {
+    const ext = item as ExtendedProduct;
+    return String(item.sku || ext.shopProductId || item.id || "").trim();
+  };
   const cloned = [...items];
   cloned.sort((a, b) => {
     if (sortKey === "sku-asc") {
-      const cmp = naturalSortCollator.compare(
-        String(a.sku || (a as any).shopProductId || a.id || "").trim(),
-        String(b.sku || (b as any).shopProductId || b.id || "").trim()
-      );
+      const cmp = naturalSortCollator.compare(getSortCode(a), getSortCode(b));
       if (cmp !== 0) return cmp;
     } else if (sortKey === "sku-desc") {
-      const cmp = naturalSortCollator.compare(
-        String(b.sku || (b as any).shopProductId || b.id || "").trim(),
-        String(a.sku || (a as any).shopProductId || a.id || "").trim()
-      );
+      const cmp = naturalSortCollator.compare(getSortCode(b), getSortCode(a));
       if (cmp !== 0) return cmp;
     } else if (sortKey === "createdAt-desc") {
       const diff = new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
@@ -105,10 +150,7 @@ function sortProducts(items: Product[], sortKey: string) {
       const diff = ((a.stock ?? 0) as number) - ((b.stock ?? 0) as number);
       if (diff !== 0) return diff;
     } else {
-      const cmp = naturalSortCollator.compare(
-        String(b.sku || (b as any).shopProductId || b.id || "").trim(),
-        String(a.sku || (a as any).shopProductId || a.id || "").trim()
-      );
+      const cmp = naturalSortCollator.compare(getSortCode(b), getSortCode(a));
       if (cmp !== 0) return cmp;
     }
 
@@ -168,25 +210,22 @@ interface ProductSelectionModalProps {
 function ProductSkeleton({ imageOnly = false }: { imageOnly?: boolean }) {
   if (imageOnly) {
     return (
-      <div className="flex flex-col overflow-hidden rounded-xl border border-border/60 bg-white dark:bg-white/5 animate-pulse shadow-xs">
-        <div className="w-full aspect-square bg-muted/70" />
-        <div className="p-2 sm:p-2.5 flex flex-col gap-1.5 flex-1 min-h-[56px]">
-          <div className="h-3 w-4/5 bg-muted/70 rounded" />
-          <div className="h-2.5 w-1/2 bg-muted/50 rounded" />
-          <div className="mt-auto flex items-center gap-1 pt-0.5">
-            <div className="h-3.5 w-10 bg-muted/40 rounded" />
-          </div>
+      <div className="flex flex-col overflow-hidden rounded-2xl border border-black/[0.06] bg-white animate-pulse dark:border-white/[0.08] dark:bg-[#171d2b]">
+        <div className="aspect-square w-full bg-black/[0.04] dark:bg-white/[0.05]" />
+        <div className="flex flex-1 flex-col gap-1.5 p-2.5 min-h-[60px]">
+          <div className="h-3 w-4/5 rounded bg-black/[0.06] dark:bg-white/[0.08]" />
+          <div className="h-2.5 w-1/2 rounded bg-black/[0.04] dark:bg-white/[0.05]" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex w-full items-center gap-2.5 rounded-xl border border-border/60 p-2.5 bg-white dark:bg-white/5 animate-pulse min-h-[54px]">
-      <div className="h-9 w-9 shrink-0 rounded-lg bg-muted/70" />
-      <div className="flex-1 space-y-1.5 min-w-0">
-        <div className="h-3 w-2/3 bg-muted/70 rounded" />
-        <div className="h-2.5 w-1/3 bg-muted/50 rounded" />
+    <div className="flex w-full items-center gap-3 rounded-2xl border border-black/[0.06] bg-white px-3 py-2.5 animate-pulse min-h-[60px] dark:border-white/[0.08] dark:bg-[#171d2b]">
+      <div className="size-10.5 shrink-0 rounded-xl bg-black/[0.05] dark:bg-white/[0.06]" />
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="h-3 w-2/3 rounded bg-black/[0.06] dark:bg-white/[0.08]" />
+        <div className="h-2.5 w-1/3 rounded bg-black/[0.04] dark:bg-white/[0.05]" />
       </div>
     </div>
   );
@@ -286,9 +325,21 @@ export function ProductSelectionModal({
   const [categories, setCategories] = useState<Category[]>([]);
   const observerTarget = useRef<HTMLDivElement>(null);
   const [isInitialized, setIsInitialized] = useState(false);
-  const [libraries, setLibraries] = useState<any[]>([]);
+  const [libraries, setLibraries] = useState<ProductLibraryItem[]>([]);
   const [activeLibraryId, setActiveLibraryId] = useState<string>(lockLibraryId || defaultLibraryId || "all");
-  const shouldLockLibraryScope = !allowLibrarySwitch || Boolean(lockLibraryId);
+  const isShopCatalogEndpoint =
+    fetchPath === "/api/purchase-products" ||
+    fetchPath === "/api/shop-products" ||
+    fetchPath === "/api/brush-products/products";
+  const hasScopedShop = Boolean(
+    (query?.shopId && query.shopId !== "all") || String(query?.shopName || "").trim()
+  );
+  // 门店本身已绑定独立商品池/所属库，查询门店商品或采购门店商品时不再允许切换商品库
+  const effectiveAllowLibrarySwitch =
+    allowLibrarySwitch &&
+    fetchPath !== "/api/purchase-products" &&
+    !(isShopCatalogEndpoint && hasScopedShop);
+  const shouldLockLibraryScope = !effectiveAllowLibrarySwitch || Boolean(lockLibraryId);
 
   const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
     if (defaultViewMode) return defaultViewMode;
@@ -322,9 +373,9 @@ export function ProductSelectionModal({
 
   useEffect(() => {
     if (isOpen) {
-      if (!allowLibrarySwitch) {
+      if (!effectiveAllowLibrarySwitch) {
         setLibraries([]);
-        setActiveLibraryId("all");
+        setActiveLibraryId(lockLibraryId || "all");
         return;
       }
 
@@ -351,7 +402,7 @@ export function ProductSelectionModal({
         })
         .catch(() => {});
     }
-  }, [allowLibrarySwitch, defaultLibraryId, isOpen, lockLibraryId]);
+  }, [defaultLibraryId, effectiveAllowLibrarySwitch, isOpen, lockLibraryId]);
 
   const [showUnselectedOnly, setShowUnselectedOnly] = useState(true);
   const [localVisibleCount, setLocalVisibleCount] = useState(50);
@@ -359,10 +410,11 @@ export function ProductSelectionModal({
   const resultsVersion = useRef(0);
   const [mounted] = useState(typeof window !== "undefined");
   const [targetPlatform, setTargetPlatform] = useState("美团");
-  const PLATFORMS = ["美团", "淘宝", "京东"];
   const shouldShowCategoryFilter = !imageOnly && (showCategoryFilter !== undefined ? showCategoryFilter : !minimalView);
-  const effectiveLibraryId = allowLibrarySwitch ? activeLibraryId : (lockLibraryId || defaultLibraryId || "all");
-  const shouldShowLibraryTabs = allowLibrarySwitch && libraries.length > 1 && !lockLibraryId;
+  const effectiveLibraryId = effectiveAllowLibrarySwitch
+    ? activeLibraryId
+    : lockLibraryId || (hasScopedShop ? "all" : defaultLibraryId || "all");
+  const shouldShowLibraryTabs = effectiveAllowLibrarySwitch && libraries.length > 1 && !lockLibraryId;
   const loadingDelayRef = useRef<NodeJS.Timeout | null>(null);
   const lastLoadedSignatureRef = useRef("");
   const usesPrefetchedData = Array.isArray(prefetchedProducts);
@@ -453,7 +505,7 @@ export function ProductSelectionModal({
 
     const candidateNames = Array.from(new Set([
       ...categories.map((c) => c.name),
-      ...products.map((p) => p.category?.name || (p as any).categoryName).filter(Boolean),
+      ...products.map((p) => getProductCategoryName(p)).filter(Boolean),
     ])).filter((name): name is string => typeof name === "string" && name.trim().length > 0);
 
     if (candidateNames.length === 0) return;
@@ -479,9 +531,9 @@ export function ProductSelectionModal({
       if (c.name) map.set(c.name, c.name);
     }
     for (const p of products) {
-      const pCat = p.category?.name || (p as any).categoryName;
-      if (pCat && typeof pCat === "string" && pCat.trim()) {
-        map.set(pCat.trim(), pCat.trim());
+      const pCat = getProductCategoryName(p);
+      if (pCat) {
+        map.set(pCat, pCat);
       }
     }
     return [
@@ -548,16 +600,25 @@ export function ProductSelectionModal({
     }
   }, [externalLoading, usesPrefetchedData]);
 
-  // Lock body scroll when modal is open
+  // 打开时锁定页面滚动并支持 Esc 关闭
   useEffect(() => {
-    if (isOpen) {
-      const originalOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = originalOverflow;
-      };
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onClose]);
 
   const fetchData = useCallback(async (mode: 'initial' | 'search' | 'next' = 'initial') => {
     const version = ++resultsVersion.current;
@@ -629,7 +690,7 @@ export function ProductSelectionModal({
         setIsNextPageLoading(false);
       }
     }
-  }, [effectiveLibraryId, fetchPath, loadAllOnOpen, querySignature, remoteCategoryName, remoteSearch, shouldShowCategoryFilter, sortBy]);
+  }, [effectiveLibraryId, fetchPath, loadAllOnOpen, minimalView, querySignature, remoteCategoryName, remoteSearch, shouldShowCategoryFilter, sortBy]);
 
   useEffect(() => {
     if (loadingDelayRef.current) {
@@ -663,7 +724,7 @@ export function ProductSelectionModal({
 
     // 如果开启了商品库切换，且没有锁定库和默认库，且商品库列表尚未加载完成，
     // 则先不盲目使用 "all" 发起全库查询，避免把全部库成千上万件商品全量拉取导致卡死
-    if (allowLibrarySwitch && !lockLibraryId && !defaultLibraryId && libraries.length === 0) {
+    if (effectiveAllowLibrarySwitch && !lockLibraryId && !defaultLibraryId && libraries.length === 0) {
       return;
     }
 
@@ -676,7 +737,7 @@ export function ProductSelectionModal({
     setHasMore(false);
     pageRef.current = 1;
     fetchData('initial');
-  }, [allowLibrarySwitch, defaultLibraryId, fetchData, isInitialized, isOpen, libraries.length, lockLibraryId, querySignature, usesPrefetchedData]);
+  }, [defaultLibraryId, effectiveAllowLibrarySwitch, fetchData, isInitialized, isOpen, libraries.length, lockLibraryId, querySignature, usesPrefetchedData]);
 
   const filterVisibleProducts = useCallback((candidates: Product[], categoryName = selectedCategoryName) => {
     const normalizedSearch = debouncedSearch.trim().toLowerCase();
@@ -691,11 +752,11 @@ export function ProductSelectionModal({
       const searchableText = [p.name, p.sku, p.jdSkuId].filter(Boolean).join(" ").toLowerCase();
       const matchesSearch = !normalizedSearch || searchableText.includes(normalizedSearch);
       const matchesShop = !scopedShopName || isShopNameMatch(p.shopName, scopedShopName);
-      const matchesLibrary = !allowLibrarySwitch || effectiveLibraryId === "all" || !p.libraryId || p.libraryId === effectiveLibraryId;
+      const matchesLibrary = !effectiveAllowLibrarySwitch || effectiveLibraryId === "all" || !p.libraryId || p.libraryId === effectiveLibraryId;
 
       return isVisible && matchesCategory && matchesUnselected && matchesSearch && matchesShop && matchesLibrary;
     });
-  }, [allowLibrarySwitch, debouncedSearch, disableAlreadySelected, effectiveLibraryId, getSelectionKey, respectPublicVisibility, selectedCategoryName, selectedIds, showUnselectedOnly]);
+  }, [debouncedSearch, disableAlreadySelected, effectiveAllowLibrarySwitch, effectiveLibraryId, getSelectionKey, respectPublicVisibility, selectedCategoryName, selectedIds, showUnselectedOnly]);
 
   const displayCategoryName = selectedCategoryName;
 
@@ -860,7 +921,12 @@ export function ProductSelectionModal({
             return [...prev, product];
         });
     }
-  }, [getSelectionKey, selectedIds, localSingleSelect]);
+  }, [disableAlreadySelected, getSelectionKey, selectedIds, localSingleSelect]);
+
+  const handleClearTempSelection = () => {
+    setTempSelectedIds([]);
+    setSelectedProducts([]);
+  };
 
   const handleConfirm = () => {
     const productsWithQty = selectedProducts.map(p => {
@@ -877,514 +943,716 @@ export function ProductSelectionModal({
 
   if (!mounted || !isOpen) return null;
 
+  const hasResultCount = hasLoadedResults || (usesPrefetchedData && !externalLoading);
+  const showLoadMoreRow =
+    isNextPageLoading ||
+    (hasMoreLocal && !isLoading && !isSearching) ||
+    (hasMore && !isLoading && !isSearching);
+
+  const renderLibraryTabs = (className?: string) => (
+    <div
+      className={cn(
+        "inline-flex max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-full border border-black/8 bg-black/[0.03] p-0.5 dark:border-white/10 dark:bg-white/[0.04]",
+        className
+      )}
+    >
+      {libraries.map((lib) => {
+        const active = activeLibraryId === lib.id;
+        return (
+          <button
+            key={lib.id}
+            type="button"
+            onClick={() => setActiveLibraryId(lib.id)}
+            className={cn(
+              "h-7.5 cursor-pointer whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-colors shrink-0",
+              active
+                ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {lib.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return createPortal(
     <>
       <div
-        className="fixed inset-0 z-110000 bg-black/60 backdrop-blur-sm animate-modal-overlay"
+        className="fixed inset-0 z-110000 bg-black/55 animate-modal-overlay"
         onClick={onClose}
       />
       <div
-        className="fixed left-1/2 top-1/2 z-110001 flex h-[min(94dvh,860px)] sm:h-[min(90dvh,860px)] w-[calc(100%-16px)] sm:w-full max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[28px] sm:rounded-[32px] border border-border/60 dark:border-white/10 bg-white dark:bg-gray-900/75 backdrop-blur-2xl shadow-2xl animate-modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="fixed left-1/2 top-1/2 z-110001 flex h-[min(92dvh,820px)] sm:h-[min(88dvh,820px)] w-[calc(100%-16px)] sm:w-[calc(100%-32px)] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content"
       >
-             <div className="flex items-center justify-between border-b border-border/50 px-4 py-3.5 sm:px-7 sm:py-4.5 shrink-0">
-              <div className="flex items-center gap-3">
-                <h2 className="text-base sm:text-xl font-bold tracking-tight text-foreground">{title}</h2>
-              </div>
-              <div className="flex items-center gap-2">
-                <button 
-                  onClick={onClose} 
-                  className="rounded-full p-2 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground transition-all active:scale-90"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-hidden flex flex-col p-3 sm:p-6 space-y-2.5 sm:space-y-3.5">
-              {headerBanner}
-              {shouldShowLibraryTabs && (
-                <div className="flex flex-wrap gap-2 border-b border-border/50 pb-3 shrink-0">
-                  {libraries.map((lib) => (
-                    <button
-                      key={lib.id}
-                      onClick={() => setActiveLibraryId(lib.id)}
-                      className={cn(
-                        "px-4 py-1.5 text-xs font-bold rounded-xl transition-all duration-200",
-                        activeLibraryId === lib.id
-                          ? "bg-primary text-primary-foreground shadow-md shadow-primary/10"
-                          : "text-muted-foreground hover:bg-muted/10 hover:text-foreground"
-                      )}
-                    >
-                      {lib.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 shrink-0">
-                 <div className="relative w-full min-w-0 sm:w-auto sm:flex-1 group">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={17} />
-                  <input 
-                    type="text"
-                    placeholder="搜索商品名称或编号..."
-                    aria-label="搜索商品名称或编号"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full min-w-0 h-11 sm:h-10.5 pl-10.5 pr-9 rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 outline-none ring-1 ring-transparent focus:ring-2 focus:ring-primary/20 focus:border-primary/20 transition-all dark:hover:bg-white/10 text-base sm:text-sm text-foreground placeholder:text-muted-foreground"
-                  />
-                  {searchQuery && !isLoading && !isSearching && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery("")}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-muted-foreground/60 hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-all cursor-pointer"
-                      title="清空搜索"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                  {(isLoading || isSearching) && products.length > 0 && (
-                    <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
-                  )}
-                 </div>
-
-                {shouldShowCategoryFilter && (
-                  <div className="min-w-0 flex-1 sm:flex-none sm:w-40">
-                    <CustomSelect
-                      options={allCategoryOptions}
-                      value={selectedCategoryName}
-                      onChange={setSelectedCategoryName}
-                      placeholder="筛选分类"
-                      triggerClassName="h-11 rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 focus:border-primary/20 px-4 text-foreground outline-none ring-1 ring-transparent focus:ring-2 focus:ring-primary/20 transition-all dark:hover:bg-white/10"
-                    />
-                  </div>
-                )}
-
-                {showSortSelector && (
-                  <div className="min-w-0 flex-1 sm:flex-none sm:w-40">
-                    <CustomSelect
-                      options={sortOptions}
-                      value={sortBy}
-                      onChange={handleSortChange}
-                      searchable={false}
-                      placeholder="排序方式"
-                      triggerClassName="h-11 rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 focus:border-primary/20 px-3.5 text-xs sm:text-sm text-foreground outline-none ring-1 ring-transparent focus:ring-2 focus:ring-primary/20 transition-all dark:hover:bg-white/10"
-                    />
-                  </div>
-                )}
-
-                {!imageOnly && (
-                  <div className="flex items-center p-1 bg-zinc-100 dark:bg-white/10 rounded-full border border-border/50 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleViewModeChange("list")}
-                      title="列表视图"
-                      className={cn(
-                        "p-1.5 rounded-full transition-all text-xs flex items-center gap-1.5 font-bold px-2.5 sm:px-3 cursor-pointer",
-                        !isGridView
-                          ? "bg-white dark:bg-gray-800 text-primary shadow-xs"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      <List size={15} />
-                      <span className="hidden sm:inline">列表</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleViewModeChange("grid")}
-                      title="大图网格"
-                      className={cn(
-                        "p-1.5 rounded-full transition-all text-xs flex items-center gap-1.5 font-bold px-2.5 sm:px-3 cursor-pointer",
-                        isGridView
-                          ? "bg-white dark:bg-gray-800 text-primary shadow-xs"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      <LayoutGrid size={15} />
-                      <span className="hidden sm:inline">大图</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-              
-              {allowMultipleToggle && (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-black/6 bg-black/2 px-3.5 py-2 dark:border-white/8 dark:bg-white/3 transition-all hover:bg-black/3 dark:hover:bg-white/5 shrink-0">
-                  <div className="flex items-center gap-2 text-left">
-                    <span className="text-xs font-bold text-foreground">组合匹配</span>
-                    <span className="hidden sm:inline text-[11px] text-muted-foreground">勾选多件合并绑定（如礼盒套装）</span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {!localSingleSelect && (
-                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full font-bold border border-emerald-500/15">
-                        多选已开启
-                      </span>
-                    )}
-                    <label className="relative inline-flex cursor-pointer items-center select-none shrink-0">
-                      <input
-                        type="checkbox"
-                        checked={!localSingleSelect}
-                        onChange={(e) => {
-                          const isMultiple = e.target.checked;
-                          setLocalSingleSelect(!isMultiple);
-                          setShowUnselectedOnly(disableAlreadySelected && isMultiple);
-                        }}
-                        className="peer sr-only"
-                      />
-                      <div className="peer relative h-6 w-11 rounded-full bg-zinc-200 dark:bg-zinc-700 transition-all peer-checked:bg-emerald-500 dark:peer-checked:bg-emerald-600 peer-focus:outline-none flex items-center px-[2px]">
-                        <div className={cn(
-                          "h-5 w-5 rounded-full bg-white shadow-sm transition-all transform duration-200",
-                          !localSingleSelect ? "translate-x-5" : "translate-x-0"
-                        )} />
-                      </div>
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              <div className={cn("relative flex-1 overflow-y-auto no-scrollbar min-h-0 sm:min-h-[180px]", isGridView ? "" : "space-y-2")}>
-                 {(showInitialSkeleton && products.length === 0) ? (
-                    <div className={cn(isGridView ? "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3" : "space-y-2")}>
-                        {[...Array(12)].map((_, i) => (
-                           <ProductSkeleton key={i} imageOnly={isGridView} />
-                        ))}
-                    </div>
-                 ) : (
-                    <div className={cn(isGridView ? "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3" : "space-y-1.5")}>
-                    {displayedProducts.map((product: Product) => {
-                      const selectionKey = getSelectionKey(product);
-                      const isSelected = tempSelectedIds.includes(selectionKey);
-                      const isAlreadySelected = disableAlreadySelected && selectedIds.includes(selectionKey);
-                      const productCode = getProductCode(product);
-                      return (
-                         <button
-                          key={product.id}
-                          type="button"
-                          onClick={() => toggleProduct(product)}
-                          disabled={isAlreadySelected}
-                          className={cn(
-                             isGridView
-                               ? "group relative flex flex-col overflow-hidden rounded-xl border transition-all cursor-pointer text-left bg-white dark:bg-white/[0.04] shadow-xs"
-                               : "group relative flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-all cursor-pointer min-h-[54px]",
-                             isSelected 
-                               ? "border-foreground/80 ring-2 ring-foreground/15 bg-black/[0.03] dark:border-white/80 dark:ring-white/20 dark:bg-white/[0.08] shadow-sm" 
-                               : isAlreadySelected
-                               ? "border-emerald-500/20 bg-emerald-50/20 dark:bg-emerald-950/10 shadow-xs opacity-75 cursor-not-allowed"
-                               : "border-border/60 shadow-xs hover:border-foreground/30 hover:bg-zinc-50/50 dark:hover:bg-white/[0.07]"
-                           )}
-                        >
-                          <ProductSelectionIndicator
-                            selected={isSelected}
-                            alreadySelected={isAlreadySelected}
-                            className={cn(
-                              isGridView ? "absolute top-1.5 right-1.5 z-10" : "order-last ml-auto",
-                              !isSelected && !isAlreadySelected && "scale-90 border-white/60 bg-black/40 text-transparent opacity-0 backdrop-blur-xs group-hover:scale-100 group-hover:border-white group-hover:opacity-100",
-                            )}
-                          />
-                          <ProductSelectionThumbnail image={product.image} name={product.name} grid={isGridView} />
-                          
-                          {!imageOnly && (
-                            isGridView ? (
-                              <div className="p-2 sm:p-2.5 flex flex-col gap-1 flex-1 min-w-0">
-                                {isAlreadySelected && (
-                                  <div className="inline-flex w-fit rounded-full border border-emerald-500/20 bg-emerald-50/10 px-1.5 py-0.2 text-[9px] font-bold text-emerald-600 dark:text-emerald-400">
-                                    {selectedBadgeLabel}
-                                  </div>
-                                )}
-                                <span className={cn("line-clamp-2 text-[11px] sm:text-xs font-semibold leading-snug", isSelected ? "text-foreground font-bold" : "text-foreground")}>
-                                  {product.name}
-                                </span>
-                                <div className="mt-auto flex flex-wrap items-center gap-1 pt-0.5">
-                                  {productCode && (
-                                    <span className="truncate max-w-full rounded bg-zinc-100 dark:bg-white/10 px-1.5 py-0.5 font-mono text-[9px] sm:text-[10px] font-bold text-zinc-700 dark:text-zinc-300">
-                                      #{productCode}
-                                    </span>
-                                  )}
-                                  {showStock && typeof product.stock === "number" && product.stock > 0 && (
-                                    <span className="shrink-0 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400">
-                                      库存 {product.stock}
-                                    </span>
-                                  )}
-                                  {showCategory && product.category?.name && (
-                                    <span className="truncate max-w-full rounded bg-primary/10 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-medium text-primary">
-                                      {product.category.name}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 pr-1">
-                                <span className={cn("truncate text-xs sm:text-[13px] font-medium leading-snug", isSelected ? "text-primary dark:text-foreground" : "text-foreground")}>{product.name}</span>
-                                <div className="flex min-w-0 items-center gap-1 overflow-hidden">
-                                   {showSku && productCode && (
-                                     <span className="shrink-0 rounded bg-zinc-100 dark:bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-zinc-800 dark:text-zinc-200">
-                                       编号：{productCode}
-                                     </span>
-                                   )}
-                                   {product.shopName && (
-                                     <span className="shrink-0 rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
-                                       {product.shopName}
-                                     </span>
-                                   )}
-                                  {showCategory && product.category?.name && (
-                                    <span className="shrink-0 rounded bg-secondary/80 px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                                      {product.category.name}
-                                    </span>
-                                  )}
-                                  {showStock && typeof product.stock === "number" && product.stock > 0 && (
-                                    <span className="shrink-0 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400">
-                                      库存 {product.stock}
-                                    </span>
-                                  )}
-                                  {!minimalView && product.remark && (
-                                      <span className="flex min-w-0 items-center gap-1 truncate rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-600 dark:text-amber-500">
-                                          <span className="shrink-0 font-bold opacity-70">注:</span>
-                                          <span className="truncate">{product.remark}</span>
-                                      </span>
-                                  )}
-                                  {showPrice && !minimalView && (
-                                    <span className="ml-auto shrink-0 text-sm font-semibold text-foreground">
-                                        ￥{product.costPrice}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            )
-                          )}
-                           {imageOnly && (
-                           <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 via-black/35 to-transparent px-2.5 pb-2.5 pt-10 text-left">
-                              {isAlreadySelected && (
-                                <div className="mb-1 inline-flex rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
-                                  {selectedBadgeLabel}
-                                </div>
-                              )}
-                              <div className="line-clamp-2 text-xs font-bold leading-snug text-white/95">
-                                {product.name}
-                              </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-1">
-                                {productCode && (
-                                  <span className="inline-flex max-w-full items-center rounded-full bg-black/35 px-2 py-0.5 font-mono text-[10px] font-bold text-white/90">
-                                    {`编号 ${productCode}`}
-                                  </span>
-                                )}
-                                {showStock && typeof product.stock === "number" && product.stock > 0 && (
-                                  <span className="inline-flex max-w-full items-center rounded-full bg-emerald-600/80 px-2 py-0.5 text-[10px] font-medium text-white">
-                                    {`库存 ${product.stock}`}
-                                  </span>
-                                )}
-                                {showCategory && product.category?.name && (
-                                  <span className="inline-flex max-w-full items-center rounded-full bg-white/12 px-2 py-0.5 text-[10px] text-white/70">
-                                    {product.category.name}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                           )}
-                        </button>
-                      );
-                    })}
-                    
-                      {filteredProducts.length === 0 && !showInitialSkeleton && !isLoading && !isSearching && !isNextPageLoading && (
-                        <div className="col-span-full w-full py-16 px-4 flex flex-col items-center justify-center text-center">
-                          <div className="w-13 h-13 rounded-2xl bg-muted/60 dark:bg-white/5 border border-border/70 flex items-center justify-center text-muted-foreground/50 mb-3 shadow-inner">
-                            <Package size={26} strokeWidth={1.5} />
-                          </div>
-                          <div className="text-sm font-semibold text-foreground/90 mb-1">
-                            {emptyStateText || "未找到相关候选商品"}
-                          </div>
-                          <p className="text-xs text-muted-foreground max-w-sm leading-relaxed">
-                            {searchQuery ? "当前搜索条件下未匹配到商品，您可以尝试缩短关键词或清空搜索。" : allowLibrarySwitch ? "当前库中暂无可用的商品数据。" : "当前范围内暂无可用的商品数据。"}
-                          </p>
-                          {searchQuery && (
-                            <button
-                              type="button"
-                              onClick={() => setSearchQuery("")}
-                              className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
-                            >
-                              <span>清空搜索词</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    
-                     <div ref={observerTarget} className="flex h-14 items-center justify-center">
-                      {(isNextPageLoading || (hasMoreLocal && !isLoading && !isSearching)) ? (
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground animate-pulse">
-                          <div className="w-4 h-4 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
-                          加载更多...
-                        </div>
-                      ) : (hasMore && !isLoading && !isSearching) ? (
-                        <div className="h-5 opacity-0">占位</div>
-                      ) : null}
-                     </div>
-                    </div>
-                  )}
-                </div>
-            </div>
-
-            <div className="border-t border-border/60 dark:border-white/10 bg-white/90 dark:bg-gray-900/80 p-3 sm:p-5 shrink-0 backdrop-blur-xl pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-5">
-               {showPlatformSelector ? (
-                 <div className="flex flex-col gap-1.5 mb-3 sm:mb-4 w-full">
-                   <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider pl-1">添加到平台</div>
-                   <div className="flex items-center gap-1 p-1 bg-muted/50 rounded-full border border-border/50 overflow-x-auto no-scrollbar">
-                      {PLATFORMS.map(p => (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => setTargetPlatform(p)}
-                          className={cn(
-                            "px-3 sm:px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap shrink-0",
-                            targetPlatform === p 
-                              ? "bg-white dark:bg-white/10 text-primary shadow-xs border border-border/60" 
-                              : "text-muted-foreground hover:text-foreground hover:bg-white/5"
-                          )}
-                        >
-                          {p}
-                        </button>
-                      ))}
-                   </div>
-                 </div>
-               ) : null}
-
-               {/* 数量与配比控制区 (位于底栏顶部，保证在移动端小屏/iOS安全区下始终完整可见) */}
-               {showQuantityControls && selectedProducts.length > 0 && (
-                 <div className="mb-2.5 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-2 sm:p-2.5 shrink-0">
-                   <div className="text-[11px] sm:text-xs font-bold text-amber-800 dark:text-amber-300 mb-1.5 flex items-center justify-between">
-                     <span className="flex items-center gap-1">
-                       <span>已选商品配比数量</span>
-                       <span className="font-normal text-muted-foreground text-[10px] sm:text-[11px]">（调整每个商品匹配数量）</span>
-                     </span>
-                     {selectedProducts.length > 1 && (
-                       <span className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold">
-                         共 {selectedProducts.length} 种
-                       </span>
-                     )}
-                   </div>
-                   <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 max-h-24 sm:max-h-28 overflow-y-auto pr-0.5">
-                     {selectedProducts.map((product) => {
-                       const key = getSelectionKey(product);
-                       const currentQty = productQuantities[key] || defaultProductQuantity;
-                       return (
-                         <div key={key} className="flex items-center gap-1.5 sm:gap-2 bg-white dark:bg-gray-800 border border-border/70 rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 shadow-xs">
-                           {product.image && (
-                             <img src={product.image} alt="" className="w-5 h-5 sm:w-6 sm:h-6 rounded-md object-cover shrink-0" />
-                           )}
-                           <span className="text-[11px] sm:text-xs font-medium text-foreground max-w-[90px] sm:max-w-[140px] truncate" title={product.name}>
-                             {product.name}
-                           </span>
-                           <div className="flex items-center gap-0.5 sm:gap-1 bg-muted/60 rounded-lg p-0.5 border border-border/40 shrink-0">
-                             <button
-                               type="button"
-                               onClick={() => setProductQuantities(prev => ({ ...prev, [key]: Math.max(1, (prev[key] || defaultProductQuantity) - 1) }))}
-                               className="w-5 h-5 flex items-center justify-center rounded text-xs font-bold hover:bg-white dark:hover:bg-white/10 active:scale-90"
-                             >
-                               -
-                             </button>
-                             <input
-                               type="number"
-                               min={1}
-                               value={currentQty}
-                               onChange={(e) => {
-                                 const val = Math.max(1, parseInt(e.target.value) || 1);
-                                 setProductQuantities(prev => ({ ...prev, [key]: val }));
-                               }}
-                               className="w-7 text-center text-xs font-bold bg-transparent outline-none border-none p-0"
-                             />
-                             <button
-                               type="button"
-                               onClick={() => setProductQuantities(prev => ({ ...prev, [key]: (prev[key] || defaultProductQuantity) + 1 }))}
-                               className="w-5 h-5 flex items-center justify-center rounded text-xs font-bold hover:bg-white dark:hover:bg-white/10 active:scale-90"
-                             >
-                               +
-                             </button>
-                           </div>
-                         </div>
-                       );
-                     })}
-                   </div>
-                 </div>
-               )}
-
-               {/* 移动端顶部信息栏 (桌面端隐藏) */}
-               <div className="flex sm:hidden items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-border/40 text-xs">
-                 <div className="font-medium text-muted-foreground whitespace-nowrap">
-                   已选 <span className="text-foreground font-bold">{tempSelectedIds.length}</span> 项
-                 </div>
-                 <div className="flex items-center gap-2">
-                   {!localSingleSelect && (
-                     <button
-                       type="button"
-                       onClick={handleToggleSelectAll}
-                       disabled={selectableProducts.length === 0 || isSelectingAll}
-                       className="px-3 py-1 rounded-full font-medium text-muted-foreground hover:bg-black/5 hover:text-foreground active:scale-95 disabled:opacity-40 whitespace-nowrap dark:hover:bg-white/10"
-                     >
-                       {isSelectingAll ? "全选中..." : allFilteredSelected ? "取消全选" : "全选"}
-                     </button>
-                   )}
-                   <button 
-                     type="button"
-                     onClick={onClose} 
-                     className="px-3 py-1 rounded-full font-medium text-muted-foreground hover:bg-black/5 hover:text-foreground active:scale-95 whitespace-nowrap dark:hover:bg-white/10"
-                   >
-                     取消
-                   </button>
-                 </div>
-               </div>
-
-               {/* 按钮操作区 */}
-               <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full">
-                 {/* 桌面端已选计数 */}
-                 <div className="hidden sm:block text-xs sm:text-sm font-medium text-muted-foreground mr-2 whitespace-nowrap">
-                   已选 <span className="text-foreground font-bold">{tempSelectedIds.length}</span> 项
-                 </div>
-
-                 {/* 桌面端取消与全选按钮 */}
-                 <div className="hidden sm:flex items-center gap-2">
-                   <button 
-                     type="button"
-                     onClick={onClose} 
-                     className="rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-muted-foreground hover:bg-black/5 hover:text-foreground transition-all active:scale-95 whitespace-nowrap dark:hover:bg-white/10"
-                   >
-                     取消
-                   </button>
-                   {!localSingleSelect && (
-                     <button
-                       type="button"
-                       onClick={handleToggleSelectAll}
-                       disabled={selectableProducts.length === 0 || isSelectingAll}
-                       className="rounded-full px-4 py-2 text-xs sm:text-sm font-bold text-muted-foreground transition-all hover:bg-black/5 hover:text-foreground active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap dark:hover:bg-white/10"
-                     >
-                       {isSelectingAll ? "全选中..." : allFilteredSelected ? "取消全选" : "全选"}
-                     </button>
-                   )}
-                 </div>
-
-                 {/* 主操作按钮：无需出库与确认 */}
-                 <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
-                    {onClear ? (
-                      <button
-                        type="button"
-                        onClick={onClear}
-                        className="flex-1 sm:flex-initial rounded-full px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/18 border border-rose-500/25 transition-all active:scale-95 whitespace-nowrap text-center"
-                      >
-                        {clearLabel || "无需出库 / 解除绑定"}
-                      </button>
-                    ) : null}
-                    <button 
-                      type="button"
-                      onClick={handleConfirm}
-                      disabled={tempSelectedIds.length === 0}
-                      className={cn(
-                        "flex-1 sm:flex-initial px-6 sm:px-8 py-2 rounded-full text-xs sm:text-sm font-bold transition-all whitespace-nowrap text-center active:scale-[0.98]",
-                        tempSelectedIds.length > 0
-                          ? "bg-foreground text-background hover:opacity-90 dark:bg-white dark:text-black shadow-sm cursor-pointer"
-                          : "bg-black/6 dark:bg-white/10 text-muted-foreground/45 cursor-not-allowed shadow-none"
-                      )}
-                    >
-                      {confirmLabel || "确认添加"}
-                    </button>
-                 </div>
-               </div>
+        {/* 顶栏 */}
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-4 py-3.5 sm:px-6 sm:py-4 shrink-0 dark:border-white/[0.07]">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+              <Package size={17} />
+            </span>
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="truncate text-base font-black tracking-tight text-foreground sm:text-lg">
+                {title}
+              </h2>
+              {hasResultCount ? (
+                <span className="shrink-0 rounded-full bg-black/[0.045] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground dark:bg-white/[0.07]">
+                  {filteredProducts.length}
+                  {hasMore ? "+" : ""}
+                </span>
+              ) : null}
             </div>
           </div>
-        </>,
-        document.body
-      );
+
+          <div className="flex shrink-0 items-center gap-2.5">
+            {shouldShowLibraryTabs ? renderLibraryTabs("hidden md:inline-flex") : null}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="关闭弹窗"
+              className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* 内容区 */}
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3.5 sm:p-5">
+          {headerBanner}
+
+          {shouldShowLibraryTabs ? (
+            <div className="shrink-0 md:hidden">{renderLibraryTabs("w-fit")}</div>
+          ) : null}
+
+          {/* 搜索与筛选工具栏 */}
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-2.5 shrink-0">
+            <div className="group relative w-full min-w-0 sm:w-auto sm:flex-1">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-foreground"
+                size={15}
+              />
+              <input
+                type="text"
+                placeholder="搜索商品名称或编号..."
+                aria-label="搜索商品名称或编号"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-10 w-full min-w-0 rounded-full border border-black/10 bg-black/[0.02] pl-9.5 pr-9 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-foreground/30 focus:bg-white dark:border-white/12 dark:bg-white/[0.04] dark:focus:border-white/25 dark:focus:bg-[#0d121c]"
+              />
+              {searchQuery && !isLoading && !isSearching ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-muted-foreground/70 transition-colors hover:bg-black/[0.05] hover:text-foreground dark:hover:bg-white/10"
+                  title="清空搜索"
+                  aria-label="清空搜索"
+                >
+                  <X size={13} />
+                </button>
+              ) : null}
+              {(isLoading || isSearching) && products.length > 0 ? (
+                <Loader2 className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+              ) : null}
+            </div>
+
+            {shouldShowCategoryFilter ? (
+              <div className="min-w-0 flex-1 sm:w-38 sm:flex-none">
+                <CustomSelect
+                  options={allCategoryOptions}
+                  value={selectedCategoryName}
+                  onChange={setSelectedCategoryName}
+                  placeholder="筛选分类"
+                  triggerClassName="h-10 rounded-full border border-black/10 bg-black/[0.02] px-3.5 text-xs font-semibold text-foreground shadow-none outline-none transition-colors hover:border-black/20 dark:border-white/12 dark:bg-white/[0.04] dark:hover:border-white/20"
+                />
+              </div>
+            ) : null}
+
+            {showSortSelector ? (
+              <div className="min-w-0 flex-1 sm:w-38 sm:flex-none">
+                <CustomSelect
+                  options={sortOptions}
+                  value={sortBy}
+                  onChange={handleSortChange}
+                  searchable={false}
+                  placeholder="排序方式"
+                  triggerClassName="h-10 rounded-full border border-black/10 bg-black/[0.02] px-3.5 text-xs font-semibold text-foreground shadow-none outline-none transition-colors hover:border-black/20 dark:border-white/12 dark:bg-white/[0.04] dark:hover:border-white/20"
+                />
+              </div>
+            ) : null}
+
+            {!imageOnly ? (
+              <div className="inline-flex h-10 shrink-0 items-center rounded-full border border-black/8 bg-black/[0.03] p-1 dark:border-white/10 dark:bg-white/[0.04]">
+                <button
+                  type="button"
+                  onClick={() => handleViewModeChange("list")}
+                  title="列表视图"
+                  className={cn(
+                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-bold transition-colors sm:px-3",
+                    !isGridView
+                      ? "bg-white text-foreground shadow-xs dark:bg-white/[0.14] dark:text-white"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <List size={14} />
+                  <span className="hidden sm:inline">列表</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleViewModeChange("grid")}
+                  title="大图网格"
+                  className={cn(
+                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-bold transition-colors sm:px-3",
+                    isGridView
+                      ? "bg-white text-foreground shadow-xs dark:bg-white/[0.14] dark:text-white"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <LayoutGrid size={14} />
+                  <span className="hidden sm:inline">大图</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          {allowMultipleToggle ? (
+            <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-black/[0.06] bg-black/[0.02] px-3.5 py-2 dark:border-white/[0.07] dark:bg-white/[0.03]">
+              <div className="flex items-center gap-2 text-left">
+                <span className="text-xs font-bold text-foreground">组合匹配</span>
+                <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                  勾选多件合并绑定（如礼盒套装）
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {!localSingleSelect ? (
+                  <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                    多选已开启
+                  </span>
+                ) : null}
+                <label className="relative inline-flex shrink-0 cursor-pointer select-none items-center">
+                  <input
+                    type="checkbox"
+                    checked={!localSingleSelect}
+                    onChange={(e) => {
+                      const isMultiple = e.target.checked;
+                      setLocalSingleSelect(!isMultiple);
+                      setShowUnselectedOnly(disableAlreadySelected && isMultiple);
+                    }}
+                    className="peer sr-only"
+                  />
+                  <div className="peer relative flex h-6 w-11 items-center rounded-full bg-zinc-200 px-[2px] transition-colors peer-checked:bg-emerald-500 peer-focus:outline-none dark:bg-zinc-700 dark:peer-checked:bg-emerald-600">
+                    <div
+                      className={cn(
+                        "h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200",
+                        !localSingleSelect ? "translate-x-5" : "translate-x-0"
+                      )}
+                    />
+                  </div>
+                </label>
+              </div>
+            </div>
+          ) : null}
+
+          {/* 商品列表滚动体 */}
+          <div className="relative min-h-0 flex-1 overflow-y-auto no-scrollbar sm:min-h-[200px]">
+            {showInitialSkeleton && products.length === 0 ? (
+              <div
+                className={cn(
+                  isGridView
+                    ? "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5"
+                    : "space-y-2"
+                )}
+              >
+                {[...Array(10)].map((_, i) => (
+                  <ProductSkeleton key={i} imageOnly={isGridView} />
+                ))}
+              </div>
+            ) : (
+              <div
+                className={cn(
+                  isGridView
+                    ? "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5"
+                    : "space-y-2"
+                )}
+              >
+                {displayedProducts.map((product: Product) => {
+                  const selectionKey = getSelectionKey(product);
+                  const isSelected = tempSelectedIds.includes(selectionKey);
+                  const isAlreadySelected = disableAlreadySelected && selectedIds.includes(selectionKey);
+                  const displaySku = getDisplaySku(product);
+                  const categoryName = getProductCategoryName(product);
+                  const formattedPrice =
+                    showPrice && !minimalView ? formatPrice(product.costPrice) : "";
+                  const hasGridMeta = Boolean(
+                    (showSku && displaySku) ||
+                      (showCategory && categoryName) ||
+                      (showStock && typeof product.stock === "number" && product.stock > 0) ||
+                      formattedPrice
+                  );
+
+                  return (
+                    <button
+                      key={product.id}
+                      type="button"
+                      onClick={() => toggleProduct(product)}
+                      disabled={isAlreadySelected}
+                      className={cn(
+                        isGridView
+                          ? "group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white text-left transition-colors dark:bg-[#171d2b]"
+                          : "group relative flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-2xl border bg-white px-3 py-2 text-left transition-colors dark:bg-[#171d2b]",
+                        isSelected
+                          ? "border-foreground ring-1 ring-inset ring-foreground/20 bg-black/[0.025] dark:border-white/85 dark:bg-[#1d2538] dark:ring-white/25"
+                          : isAlreadySelected
+                            ? "cursor-not-allowed border-emerald-500/25 bg-emerald-500/[0.04] opacity-70"
+                            : "border-black/[0.07] hover:border-black/22 dark:border-white/[0.08] dark:hover:border-white/22"
+                      )}
+                    >
+                      <ProductSelectionIndicator
+                        selected={isSelected}
+                        alreadySelected={isAlreadySelected}
+                        className={cn(
+                          isGridView ? "absolute right-2 top-2 z-10" : "order-last ml-1",
+                          !isSelected &&
+                            !isAlreadySelected &&
+                            isGridView &&
+                            "border-white/75 bg-black/45 text-transparent opacity-0 group-hover:opacity-100"
+                        )}
+                      />
+
+                      <ProductSelectionThumbnail
+                        image={product.image}
+                        name={product.name}
+                        grid={isGridView}
+                      />
+
+                      {!imageOnly ? (
+                        isGridView ? (
+                          <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-2.5">
+                            {isAlreadySelected ? (
+                              <span className="inline-flex w-fit rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-px text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                {selectedBadgeLabel}
+                              </span>
+                            ) : null}
+                            <span
+                              title={product.name}
+                              className="line-clamp-2 text-[12px] font-bold leading-[1.38] text-foreground"
+                            >
+                              {product.name}
+                            </span>
+                            {hasGridMeta ? (
+                              <div className="mt-auto flex flex-wrap items-center gap-1 pt-0.5">
+                                {showSku && displaySku ? (
+                                  <span className="max-w-full truncate rounded-md bg-black/[0.045] px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-foreground/80 dark:bg-white/[0.08] dark:text-zinc-200">
+                                    {displaySku}
+                                  </span>
+                                ) : null}
+                                {showCategory && categoryName ? (
+                                  <span className="max-w-full truncate rounded-md bg-black/[0.035] px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground dark:bg-white/[0.055]">
+                                    {categoryName}
+                                  </span>
+                                ) : null}
+                                {showStock && typeof product.stock === "number" && product.stock > 0 ? (
+                                  <span className="shrink-0 rounded-full bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                                    库存 {product.stock}
+                                  </span>
+                                ) : null}
+                                {formattedPrice ? (
+                                  <span className="ml-auto shrink-0 font-mono text-[11px] font-bold tabular-nums text-foreground">
+                                    {formattedPrice}
+                                  </span>
+                                ) : null}
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <span
+                                  title={product.name}
+                                  className="truncate text-[13px] font-bold leading-snug text-foreground"
+                                >
+                                  {product.name}
+                                </span>
+                                {isAlreadySelected ? (
+                                  <span className="shrink-0 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-px text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                    {selectedBadgeLabel}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                {showSku && displaySku ? (
+                                  <span className="shrink-0 rounded-md bg-black/[0.045] px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-foreground/80 dark:bg-white/[0.08] dark:text-zinc-200">
+                                    {displaySku}
+                                  </span>
+                                ) : null}
+                                {product.shopName ? (
+                                  <span className="shrink-0 rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/25 dark:bg-sky-500/15 dark:text-sky-300">
+                                    {product.shopName}
+                                  </span>
+                                ) : null}
+                                {showCategory && categoryName ? (
+                                  <span className="shrink-0 rounded-md bg-black/[0.035] px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground dark:bg-white/[0.055]">
+                                    {categoryName}
+                                  </span>
+                                ) : null}
+                                {showStock && typeof product.stock === "number" && product.stock > 0 ? (
+                                  <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                                    库存 {product.stock}
+                                  </span>
+                                ) : null}
+                                {!minimalView && product.remark ? (
+                                  <span className="flex min-w-0 max-w-[200px] items-center gap-1 truncate rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-400">
+                                    <span className="shrink-0 font-bold opacity-75">注:</span>
+                                    <span className="truncate">{product.remark}</span>
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                            {formattedPrice ? (
+                              <span className="shrink-0 font-mono text-[13px] font-bold tabular-nums text-foreground">
+                                {formattedPrice}
+                              </span>
+                            ) : null}
+                          </>
+                        )
+                      ) : (
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 via-black/40 to-transparent px-2.5 pb-2.5 pt-10 text-left">
+                          {isAlreadySelected ? (
+                            <div className="mb-1 inline-flex rounded-full border border-emerald-400/30 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                              {selectedBadgeLabel}
+                            </div>
+                          ) : null}
+                          <div className="line-clamp-2 text-xs font-bold leading-snug text-white">
+                            {product.name}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            {showSku && displaySku ? (
+                              <span className="inline-flex max-w-full items-center rounded-full bg-black/45 px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-white/90">
+                                {displaySku}
+                              </span>
+                            ) : null}
+                            {showStock && typeof product.stock === "number" && product.stock > 0 ? (
+                              <span className="inline-flex max-w-full items-center rounded-full bg-emerald-600/85 px-2 py-0.5 font-mono text-[10px] font-medium tabular-nums text-white">
+                                库存 {product.stock}
+                              </span>
+                            ) : null}
+                            {showCategory && categoryName ? (
+                              <span className="inline-flex max-w-full items-center rounded-full bg-white/15 px-2 py-0.5 text-[10px] text-white/80">
+                                {categoryName}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+
+                {filteredProducts.length === 0 &&
+                !showInitialSkeleton &&
+                !isLoading &&
+                !isSearching &&
+                !isNextPageLoading ? (
+                  <div className="col-span-full flex w-full flex-col items-center justify-center px-4 py-16 text-center">
+                    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-black/[0.07] bg-black/[0.025] text-muted-foreground/50 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                      <Package size={24} strokeWidth={1.5} />
+                    </div>
+                    <div className="mb-1 text-sm font-bold text-foreground">
+                      {emptyStateText || "未找到相关候选商品"}
+                    </div>
+                    <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
+                      {searchQuery
+                        ? "当前搜索条件下未匹配到商品，可尝试缩短关键词或清空搜索。"
+                        : effectiveAllowLibrarySwitch
+                          ? "当前商品库中暂无可用的商品数据。"
+                          : "当前范围内暂无可用的商品数据。"}
+                    </p>
+                    {searchQuery || selectedCategoryName !== "all" ? (
+                      <div className="mt-3 flex items-center gap-3">
+                        {searchQuery ? (
+                          <button
+                            type="button"
+                            onClick={() => setSearchQuery("")}
+                            className="cursor-pointer rounded-full border border-black/10 px-3.5 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.04] dark:border-white/12 dark:hover:bg-white/[0.08]"
+                          >
+                            清空搜索词
+                          </button>
+                        ) : null}
+                        {selectedCategoryName !== "all" ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCategoryName("all")}
+                            className="cursor-pointer rounded-full border border-black/10 px-3.5 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.04] dark:border-white/12 dark:hover:bg-white/[0.08]"
+                          >
+                            显示全部分类
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div
+                  ref={observerTarget}
+                  className={cn(
+                    "col-span-full flex items-center justify-center",
+                    showLoadMoreRow ? "h-12" : "h-1"
+                  )}
+                >
+                  {isNextPageLoading || (hasMoreLocal && !isLoading && !isSearching) ? (
+                    <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>加载更多...</span>
+                    </div>
+                  ) : hasMore && !isLoading && !isSearching ? (
+                    <div className="h-4 opacity-0" aria-hidden="true" />
+                  ) : null}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 固定底栏 */}
+        <div className="shrink-0 border-t border-black/[0.06] bg-black/[0.015] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6 sm:py-3.5 sm:pb-3.5">
+          {showPlatformSelector ? (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="shrink-0 text-[11.5px] font-bold text-muted-foreground">
+                添加到平台
+              </span>
+              <div className="inline-flex w-fit max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full border border-black/8 bg-black/[0.03] p-1 dark:border-white/10 dark:bg-white/[0.04]">
+                {PLATFORM_OPTIONS.map((p) => {
+                  const active = targetPlatform === p;
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setTargetPlatform(p)}
+                      className={cn(
+                        "inline-flex h-7.5 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors",
+                        active
+                          ? "bg-white text-foreground shadow-xs dark:bg-white/[0.14] dark:text-white"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <Image
+                        src={getPlatformIcon(p)}
+                        alt={p}
+                        width={14}
+                        height={14}
+                        unoptimized
+                        className="shrink-0 rounded-[3px] object-contain"
+                      />
+                      <span>{p}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {/* 数量与配比控制区 */}
+          {showQuantityControls && selectedProducts.length > 0 ? (
+            <div className="mb-3 shrink-0 rounded-2xl border border-amber-500/20 bg-amber-500/[0.07] p-2.5 dark:bg-amber-500/[0.08]">
+              <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-amber-800 dark:text-amber-300 sm:text-xs">
+                <span className="flex items-center gap-1.5">
+                  <span>已选配比数量</span>
+                  <span className="hidden font-normal text-muted-foreground sm:inline">
+                    （调整每件商品匹配数量）
+                  </span>
+                </span>
+                {selectedProducts.length > 1 ? (
+                  <span className="font-mono text-[10.5px] font-bold tabular-nums text-amber-700 dark:text-amber-400">
+                    共 {selectedProducts.length} 种
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex max-h-24 flex-wrap items-center gap-1.5 overflow-y-auto pr-0.5 sm:max-h-28 sm:gap-2">
+                {selectedProducts.map((product) => {
+                  const key = getSelectionKey(product);
+                  const currentQty = productQuantities[key] || defaultProductQuantity;
+                  return (
+                    <div
+                      key={key}
+                      className="flex items-center gap-1.5 rounded-full border border-black/8 bg-white py-1 pl-1.5 pr-1.5 dark:border-white/10 dark:bg-[#171d2b] sm:gap-2"
+                    >
+                      {product.image ? (
+                        <Image
+                          src={product.image}
+                          alt={product.name}
+                          width={22}
+                          height={22}
+                          unoptimized
+                          className="size-5.5 shrink-0 rounded-full object-cover"
+                        />
+                      ) : null}
+                      <span
+                        className="max-w-[88px] truncate text-[11px] font-semibold text-foreground sm:max-w-[140px] sm:text-xs"
+                        title={product.name}
+                      >
+                        {product.name}
+                      </span>
+                      <div className="inline-flex shrink-0 items-center rounded-full border border-black/8 bg-black/[0.025] px-0.5 dark:border-white/10 dark:bg-white/[0.05]">
+                        <button
+                          type="button"
+                          aria-label="减少数量"
+                          onClick={() =>
+                            setProductQuantities((prev) => ({
+                              ...prev,
+                              [key]: Math.max(1, (prev[key] || defaultProductQuantity) - 1),
+                            }))
+                          }
+                          className="inline-flex size-5.5 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground dark:hover:bg-white/10"
+                        >
+                          <Minus size={10} />
+                        </button>
+                        <input
+                          type="number"
+                          min={1}
+                          value={currentQty}
+                          onChange={(e) => {
+                            const val = Math.max(1, parseInt(e.target.value, 10) || 1);
+                            setProductQuantities((prev) => ({ ...prev, [key]: val }));
+                          }}
+                          className="w-7 border-none bg-transparent p-0 text-center font-mono text-xs font-bold tabular-nums text-foreground outline-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                        <button
+                          type="button"
+                          aria-label="增加数量"
+                          onClick={() =>
+                            setProductQuantities((prev) => ({
+                              ...prev,
+                              [key]: (prev[key] || defaultProductQuantity) + 1,
+                            }))
+                          }
+                          className="inline-flex size-5.5 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground dark:hover:bg-white/10"
+                        >
+                          <Plus size={10} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {/* 移动端信息行 */}
+          <div className="mb-2.5 flex items-center justify-between gap-2 text-xs sm:hidden">
+            <div className="flex items-center gap-2 whitespace-nowrap text-muted-foreground">
+              <span>
+                已选{" "}
+                <span className="font-mono font-bold tabular-nums text-foreground">
+                  {tempSelectedIds.length}
+                </span>{" "}
+                项
+              </span>
+              {!localSingleSelect && tempSelectedIds.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={handleClearTempSelection}
+                  className="cursor-pointer text-[11px] font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  清空
+                </button>
+              ) : null}
+            </div>
+            {!localSingleSelect ? (
+              <button
+                type="button"
+                onClick={handleToggleSelectAll}
+                disabled={selectableProducts.length === 0 || isSelectingAll}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-black/10 bg-white px-3 py-1 text-[11.5px] font-bold text-foreground transition-colors hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/12 dark:bg-white/[0.05] dark:hover:bg-white/[0.09]"
+              >
+                {allFilteredSelected ? <CheckSquare size={12.5} /> : <Square size={12.5} />}
+                <span>
+                  {isSelectingAll ? "全选中..." : allFilteredSelected ? "取消全选" : "全选"}
+                </span>
+              </button>
+            ) : null}
+          </div>
+
+          {/* 操作栏：桌面左右分区 / 移动底行 */}
+          <div className="flex w-full items-center justify-between gap-2.5">
+            {/* 桌面端左侧：全选 + 已选计数 + 清空 */}
+            <div className="hidden items-center gap-3 sm:flex">
+              {!localSingleSelect ? (
+                <button
+                  type="button"
+                  onClick={handleToggleSelectAll}
+                  disabled={selectableProducts.length === 0 || isSelectingAll}
+                  className="inline-flex h-9.5 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-white px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                >
+                  {allFilteredSelected ? <CheckSquare size={13.5} /> : <Square size={13.5} />}
+                  <span>
+                    {isSelectingAll ? "全选中..." : allFilteredSelected ? "取消全选" : "全选"}
+                  </span>
+                </button>
+              ) : null}
+              <div className="flex items-center gap-2 whitespace-nowrap text-xs font-medium text-muted-foreground">
+                <span>
+                  已选{" "}
+                  <strong className="font-mono text-[13px] font-black tabular-nums text-foreground">
+                    {tempSelectedIds.length}
+                  </strong>{" "}
+                  项
+                </span>
+                {!localSingleSelect && tempSelectedIds.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={handleClearTempSelection}
+                    className="cursor-pointer text-xs font-semibold text-muted-foreground/80 transition-colors hover:text-foreground"
+                  >
+                    清空
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {/* 右侧主次按钮（移动端撑满底行） */}
+            <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+              {onClear ? (
+                <button
+                  type="button"
+                  onClick={onClear}
+                  className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-rose-500/25 bg-rose-500/10 px-4 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/16 dark:text-rose-400 sm:flex-initial sm:px-5"
+                >
+                  {clearLabel || "无需出库 / 解除绑定"}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] sm:flex-initial"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirm}
+                disabled={tempSelectedIds.length === 0}
+                className={cn(
+                  "inline-flex h-10 flex-[1.5] items-center justify-center whitespace-nowrap rounded-full px-6 text-xs font-black transition-opacity active:scale-[0.98] sm:flex-initial sm:px-7",
+                  tempSelectedIds.length > 0
+                    ? "cursor-pointer bg-foreground text-background shadow-sm hover:opacity-90 dark:bg-white dark:text-black"
+                    : "cursor-not-allowed bg-black/[0.06] text-muted-foreground/45 dark:bg-white/[0.08]"
+                )}
+              >
+                {confirmLabel || "确认添加"}
+                {tempSelectedIds.length > 0 ? (
+                  <span className="ml-1 font-mono tabular-nums">({tempSelectedIds.length})</span>
+                ) : null}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>,
+    document.body
+  );
 }

@@ -1,15 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { Loader2, LockKeyhole, LockKeyholeOpen, ShieldAlert, ShieldCheck } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Loader2, LockKeyhole, LockKeyholeOpen, ShieldAlert, ShieldCheck, Wifi, WifiOff } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useToast } from "@/components/ui/Toast";
 import type { TTLockLockDetail } from "@/lib/types";
 
 function ScanUnlockInner() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const { showToast } = useToast();
   const { theme, setTheme } = useTheme();
   const lockIdParam = searchParams.get("lockId");
@@ -54,8 +53,11 @@ function ScanUnlockInner() {
 
     const loadDetail = async () => {
       try {
-        const response = await fetch(`/api/ttlock/locks/${lockId}/public-detail?token=${encodeURIComponent(token)}`, { cache: "no-store" });
-        const data = await response.json() as { lock?: TTLockLockDetail; error?: string };
+        const response = await fetch(
+          `/api/ttlock/locks/${lockId}/public-detail?token=${encodeURIComponent(token)}`,
+          { cache: "no-store" }
+        );
+        const data = (await response.json()) as { lock?: TTLockLockDetail; error?: string };
         if (!response.ok) {
           throw new Error(data?.error || "加载安全直达页失败");
         }
@@ -80,16 +82,19 @@ function ScanUnlockInner() {
     }
     setIsUnlocking(true);
     try {
-      const response = await fetch(`/api/ttlock/locks/${lockId}/public-unlock?token=${encodeURIComponent(token)}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          verificationCode: normalizedCode,
-        }),
-      });
-      const data = await response.json() as { error?: string };
+      const response = await fetch(
+        `/api/ttlock/locks/${lockId}/public-unlock?token=${encodeURIComponent(token)}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            verificationCode: normalizedCode,
+          }),
+        }
+      );
+      const data = (await response.json()) as { error?: string };
       if (!response.ok) {
         throw new Error(data?.error || "开锁失败");
       }
@@ -103,61 +108,80 @@ function ScanUnlockInner() {
     }
   };
 
-  // 1. Loading
   if (isLoading) {
     return (
-      <div className="flex h-[80dvh] flex-col items-center justify-center text-slate-100 p-6">
-        <Loader2 size={32} className="text-rose-500" />
-        <span className="mt-4 text-sm text-slate-400">正在建立安全通道...</span>
+      <div className="flex min-h-[85dvh] flex-col items-center justify-center bg-white p-6 text-slate-900 dark:bg-[#0b0f19] dark:text-slate-100">
+        <Loader2 size={30} className="animate-spin text-sky-500" />
+        <span className="mt-4 text-sm font-medium text-slate-500 dark:text-slate-400">
+          正在建立安全通道...
+        </span>
       </div>
     );
   }
 
-  // 2. Error View (Token verification failed or lock not found)
   if (errorMsg || !lock) {
     return (
-      <div className="flex h-[80dvh] flex-col items-center justify-center text-slate-100 p-6 text-center">
-        <div className="rounded-full bg-red-500/10 border border-red-500/20 p-4">
-          <ShieldAlert size={36} className="text-red-500" />
+      <div className="flex min-h-[85dvh] flex-col items-center justify-center bg-white p-6 text-center text-slate-900 dark:bg-[#0b0f19] dark:text-slate-100">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-rose-500/20 bg-rose-500/10 text-rose-500">
+          <ShieldAlert size={32} />
         </div>
-        <h1 className="mt-4 text-xl font-bold">安全校验失败</h1>
-        <p className="mt-2 text-xs text-slate-400 max-w-xs">
+        <h1 className="mt-4 text-xl font-black tracking-tight">安全校验失败</h1>
+        <p className="mt-2 max-w-xs text-xs leading-5 text-slate-500 dark:text-slate-400">
           {errorMsg || "无法识别此二维码链接，或开锁授权已失效。"}
         </p>
-        <p className="text-[10px] text-slate-600 mt-4 max-w-xs">
-          为了安全起见，非系统生成的合法二维码将无法访问此页面，请联系管理员重新获取。
+        <p className="mt-4 max-w-xs text-[11px] leading-5 text-slate-400 dark:text-slate-500">
+          非系统生成的合法二维码无法访问此页面，请联系商家重新获取。
         </p>
       </div>
     );
   }
 
-  // 3. Success/Normal View
-  const isOnline = !!lock.hasGateway || lock.isOnline === true;
+  const isOnline = Boolean(lock.hasGateway) || lock.isOnline === true;
   const normalizedVerificationCode = verificationCode.replace(/\D/g, "").slice(-4);
   const hasValidVerificationCode = normalizedVerificationCode.length === 4;
 
   return (
-    <div className="flex min-h-[85dvh] flex-col justify-between bg-white p-4 text-slate-900 dark:bg-[linear-gradient(180deg,#0f172a_0%,#111827_100%)] dark:text-slate-100 sm:p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-200/80 pb-4 dark:border-slate-800/80">
+    <div className="flex min-h-[85dvh] flex-col justify-between bg-white p-4 text-slate-900 dark:bg-[#0b0f19] dark:text-slate-100 sm:p-6">
+      {/* 顶栏 */}
+      <div className="mx-auto flex w-full max-w-sm items-center justify-between border-b border-black/[0.06] pb-3.5 dark:border-white/[0.08]">
         <div className="flex items-center gap-2">
-          <ShieldCheck size={18} className="text-rose-500" />
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">扫码远程快捷开锁</span>
+          <ShieldCheck size={17} className="text-emerald-600 dark:text-emerald-400" />
+          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+            扫码安全远程开锁
+          </span>
         </div>
+        <span
+          className={
+            isOnline
+              ? "inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400"
+              : "inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-400"
+          }
+        >
+          {isOnline ? <Wifi size={11} /> : <WifiOff size={11} />}
+          <span>{isOnline ? "设备在线" : "设备离线"}</span>
+        </span>
       </div>
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col items-center justify-center my-8 text-center max-w-sm mx-auto w-full">
-        <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white">扫码开锁</h1>
-        <div className="mt-4 w-full rounded-2xl border border-rose-200/80 bg-rose-50 px-4 py-3 text-left shadow-sm dark:border-rose-500/20 dark:bg-rose-500/10">
-          <div className="text-[11px] font-black uppercase tracking-[0.16em] text-rose-700 dark:text-rose-300">开锁前验证</div>
-          <p className="mt-1.5 text-base font-black leading-7 text-rose-900 dark:text-rose-50 sm:text-lg">
-            请输入
-            <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-amber-950 dark:bg-amber-300 dark:text-amber-950">
+      {/* 主操作区 */}
+      <div className="mx-auto my-8 flex w-full max-w-sm flex-1 flex-col items-center justify-center text-center">
+        <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+          扫码开锁
+        </h1>
+        {lock.lockAlias || lock.lockName ? (
+          <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+            {lock.lockAlias || lock.lockName}
+          </p>
+        ) : null}
+
+        <div className="mt-5 w-full rounded-2xl border border-rose-500/20 bg-rose-500/[0.07] px-4 py-3.5 text-left">
+          <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">开锁前身份验证</div>
+          <p className="mt-1.5 text-[15px] font-black leading-7 text-rose-950 dark:text-rose-50 sm:text-base">
+            请输入{" "}
+            <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-amber-950">
               订单号后四位
-            </span>
-            <span className="px-1 text-rose-500 dark:text-rose-300">或者</span>
-            <span className="rounded-md bg-yellow-300 px-1.5 py-0.5 text-yellow-950 dark:bg-yellow-300 dark:text-yellow-950">
+            </span>{" "}
+            或{" "}
+            <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-amber-950">
               顾客手机后四位
             </span>
           </p>
@@ -170,51 +194,56 @@ function ScanUnlockInner() {
           onChange={(event) => {
             setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 4));
           }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && isOnline && hasValidVerificationCode && !isUnlocking) {
+              void handleUnlock();
+            }
+          }}
           placeholder="请输入 4 位数字"
-          className="mt-6 h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-center text-lg font-black tracking-[0.35em] text-slate-900 shadow-sm outline-none transition focus:border-rose-500/40 focus:ring-2 focus:ring-rose-500/15 dark:border-white/10 dark:bg-slate-950/40 dark:text-white"
+          className="mt-5 h-13 w-full rounded-2xl border border-black/12 bg-black/[0.02] px-4 text-center font-mono text-xl font-black tracking-[0.4em] text-slate-900 outline-none transition-colors placeholder:font-sans placeholder:text-sm placeholder:font-medium placeholder:tracking-normal focus:border-rose-500/50 focus:bg-white dark:border-white/12 dark:bg-[#111622] dark:text-white dark:focus:bg-[#151c2b]"
         />
 
-        <div className="mt-8 flex flex-col items-center justify-center w-full">
+        <div className="mt-8 flex w-full flex-col items-center justify-center">
           <button
             type="button"
-            onClick={handleUnlock}
+            onClick={() => void handleUnlock()}
             disabled={isUnlocking || !isOnline || !hasValidVerificationCode}
-            className={`w-36 h-36 rounded-full flex flex-col items-center justify-center transition-all duration-300 relative cursor-pointer ${
+            className={`relative flex h-36 w-36 flex-col items-center justify-center rounded-full transition-colors ${
               unlockSuccess
-                ? "bg-emerald-600 text-white shadow-lg shadow-emerald-600/30"
+                ? "bg-emerald-600 text-white shadow-lg shadow-emerald-600/25"
                 : !isOnline || !hasValidVerificationCode
-                ? "cursor-not-allowed border border-slate-300 bg-slate-200 text-slate-500 dark:border-slate-700/50 dark:bg-slate-800 dark:text-slate-500"
-                : "bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/25 hover:shadow-rose-600/40 active:scale-95"
-             }`}
-           >
+                  ? "cursor-not-allowed border border-black/10 bg-black/[0.04] text-slate-400 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-500"
+                  : "cursor-pointer bg-rose-600 text-white shadow-lg shadow-rose-600/25 hover:bg-rose-500"
+            }`}
+          >
             {isUnlocking ? (
-              <Loader2 size={36} />
+              <Loader2 size={36} className="animate-spin" />
             ) : unlockSuccess ? (
               <LockKeyholeOpen size={36} />
             ) : (
               <LockKeyhole size={36} />
             )}
-            
+
             <span className="mt-2 text-sm font-black">
               {isUnlocking
                 ? "开锁中..."
                 : unlockSuccess
-                ? "已成功开锁"
-                : !isOnline
-                ? "设备已离线"
-                : !hasValidVerificationCode
-                ? "先输入后四位"
-                : "验证并开锁"}
+                  ? "已成功开锁"
+                  : !isOnline
+                    ? "设备已离线"
+                    : !hasValidVerificationCode
+                      ? "先输入后四位"
+                      : "验证并开锁"}
             </span>
           </button>
-          
+
           {!isOnline ? (
-            <p className="mt-6 rounded-xl border border-red-500/15 bg-red-50 px-4 py-3 text-sm font-semibold leading-6 text-red-700 dark:bg-red-500/10 dark:text-red-300">
-              警告：当前门锁已离线，无法通过云端远程开启。请前往门前使用本地蓝牙或物理钥匙。
+            <p className="mt-6 w-full rounded-2xl border border-rose-500/20 bg-rose-500/[0.07] px-4 py-3 text-xs font-semibold leading-5 text-rose-700 dark:text-rose-300">
+              当前门锁已离线，无法通过云端远程开启，请联系商家或使用现场方式开门。
             </p>
           ) : !hasValidVerificationCode ? (
-            <p className="mt-6 rounded-xl border border-amber-500/15 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-              请输入 4 位校验码后再执行开锁
+            <p className="mt-6 w-full rounded-2xl border border-amber-500/20 bg-amber-500/[0.08] px-4 py-3 text-xs font-semibold leading-5 text-amber-800 dark:text-amber-300">
+              输入上方 4 位数字后即可点击开锁按钮
             </p>
           ) : null}
         </div>
@@ -223,7 +252,6 @@ function ScanUnlockInner() {
           如果还是打不开，请直接联系商家处理
         </p>
       </div>
-
     </div>
   );
 }
@@ -231,12 +259,14 @@ function ScanUnlockInner() {
 export default function ScanUnlockPage() {
   return (
     <Suspense
-        fallback={
-          <div className="flex h-[80dvh] flex-col items-center justify-center text-slate-100 p-6">
-            <Loader2 size={32} className="text-rose-500" />
-            <span className="mt-4 text-sm text-slate-400">正在初始化页面...</span>
-          </div>
-        }
+      fallback={
+        <div className="flex min-h-[85dvh] flex-col items-center justify-center bg-white p-6 text-slate-900 dark:bg-[#0b0f19] dark:text-slate-100">
+          <Loader2 size={30} className="animate-spin text-sky-500" />
+          <span className="mt-4 text-sm font-medium text-slate-500 dark:text-slate-400">
+            正在初始化页面...
+          </span>
+        </div>
+      }
     >
       <ScanUnlockInner />
     </Suspense>

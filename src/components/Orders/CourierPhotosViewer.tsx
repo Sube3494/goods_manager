@@ -77,7 +77,7 @@ export function CourierPhotoLightbox({
       role="dialog"
       aria-modal="true"
       aria-label="查看照片预览"
-      className="fixed inset-0 z-[999999] flex flex-col items-center justify-center bg-black/90 backdrop-blur-md select-none transition-all animate-in fade-in duration-200"
+      className="fixed inset-0 z-[999999] flex flex-col items-center justify-center bg-black/90 select-none animate-in fade-in duration-150"
       onClick={onClose}
     >
       {/* 顶部控制栏 */}
@@ -139,7 +139,7 @@ export function CourierPhotoLightbox({
             <button
               type="button"
               onClick={() => setCurrentIndex((prev) => (prev > 0 ? prev - 1 : photos.length - 1))}
-              className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white/90 hover:bg-black/80 hover:text-white backdrop-blur transition-all"
+              className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white/90 hover:bg-black/85 hover:text-white transition-colors"
               title="上一张 (←)"
             >
               <ChevronLeft size={22} />
@@ -147,7 +147,7 @@ export function CourierPhotoLightbox({
             <button
               type="button"
               onClick={() => setCurrentIndex((prev) => (prev < photos.length - 1 ? prev + 1 : 0))}
-              className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white/90 hover:bg-black/80 hover:text-white backdrop-blur transition-all"
+              className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white/90 hover:bg-black/85 hover:text-white transition-colors"
               title="下一张 (→)"
             >
               <ChevronRight size={22} />
@@ -162,7 +162,7 @@ export function CourierPhotoLightbox({
           className="absolute bottom-3 left-0 right-0 z-20 flex justify-center gap-2 px-4 py-2"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex max-w-full items-center gap-2 overflow-x-auto rounded-xl bg-black/60 p-1.5 backdrop-blur-md">
+          <div className="flex max-w-full items-center gap-2 overflow-x-auto rounded-xl bg-black/75 p-1.5">
             {photos.map((p, idx) => (
               <button
                 key={idx}
@@ -325,7 +325,7 @@ export function CourierPhotosViewer({
 
               {/* 标签 */}
               <div
-                className={`absolute bottom-0 inset-x-0 py-0.5 text-center text-[10px] font-medium text-white shadow-xs backdrop-blur-xs ${
+                className={`absolute bottom-0 inset-x-0 py-0.5 text-center text-[10px] font-medium text-white shadow-xs ${
                   item.type === "pickup" ? "bg-emerald-600/85" : "bg-blue-600/85"
                 }`}
               >

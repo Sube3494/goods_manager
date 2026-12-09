@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { X, Check, FileText, ShoppingBag, Store } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useState } from "react";
+import Image from "next/image";
 import { createPortal } from "react-dom";
-import { cn } from "@/lib/utils";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, FileText, PenSquare, ShoppingBag, Store, X } from "lucide-react";
+import { cn, getPlatformMeta } from "@/lib/utils";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 
 interface BatchEditOrderModalProps {
@@ -15,12 +16,18 @@ interface BatchEditOrderModalProps {
   shopOptions: string[];
 }
 
-const BatchEditOrderForm = ({
+const PLATFORMS = ["美团", "淘宝", "京东", "抖店"] as const;
+
+function getPlatformIcon(platform: string): string {
+  return getPlatformMeta(platform)?.iconSrc || "/platform/其他.svg";
+}
+
+function BatchEditOrderForm({
   onClose,
   onConfirm,
   selectedCount,
-  shopOptions
-}: Omit<BatchEditOrderModalProps, "isOpen">) => {
+  shopOptions,
+}: Omit<BatchEditOrderModalProps, "isOpen">) {
   const [commission, setCommission] = useState<string>("");
   const [note, setNote] = useState<string>("");
   const [type, setType] = useState<string>("");
@@ -29,11 +36,16 @@ const BatchEditOrderForm = ({
 
   useEffect(() => {
     const originalStyle = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = originalStyle;
+      window.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [onClose]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,135 +53,159 @@ const BatchEditOrderForm = ({
     if (commission.trim() !== "") {
       data.commission = Number(commission);
     }
-    
     if (type !== "") {
       data.type = type;
     }
-
     if (shopName !== "") {
-        data.shopName = shopName;
+      data.shopName = shopName;
     }
-    
     if (clearNote) {
       data.note = "";
     } else if (note.trim() !== "") {
       data.note = note.trim();
     }
-    
+
     onConfirm(data);
     onClose();
   };
 
+  const hasChanges =
+    commission.trim() !== "" || note.trim() !== "" || clearNote || type !== "" || shopName !== "";
+
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.95, y: 20 }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="批量修改刷单订单"
+      initial={{ opacity: 0, scale: 0.97, y: 10 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95, y: 20 }}
-      className="relative w-full max-w-md overflow-hidden rounded-3xl border border-white/10 shadow-2xl bg-white dark:bg-gray-900/70 backdrop-blur-xl"
+      exit={{ opacity: 0, scale: 0.97, y: 10 }}
+      transition={{ duration: 0.16, ease: "easeOut" }}
+      className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]"
     >
-      <div className="flex items-center justify-between border-b border-border/10 p-6">
-        <div>
-          <h3 className="text-xl font-bold text-foreground">批量修改订单</h3>
-          <p className="text-xs text-muted-foreground mt-1">已选中 {selectedCount} 个订单</p>
+      <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07]">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400">
+            <PenSquare size={16} />
+          </span>
+          <div>
+            <h3 className="text-base font-black tracking-tight text-foreground">批量修改订单</h3>
+            <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+              已选中 {selectedCount} 笔 · 留空项保持不变
+            </p>
+          </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full p-2 text-muted-foreground hover:bg-muted transition-colors"
           aria-label="关闭"
+          className="inline-flex h-8.5 w-8.5 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
         >
-          <X size={20} />
+          <X size={16} />
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-6 space-y-5">
-        <div className="space-y-2">
-          <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-            <span className="text-sm font-bold w-4 h-4 flex items-center justify-center bg-muted-foreground/10 rounded-sm">¥</span> 统一佣金设置
-          </label>
-          <div className="relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-mono">¥</span>
+      <form onSubmit={handleSubmit} className="space-y-4 p-5">
+        <div className="space-y-1.5">
+          <label className="text-[11.5px] font-bold text-muted-foreground">统一佣金</label>
+          <div className="relative flex items-center">
+            <span className="pointer-events-none absolute left-3.5 font-mono text-xs font-bold text-amber-600/80 dark:text-amber-400/80">
+              ¥
+            </span>
             <input
               type="number"
+              inputMode="decimal"
               step="0.01"
               min="0"
               value={commission}
               onChange={(e) => setCommission(e.target.value)}
-              placeholder="留空则保持原貌"
-              className="w-full rounded-2xl bg-muted/30 border border-border/50 h-12 pl-8 pr-4 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all font-mono"
+              placeholder="留空则保持原佣金"
+              className="h-10.5 w-full rounded-2xl border border-black/10 bg-black/[0.02] pl-8 pr-3.5 font-mono text-[13px] font-bold tabular-nums text-foreground outline-none transition-colors focus:border-amber-500/50 focus:bg-white dark:border-white/12 dark:bg-white/[0.04] dark:focus:bg-[#0d121c] [&::-webkit-inner-spin-button]:appearance-none"
             />
           </div>
         </div>
 
-        <div className="space-y-2">
-          <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-            <ShoppingBag size={15} /> 批量修改平台
+        <div className="space-y-1.5">
+          <label className="flex items-center gap-1.5 text-[11.5px] font-bold text-muted-foreground">
+            <ShoppingBag size={12.5} />
+            <span>批量修改平台</span>
           </label>
-          <div className="flex bg-muted/30 rounded-2xl p-1.5 border border-border/50">
-            {['美团', '淘宝', '京东'].map(p => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setType(type === p ? "" : p)}
-                className={cn(
-                  "flex-1 py-1.5 text-xs font-black rounded-xl transition-all duration-200",
-                  type === p 
-                    ? "bg-foreground text-background dark:text-black shadow-lg shadow-black/10 scale-105" 
-                    : "text-muted-foreground/80 hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5"
-                )}
-              >
-                {p}
-              </button>
-            ))}
+          <div className="grid grid-cols-4 gap-1.5">
+            {PLATFORMS.map((p) => {
+              const active = type === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setType(active ? "" : p)}
+                  className={cn(
+                    "inline-flex h-10 cursor-pointer items-center justify-center gap-1 rounded-2xl border px-2 text-xs font-bold transition-colors",
+                    active
+                      ? "border-foreground/25 bg-foreground/[0.07] text-foreground ring-1 ring-inset ring-foreground/15 dark:border-white/25 dark:bg-white/[0.11] dark:text-white"
+                      : "border-black/8 bg-black/[0.015] text-muted-foreground hover:border-black/15 hover:text-foreground dark:border-white/10 dark:bg-white/[0.025]"
+                  )}
+                >
+                  <Image
+                    src={getPlatformIcon(p)}
+                    alt={p}
+                    width={14}
+                    height={14}
+                    unoptimized
+                    className="shrink-0 rounded-[3px] object-contain"
+                  />
+                  <span>{p}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <div className="space-y-2">
-          <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-            <Store size={15} /> 批量修改店铺
+        <div className="space-y-1.5">
+          <label className="flex items-center gap-1.5 text-[11.5px] font-bold text-muted-foreground">
+            <Store size={12.5} />
+            <span>批量修改店铺</span>
           </label>
-          <div className="h-12">
-              <CustomSelect
-                  value={shopName}
-                  onChange={setShopName}
-                  options={[
-                    { value: "", label: "保持原样" },
-                    ...shopOptions.map(name => ({ value: name, label: name }))
-                  ]}
-                  placeholder="选择店铺或保持原样"
-                  className="h-full"
-                  triggerClassName="h-full rounded-2xl bg-muted/30 border-border/50 text-sm"
-              />
-          </div>
+          <CustomSelect
+            value={shopName}
+            onChange={setShopName}
+            options={[
+              { value: "", label: "保持原店铺不变" },
+              ...shopOptions.map((name) => ({ value: name, label: name })),
+            ]}
+            placeholder="保持原店铺不变"
+            className="h-10.5 w-full"
+            triggerClassName="h-full w-full rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 text-xs font-bold shadow-none dark:border-white/12 dark:bg-white/[0.04]"
+          />
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <label className="text-sm font-bold text-muted-foreground flex items-center gap-2">
-              <FileText size={16} /> 统一备注内容
+            <label className="flex items-center gap-1.5 text-[11.5px] font-bold text-muted-foreground">
+              <FileText size={12.5} />
+              <span>统一备注内容</span>
             </label>
-            
+
             <button
               type="button"
-              onClick={() => setClearNote(!clearNote)}
-              className="flex items-center gap-2 group cursor-pointer"
+              onClick={() => setClearNote((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-1.5"
             >
-              <div className={cn(
-                "relative h-5 w-5 rounded-full border-2 transition-all duration-300 flex items-center justify-center",
-                clearNote 
-                  ? "bg-foreground border-foreground text-background dark:text-black scale-110 shadow-lg shadow-foreground/10" 
-                  : "border-muted-foreground/30 group-hover:border-foreground/50 bg-white dark:bg-black/20"
-              )}>
-                {clearNote && (
-                  <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}>
-                    <Check size={12} strokeWidth={4} />
-                  </motion.div>
+              <span
+                className={cn(
+                  "flex size-4.5 items-center justify-center rounded-full border-2 transition-colors",
+                  clearNote
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-muted-foreground/35"
                 )}
-              </div>
-              <span className={cn(
-                "text-[11px] font-black transition-colors uppercase tracking-tight", 
-                clearNote ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"
-              )}>
+              >
+                {clearNote ? <Check size={10} strokeWidth={3.5} /> : null}
+              </span>
+              <span
+                className={cn(
+                  "text-[11px] font-bold transition-colors",
+                  clearNote ? "text-foreground" : "text-muted-foreground"
+                )}
+              >
                 清空备注
               </span>
             </button>
@@ -178,44 +214,44 @@ const BatchEditOrderForm = ({
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={clearNote ? "已开启清空现有备注模式" : "最多500字... 留空则保持原貌"}
-            rows={3}
+            placeholder={clearNote ? "已开启清空现有备注模式" : "留空则保持原备注不变..."}
+            rows={2}
             disabled={clearNote}
             className={cn(
-              "w-full rounded-2xl bg-muted/30 border border-border/50 p-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all resize-none shadow-inner",
-              clearNote && "opacity-40 grayscale cursor-not-allowed border-dashed"
+              "w-full resize-none rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 py-2.5 text-xs leading-relaxed text-foreground outline-none transition-colors focus:border-primary/45 focus:bg-white dark:border-white/12 dark:bg-white/[0.04] dark:focus:bg-[#0d121c]",
+              clearNote && "cursor-not-allowed border-dashed opacity-45"
             )}
           />
         </div>
 
-        <div className="pt-4 flex gap-3">
+        <div className="flex items-center gap-2 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-2xl border border-border/50 py-3 text-sm font-bold text-foreground hover:bg-muted/50 transition-colors"
+            className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white text-xs font-bold text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground dark:border-white/12 dark:bg-white/[0.04]"
           >
             取消
           </button>
           <button
             type="submit"
-            disabled={commission.trim() === "" && note.trim() === "" && !clearNote && type === "" && shopName === ""}
-            className="flex-[1.5] rounded-2xl bg-foreground hover:bg-foreground/90 py-3 text-sm font-black text-background dark:text-black shadow-xl shadow-black/10 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-30 disabled:grayscale disabled:scale-100"
+            disabled={!hasChanges}
+            className="inline-flex h-10 flex-[1.4] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary text-xs font-black text-primary-foreground shadow-sm shadow-primary/20 transition-opacity hover:opacity-92 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Check size={18} strokeWidth={3} />
-            确认批量修改
+            <Check size={14} strokeWidth={3} />
+            <span>确认批量修改</span>
           </button>
         </div>
       </form>
     </motion.div>
   );
-};
+}
 
-export function BatchEditOrderModal({ 
-  isOpen, 
-  onClose, 
-  onConfirm, 
+export function BatchEditOrderModal({
+  isOpen,
+  onClose,
+  onConfirm,
   selectedCount,
-  shopOptions
+  shopOptions,
 }: BatchEditOrderModalProps) {
   const [mounted, setMounted] = useState(false);
 
@@ -228,8 +264,8 @@ export function BatchEditOrderModal({
 
   return createPortal(
     <AnimatePresence mode="wait">
-      {isOpen && (
-        <div 
+      {isOpen ? (
+        <div
           key="batch-edit-modal-wrapper"
           className="fixed inset-0 z-70000 flex items-center justify-center p-4"
         >
@@ -237,17 +273,18 @@ export function BatchEditOrderModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            transition={{ duration: 0.14 }}
+            className="fixed inset-0 bg-black/55"
             onClick={onClose}
           />
-          <BatchEditOrderForm 
+          <BatchEditOrderForm
             onClose={onClose}
             onConfirm={onConfirm}
             selectedCount={selectedCount}
             shopOptions={shopOptions}
           />
         </div>
-      )}
+      ) : null}
     </AnimatePresence>,
     document.body
   );

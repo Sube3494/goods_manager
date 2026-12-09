@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 import { X, Boxes, Search, Plus, Minus, Trash2, CheckCircle, Package, AlertCircle } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +13,17 @@ export interface BundleSubItem {
   quantity: number;
   shopProductId?: string;
   productId?: string;
+}
+
+interface BundleCandidate {
+  id: string;
+  name?: string | null;
+  productName?: string | null;
+  image?: string | null;
+  productImage?: string | null;
+  sku?: string | null;
+  productId?: string;
+  shopProductId?: string;
 }
 
 interface BatchBundleModalProps {
@@ -36,13 +46,25 @@ const BatchBundleForm = ({
   const [bundleItems, setBundleItems] = useState<BundleSubItem[]>([]);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
-  const [candidates, setCandidates] = useState<any[]>([]);
+  const [candidates, setCandidates] = useState<BundleCandidate[]>([]);
   const [isLoadingCandidates, setIsLoadingCandidates] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const searchVersionRef = useRef(0);
-  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 搜索配件候选列表（支持主库及店铺商品聚合搜索）
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    };
+  }, [isSubmitting, onClose]);
+
   const handleSearchCandidates = (query: string, immediate: boolean = false) => {
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
 
@@ -68,12 +90,11 @@ const BatchBundleForm = ({
         const pData = await pRes.json().catch(() => ({}));
         const spData = spRes ? await spRes.json().catch(() => ({})) : null;
 
-        const pItems = Array.isArray(pData.items) ? pData.items : [];
-        const spItems = spData && Array.isArray(spData.items) ? spData.items : [];
+        const pItems: BundleCandidate[] = Array.isArray(pData.items) ? pData.items : [];
+        const spItems: BundleCandidate[] = spData && Array.isArray(spData.items) ? spData.items : [];
 
-        // 合并去重：店铺已有商品优先，主库公共物料全面补充
         const seen = new Set<string>();
-        const merged: any[] = [];
+        const merged: BundleCandidate[] = [];
 
         for (const item of spItems) {
           const key = item.productId || item.id;
@@ -116,13 +137,13 @@ const BatchBundleForm = ({
     };
 
     if (immediate) {
-      execute();
+      void execute();
     } else {
-      searchTimeoutRef.current = setTimeout(execute, 200);
+      searchTimeoutRef.current = setTimeout(() => void execute(), 200);
     }
   };
 
-  const handleAddCandidate = (candidate: any) => {
+  const handleAddCandidate = (candidate: BundleCandidate) => {
     const candidateId = candidate.id;
     if (bundleItems.some((item) => item.id === candidateId || (item.shopProductId && item.shopProductId === candidateId))) {
       return;
@@ -170,138 +191,136 @@ const BatchBundleForm = ({
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.95, y: 15 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95, y: 15 }}
-      transition={{ duration: 0.2, ease: "easeOut" }}
-      className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-3xl bg-card border border-border/80 shadow-2xl overflow-hidden z-60000"
+    <div
+      className="relative flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]"
+      onClick={(e) => e.stopPropagation()}
     >
-      {/* 头部标题区 */}
-      <div className="flex items-center justify-between border-b border-border/60 px-5 py-4 shrink-0 bg-muted/20">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500 dark:bg-emerald-500/20">
-            <Boxes size={20} />
+      {/* 顶栏 */}
+      <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <Boxes size={17} />
           </div>
-          <div>
-            <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-              批量配置配件清单 (BOM)
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              已选中 <strong className="text-emerald-500 font-number">{selectedCount}</strong> 件商品进行组合发货配置
+          <div className="min-w-0">
+            <h2 className="text-base font-black text-foreground truncate">批量配置配件清单 (BOM)</h2>
+            <p className="mt-0.5 text-[11px] font-medium text-muted-foreground truncate">
+              已选中 <strong className="font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{selectedCount}</strong> 件商品进行组合发货配置
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-all cursor-pointer"
+          disabled={isSubmitting}
+          aria-label="关闭弹窗"
+          className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-45 dark:border-white/12 dark:hover:bg-white/10 cursor-pointer"
         >
-          <X size={18} />
+          <X size={16} />
         </button>
       </div>
 
-      {/* 表单内容区 */}
-      <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 custom-scrollbar">
-          {/* 模式选择：配置配件 vs 清空组合 */}
-          <div className="grid grid-cols-2 gap-2 p-1 bg-muted/40 rounded-2xl border border-border/60">
+      {/* 表单内容 */}
+      <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 space-y-4 custom-scrollbar">
+          {/* 模式分段胶囊 */}
+          <div className="grid grid-cols-2 gap-1 rounded-full border border-black/10 bg-black/[0.03] p-1 dark:border-white/12 dark:bg-white/[0.04]">
             <button
               type="button"
               onClick={() => setActionType("configure")}
               className={cn(
-                "py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer",
+                "flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors cursor-pointer",
                 actionType === "configure"
-                  ? "bg-card text-emerald-500 shadow-sm border border-emerald-500/20"
+                  ? "bg-foreground text-background dark:bg-white dark:text-black"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <Boxes size={15} /> 批量统一配置配件
+              <Boxes size={14} /> 批量统一配置配件
             </button>
             <button
               type="button"
               onClick={() => setActionType("clear")}
               className={cn(
-                "py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer",
+                "flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors cursor-pointer",
                 actionType === "clear"
-                  ? "bg-rose-500/10 text-rose-500 shadow-sm border border-rose-500/20"
-                  : "text-muted-foreground hover:text-rose-500/80"
+                  ? "bg-rose-600 text-white"
+                  : "text-muted-foreground hover:text-rose-500"
               )}
             >
-              <Trash2 size={15} /> 批量清空/取消组合
+              <Trash2 size={14} /> 批量清空组合
             </button>
           </div>
 
           {actionType === "clear" ? (
-            <div className="rounded-2xl border border-rose-500/20 bg-rose-500/5 p-4 text-center space-y-2">
-              <div className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-rose-500/10 text-rose-500">
-                <AlertCircle size={22} />
+            <div className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.06] p-5 text-center space-y-2.5">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-rose-500/20 bg-rose-500/10 text-rose-500">
+                <AlertCircle size={20} />
               </div>
-              <h3 className="text-sm font-bold text-foreground">确认清空组合商品配置？</h3>
+              <h3 className="text-sm font-black text-foreground">确认清空组合商品配置？</h3>
               <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
-                确认后，选中的 <strong className="text-foreground">{selectedCount}</strong> 件商品将全部恢复为【普通单品】，发货与出库时不再自动关联扣减子配件。
+                确认后，选中的 <strong className="font-mono font-bold tabular-nums text-foreground">{selectedCount}</strong> 件商品将全部恢复为普通单品，发货与出库时不再自动关联扣减子配件。
               </p>
             </div>
           ) : (
             <div className="space-y-4">
-              {/* 配件提示卡 */}
-              <div className="rounded-xl bg-emerald-500/5 border border-emerald-500/20 p-3 text-xs text-emerald-600 dark:text-emerald-400 flex items-start gap-2">
-                <Boxes size={16} className="shrink-0 mt-0.5" />
-                <span>
-                  统一为所选商品配置随单赠送或打包的配件（如礼盒、煤油、火石等）。发货时系统将自动按设定的配比扣减子配件批次库存。
+              {/* 提示条 */}
+              <div className="flex items-start gap-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3.5 py-3 text-xs text-emerald-700 dark:text-emerald-400">
+                <Boxes size={15} className="shrink-0 mt-0.5" />
+                <span className="leading-relaxed">
+                  统一为所选商品配置随单赠送或打包的配件（如礼盒、煤油、火石等），发货时系统将按设定配比自动扣减子配件批次库存。
                 </span>
               </div>
 
               {/* 已选子配件列表 */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-medium text-muted-foreground px-1">
-                  <span>配件清单 ({bundleItems.length})</span>
+                <div className="flex items-center justify-between px-1 text-xs font-bold text-muted-foreground">
+                  <span>
+                    配件清单 (<span className="font-mono tabular-nums">{bundleItems.length}</span>)
+                  </span>
                   <span>每件配比数量</span>
                 </div>
 
                 {bundleItems.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-border/80 dark:border-white/10 py-7 text-center text-xs text-muted-foreground space-y-1">
-                    <Package size={24} className="mx-auto text-muted-foreground/50 mb-1" />
-                    <div>暂未添加配件</div>
-                    <div className="text-[11px] opacity-70">点击下方按钮搜索并添加物料</div>
+                  <div className="rounded-2xl border border-dashed border-black/12 py-7 text-center text-xs text-muted-foreground space-y-1 dark:border-white/15">
+                    <Package size={22} className="mx-auto text-muted-foreground/50 mb-1" />
+                    <div className="font-semibold text-foreground/80">暂未添加配件</div>
+                    <div className="text-[11px] opacity-75">点击下方按钮搜索并添加物料</div>
                   </div>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="divide-y divide-black/[0.06] overflow-hidden rounded-2xl border border-black/[0.08] bg-black/[0.015] dark:divide-white/[0.06] dark:border-white/[0.08] dark:bg-white/[0.02]">
                     {bundleItems.map((item, index) => (
                       <div
                         key={item.id + "-" + index}
-                        className="flex items-center justify-between gap-2.5 rounded-xl border border-border/70 dark:border-white/10 bg-muted/20 hover:bg-muted/30 transition-all p-2 sm:p-2.5"
+                        className="flex items-center justify-between gap-2.5 p-2.5 sm:px-3.5"
                       >
-                        {/* 左侧商品图与名称 */}
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           {item.image ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
                             <img
                               src={item.image}
                               alt={item.name}
-                              className="h-9 w-9 shrink-0 rounded-lg object-cover border border-border/60 shadow-2xs"
+                              className="h-9 w-9 shrink-0 rounded-xl object-cover border border-black/10 dark:border-white/10"
                             />
                           ) : (
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                              <Package size={16} />
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black/[0.04] text-muted-foreground dark:bg-white/[0.06]">
+                              <Package size={15} />
                             </div>
                           )}
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-semibold text-foreground truncate" title={item.name}>
+                            <div className="text-xs font-bold text-foreground truncate" title={item.name}>
                               {item.name}
                             </div>
-                            <div className="text-[10px] font-mono text-muted-foreground truncate mt-0.5">
+                            <div className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
                               SKU: {item.sku || "无编码"}
                             </div>
                           </div>
                         </div>
 
-                        {/* 右侧紧凑步进器与删除按钮 */}
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <div className="inline-flex items-center rounded-lg border border-border/80 bg-background dark:border-white/10 p-0.5 shadow-2xs">
+                          <div className="inline-flex items-center rounded-full border border-black/10 bg-white p-0.5 dark:border-white/12 dark:bg-[#111622]">
                             <button
                               type="button"
                               onClick={() => handleUpdateQty(index, item.quantity - 1)}
-                              className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground active:scale-90 transition-all cursor-pointer"
+                              className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10 cursor-pointer"
                               title="减少"
                             >
                               <Minus size={12} />
@@ -311,12 +330,12 @@ const BatchBundleForm = ({
                               min="1"
                               value={item.quantity}
                               onChange={(e) => handleUpdateQty(index, parseInt(e.target.value, 10) || 1)}
-                              className="h-6 w-8 text-center text-xs font-bold text-foreground outline-none bg-transparent"
+                              className="h-6 w-8 bg-transparent text-center font-mono text-xs font-bold tabular-nums text-foreground outline-none"
                             />
                             <button
                               type="button"
                               onClick={() => handleUpdateQty(index, item.quantity + 1)}
-                              className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground active:scale-90 transition-all cursor-pointer"
+                              className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10 cursor-pointer"
                               title="增加"
                             >
                               <Plus size={12} />
@@ -325,10 +344,10 @@ const BatchBundleForm = ({
                           <button
                             type="button"
                             onClick={() => handleRemoveItem(index)}
-                            className="p-1.5 text-muted-foreground hover:text-rose-500 rounded-lg transition-colors hover:bg-rose-500/10 active:scale-90 cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
                             title="移除"
                           >
-                            <Trash2 size={15} />
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       </div>
@@ -337,28 +356,28 @@ const BatchBundleForm = ({
                 )}
               </div>
 
-              {/* 添加配件入口与搜索浮窗 */}
+              {/* 添加配件入口与搜索面板 */}
               {!isPickerOpen ? (
                 <button
                   type="button"
                   onClick={() => {
                     setIsPickerOpen(true);
-                    handleSearchCandidates(searchText);
+                    handleSearchCandidates(searchText, true);
                   }}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border dark:border-white/10 bg-muted/10 hover:bg-muted/30 py-2.5 text-xs font-medium text-foreground/80 hover:text-foreground transition-all cursor-pointer"
+                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-black/15 bg-black/[0.015] text-xs font-bold text-foreground/80 transition-colors hover:border-emerald-500/40 hover:bg-emerald-500/[0.04] hover:text-emerald-600 dark:border-white/15 dark:bg-white/[0.02] dark:hover:text-emerald-400 cursor-pointer"
                 >
                   <Plus size={15} /> 添加子配件 / 礼盒 / 物料
                 </button>
               ) : (
-                <div className="rounded-2xl border border-border/80 dark:border-white/10 bg-muted/30 p-3.5 space-y-3">
+                <div className="rounded-2xl border border-black/[0.08] bg-black/[0.02] p-3.5 space-y-3 dark:border-white/[0.08] dark:bg-white/[0.025]">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <Search size={14} className="text-emerald-500" /> 搜索并添加子配件
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                      <Search size={13} className="text-emerald-600 dark:text-emerald-400" /> 搜索并添加子配件
                     </span>
                     <button
                       type="button"
                       onClick={() => setIsPickerOpen(false)}
-                      className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
                     >
                       收起
                     </button>
@@ -373,15 +392,15 @@ const BatchBundleForm = ({
                         handleSearchCandidates(e.target.value);
                       }}
                       placeholder="输入商品名或 SKU 搜索（如：礼盒、煤油、火石、皮套）"
-                      className="w-full h-8.5 rounded-xl border border-border bg-card px-3 text-xs outline-none focus:ring-1 focus:ring-emerald-500/30 dark:border-white/10"
+                      className="h-9.5 w-full rounded-full border border-black/10 bg-white px-4 text-xs text-foreground outline-none transition-colors focus:border-emerald-500/50 dark:border-white/12 dark:bg-[#111622]"
                     />
                   </div>
 
                   <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
                     {isLoadingCandidates ? (
-                      <div className="py-4 text-center text-xs text-muted-foreground">搜索中...</div>
+                      <div className="py-5 text-center text-xs text-muted-foreground">搜索中...</div>
                     ) : candidates.length === 0 ? (
-                      <div className="py-4 text-center text-xs text-muted-foreground">未找到相关商品</div>
+                      <div className="py-5 text-center text-xs text-muted-foreground">未找到相关商品</div>
                     ) : (
                       candidates.map((candidate) => {
                         const isAdded = bundleItems.some(
@@ -391,30 +410,31 @@ const BatchBundleForm = ({
                           <div
                             key={candidate.id}
                             className={cn(
-                              "flex items-center justify-between gap-2.5 rounded-xl p-2 transition-all border",
+                              "flex items-center justify-between gap-2.5 rounded-xl border p-2 transition-colors",
                               isAdded
-                                ? "bg-muted/50 border-transparent opacity-60 pointer-events-none"
-                                : "bg-card border-border/50 hover:border-emerald-500/30 hover:bg-muted/30 cursor-pointer"
+                                ? "border-transparent bg-black/[0.03] opacity-60 pointer-events-none dark:bg-white/[0.03]"
+                                : "border-black/[0.06] bg-white hover:border-emerald-500/35 cursor-pointer dark:border-white/[0.08] dark:bg-[#111622]"
                             )}
                             onClick={() => !isAdded && handleAddCandidate(candidate)}
                           >
                             <div className="flex items-center gap-2 min-w-0 flex-1">
                               {candidate.image || candidate.productImage ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
                                 <img
-                                  src={candidate.image || candidate.productImage}
+                                  src={candidate.image || candidate.productImage || ""}
                                   alt=""
-                                  className="h-7 w-7 rounded-md object-cover border border-border/60 shrink-0"
+                                  className="h-7.5 w-7.5 shrink-0 rounded-lg object-cover border border-black/10 dark:border-white/10"
                                 />
                               ) : (
-                                <div className="h-7 w-7 rounded-md bg-muted text-muted-foreground flex items-center justify-center shrink-0">
+                                <div className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg bg-black/[0.04] text-muted-foreground dark:bg-white/[0.06]">
                                   <Package size={14} />
                                 </div>
                               )}
                               <div className="min-w-0 flex-1">
-                                <div className="text-xs font-medium text-foreground truncate">
+                                <div className="truncate text-xs font-semibold text-foreground">
                                   {candidate.name || candidate.productName}
                                 </div>
-                                <div className="text-[10px] font-mono text-muted-foreground truncate">
+                                <div className="truncate font-mono text-[10px] text-muted-foreground">
                                   SKU: {candidate.sku || "无编码"}
                                 </div>
                               </div>
@@ -423,10 +443,10 @@ const BatchBundleForm = ({
                               type="button"
                               disabled={isAdded}
                               className={cn(
-                                "h-6 px-2.5 rounded-lg text-[11px] font-medium transition-all shrink-0 cursor-pointer",
+                                "h-7 rounded-full px-3 text-[11px] font-bold transition-colors shrink-0 cursor-pointer",
                                 isAdded
                                   ? "bg-transparent text-muted-foreground"
-                                  : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white"
+                                  : "bg-emerald-500/12 text-emerald-600 hover:bg-emerald-500 hover:text-white dark:text-emerald-400"
                               )}
                             >
                               {isAdded ? "已添加" : "添加"}
@@ -442,13 +462,13 @@ const BatchBundleForm = ({
           )}
         </div>
 
-        {/* 底部按钮栏 */}
-        <div className="flex items-center justify-end gap-2.5 px-5 py-4 border-t border-border/60 bg-muted/10 shrink-0">
+        {/* 分区底栏 */}
+        <div className="flex items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6 shrink-0">
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2.5 rounded-full border border-border text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-all cursor-pointer"
+            className="flex-1 sm:flex-none h-10 rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-45 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10 cursor-pointer"
           >
             取消
           </button>
@@ -456,10 +476,10 @@ const BatchBundleForm = ({
             type="submit"
             disabled={isSubmitting || (actionType === "configure" && bundleItems.length === 0)}
             className={cn(
-              "px-5 py-2.5 rounded-full text-xs font-bold text-white transition-all flex items-center gap-1.5 shadow-md cursor-pointer",
+              "flex-1 sm:flex-none inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-5 text-xs font-bold transition-opacity disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer",
               actionType === "clear"
-                ? "bg-rose-500 hover:bg-rose-600 disabled:opacity-50"
-                : "bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50"
+                ? "bg-rose-600 text-white hover:opacity-90"
+                : "bg-foreground text-background hover:opacity-90 dark:bg-white dark:text-black"
             )}
           >
             <CheckCircle size={15} />
@@ -467,7 +487,7 @@ const BatchBundleForm = ({
           </button>
         </div>
       </form>
-    </motion.div>
+    </div>
   );
 };
 
@@ -480,38 +500,29 @@ export const BatchBundleModal = ({
   libraryId,
 }: BatchBundleModalProps) => {
   useEffect(() => {
-    if (isOpen) {
-      const originalStyle = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = originalStyle;
-      };
-    }
+    if (!isOpen) return;
+    const originalStyle = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = originalStyle;
+    };
   }, [isOpen]);
 
-  if (typeof document === "undefined") return null;
+  if (typeof document === "undefined" || !isOpen) return null;
 
   return createPortal(
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-60000 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={onClose}
-          />
-          <BatchBundleForm
-            onClose={onClose}
-            onConfirm={onConfirm}
-            selectedCount={selectedCount}
-            shopId={shopId}
-            libraryId={libraryId}
-          />
-        </div>
-      )}
-    </AnimatePresence>,
+    <div
+      className="fixed inset-0 z-60000 flex items-center justify-center bg-black/55 p-3 sm:p-4"
+      onClick={onClose}
+    >
+      <BatchBundleForm
+        onClose={onClose}
+        onConfirm={onConfirm}
+        selectedCount={selectedCount}
+        shopId={shopId}
+        libraryId={libraryId}
+      />
+    </div>,
     document.body
   );
 };

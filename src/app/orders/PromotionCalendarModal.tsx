@@ -33,7 +33,7 @@ function CustomTooltip({ active, payload, platform }: CustomTooltipProps) {
     const platformMeta = PROMOTION_PLATFORM_META[platform];
     
     return (
-      <div className="rounded-xl border border-black/8 bg-white/95 p-3 shadow-md dark:border-white/10 dark:bg-slate-900/95 backdrop-blur-xs">
+      <div className="rounded-2xl border border-black/10 bg-white p-3 shadow-xl dark:border-white/12 dark:bg-[#111622]">
         <p className="text-[11px] text-muted-foreground">{dateStr}</p>
         <div className="mt-1.5 space-y-1 text-xs">
           <div className="flex items-center justify-between gap-4">
@@ -573,13 +573,21 @@ export function PromotionCalendarModal({
     }, 0);
   }, [shopExpenses]);
 
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   return createPortal(
     <div className="fixed inset-0 z-100000 flex items-center justify-center p-3 sm:p-4">
       {/* 蒙层 */}
-      <div className="absolute inset-0 bg-slate-950/45 backdrop-blur-md" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={onClose} />
       
-      {/* 弹窗主体（高阶微质感与现代全胶囊体系） */}
-      <div className="relative flex h-auto max-h-[95dvh] md:h-[90dvh] md:max-h-[700px] w-full max-w-5xl flex-col overflow-y-auto overscroll-contain md:overflow-hidden rounded-[28px] sm:rounded-[32px] border border-black/8 bg-white/95 shadow-2xl shadow-black/10 backdrop-blur-2xl dark:border-white/10 dark:bg-[#111827]/92 dark:shadow-black/50 md:flex-row">
+      {/* 弹窗主体 */}
+      <div className="relative flex h-auto max-h-[95dvh] md:h-[90dvh] md:max-h-[700px] w-full max-w-5xl flex-col overflow-y-auto overscroll-contain md:overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] md:flex-row animate-modal-content">
         
         {/* 左侧日历主栏 */}
         <div className={`flex flex-col shrink-0 md:shrink p-3 sm:p-6 ${
@@ -592,8 +600,8 @@ export function PromotionCalendarModal({
           <div className="flex flex-col gap-2 pb-2.5 sm:gap-3 sm:pb-4 sm:flex-row sm:items-center sm:justify-between border-b border-border/50">
             <div className="flex items-center justify-between sm:justify-start gap-2.5">
               <div className="flex items-center gap-2 sm:gap-2.5">
-                <div className="flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-primary/10 text-primary ring-1 ring-primary/20">
-                  <CalendarIcon size={14} className="sm:w-4 sm:h-4" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 sm:h-9 sm:w-9">
+                  <CalendarIcon size={15} />
                 </div>
                 <h2 className="text-sm sm:text-lg font-black tracking-tight text-foreground whitespace-nowrap">
                   {userName ? `${userName} · ` : ""}{currentYear} 年 {currentMonth} 月
@@ -670,7 +678,7 @@ export function PromotionCalendarModal({
               {/* 日历网格 */}
               <div className="relative mt-1 sm:mt-2 grid grid-cols-7 gap-1 sm:gap-1.5 md:flex-1 bg-transparent dark:bg-transparent">
                 {isLoading && (
-                  <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/30 backdrop-blur-[1px] dark:bg-slate-950/20 rounded-xl">
+                  <div className="absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-white/60 dark:bg-[#111622]/60">
                     <Loader2 size={24} className="animate-spin text-primary" />
                   </div>
                 )}
@@ -737,7 +745,7 @@ export function PromotionCalendarModal({
                       {/* Hover 气泡：各店铺推广明细（仅多店铺时展示分店信息） */}
                       {isHovered && isCurrentMonth && promoAmount > 0 && (
                         <div
-                          className="absolute bottom-full left-1/2 z-50 mb-2 -translate-x-1/2 w-max max-w-[180px] rounded-2xl border border-black/8 bg-white/95 px-3 py-2.5 shadow-xl backdrop-blur-sm dark:border-white/12 dark:bg-slate-900/96 pointer-events-none"
+                          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-max max-w-[180px] -translate-x-1/2 rounded-2xl border border-black/10 bg-white px-3 py-2.5 shadow-xl dark:border-white/12 dark:bg-[#171d2b]"
                           style={{ filter: "drop-shadow(0 4px 16px rgba(0,0,0,0.14))" }}
                         >
                           {/* 尖角 */}
@@ -910,18 +918,20 @@ export function PromotionCalendarModal({
             {/* 选中日期标题与关闭按钮 */}
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">推广费录入</span>
-                <h3 className="text-base font-black text-foreground mt-0.5 flex items-center gap-2">
+                <span className="text-[11px] font-bold text-muted-foreground">推广费录入</span>
+                <h3 className="mt-0.5 flex items-center gap-2 font-mono text-base font-black tabular-nums text-foreground">
                   <span>{selectedDateStr}</span>
                   {selectedDateStr === formatDate(today) && (
-                    <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold text-primary ring-1 ring-primary/20">今天</span>
+                    <span className="inline-flex items-center rounded-full bg-sky-500/12 px-2 py-0.5 font-sans text-[10px] font-bold text-sky-600 dark:text-sky-400">今天</span>
                   )}
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={onClose}
-                className="hidden md:inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border/70 bg-white text-muted-foreground transition-all hover:text-foreground hover:bg-zinc-100 dark:border-white/10 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] cursor-pointer shadow-2xs"
+                className="hidden h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08] md:inline-flex"
                 title="关闭"
+                aria-label="关闭"
               >
                 <X size={16} />
               </button>
@@ -930,9 +940,9 @@ export function PromotionCalendarModal({
             {/* 店铺推广费手风琴列表 */}
             {!readOnly && (
               <div className="space-y-2">
-                <div className="flex gap-1 rounded-full bg-muted p-1" role="group" aria-label="推广费录入方式">
+                <div className="flex gap-1 rounded-full border border-black/8 bg-black/[0.03] p-1 dark:border-white/10 dark:bg-white/[0.04]" role="group" aria-label="推广费录入方式">
                   {([{ key: "daily", label: "当日费用" }, { key: "fixed", label: "每日固定" }] as const).map((mode) => (
-                    <button key={mode.key} type="button" disabled={isSaving} aria-pressed={entryMode === mode.key} onClick={() => setEntryMode(mode.key)} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-bold transition-colors disabled:opacity-50", entryMode === mode.key ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}>{mode.label}</button>
+                    <button key={mode.key} type="button" disabled={isSaving} aria-pressed={entryMode === mode.key} onClick={() => setEntryMode(mode.key)} className={cn("flex-1 cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-50", entryMode === mode.key ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black" : "text-muted-foreground hover:text-foreground")}>{mode.label}</button>
                   ))}
                 </div>
                 <p className="text-[11px] leading-relaxed text-muted-foreground">
@@ -1092,28 +1102,29 @@ export function PromotionCalendarModal({
           </div>
 
           {/* 表单底部合计与保存按钮 */}
-            <div className="shrink-0 border-t border-border/60 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-sm p-4 md:px-6 md:py-4 flex items-center justify-between gap-3 shadow-xs">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/[0.06] bg-black/[0.015] p-4 dark:border-white/[0.07] dark:bg-white/[0.02] md:px-6 md:py-4">
             <div className="text-xs text-muted-foreground">
-              <span className="text-[10px] font-bold uppercase tracking-wider block">{entryMode === "fixed" ? "每日合计" : "当日合计"}</span>
-              <div className="text-base font-black text-foreground mt-0.5 tabular-nums">
-                {editTotalAmount > 0 ? "-" : ""}¥{editTotalAmount.toFixed(2)}
+              <span className="block text-[10.5px] font-bold">{entryMode === "fixed" ? "每日合计" : "当日合计"}</span>
+              <div className={cn("mt-0.5 font-mono text-base font-black tabular-nums", editTotalAmount > 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
+                {editTotalAmount > 0 ? "-" : ""}¥{editTotalAmount.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
             <div className="flex items-center gap-2">
-{!readOnly ? (
-              <button
-                onClick={handleSave}
-                disabled={isSaving || isDetailLoading || !isDetailReady}
-                className="h-10 px-6 rounded-full bg-primary text-primary-foreground font-bold text-xs shadow-md shadow-primary/20 hover:opacity-95 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
-              >
-                {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} strokeWidth={2.5} />}
-                {entryMode === "fixed" ? "保存固定费用" : "保存数据"}
-              </button>
-            ) : (
-              <span className="text-[11px] text-muted-foreground/80 px-2 py-1 font-medium select-none">
-                仅供查看，不可修改
-              </span>
-            )}
+              {!readOnly ? (
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={isSaving || isDetailLoading || !isDetailReady}
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-6 text-xs font-black text-background transition-opacity hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 dark:bg-white dark:text-black"
+                >
+                  {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} strokeWidth={2.5} />}
+                  <span>{entryMode === "fixed" ? "保存固定费用" : "保存推广费"}</span>
+                </button>
+              ) : (
+                <span className="select-none px-2 py-1 text-[11px] font-medium text-muted-foreground/80">
+                  仅供查看，不可修改
+                </span>
+              )}
             </div>
           </div>
 

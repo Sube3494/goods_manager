@@ -1,9 +1,27 @@
 "use client";
 
-import { BackButton } from "@/components/ui/BackButton";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import Image from "next/image";
-import { Plus, Search, Tags, Package, RotateCcw, Store, Download, Check, ArrowLeft } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  CalendarCheck,
+  Check,
+  Download,
+  LayoutGrid,
+  List,
+  Package,
+  PenSquare,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Store,
+  Tags,
+  Upload,
+  X,
+} from "lucide-react";
+import { BackButton } from "@/components/ui/BackButton";
 import { useToast } from "@/components/ui/Toast";
 import { BrushProduct, Product, Shop } from "@/lib/types";
 import { useUser } from "@/hooks/useUser";
@@ -14,23 +32,30 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { ActionBar } from "@/components/ui/ActionBar";
 import { ImportModal } from "@/components/Goods/ImportModal";
 import { ExportProgressModal } from "@/components/ui/ExportProgressModal";
+import { cn } from "@/lib/utils";
 
-async function blobToDataUrl(blob: Blob) {
-  return await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result === "string") {
-        resolve(reader.result);
-      } else {
-        reject(new Error("Failed to read blob as data URL"));
-      }
-    };
-    reader.onerror = () => reject(reader.error || new Error("Failed to read blob"));
-    reader.readAsDataURL(blob);
-  });
+type KeywordFilter = "all" | "filled" | "missing";
+type ViewMode = "grid" | "list";
+
+const CARD_CLASS =
+  "rounded-[28px] border border-black/8 bg-white/75 shadow-xs dark:border-white/10 dark:bg-white/4";
+
+function cleanSku(raw?: string | null): string {
+  return String(raw || "").replace(/\(自编\)|（自编）/gi, "").trim();
 }
 
-async function getExcelImageSource(imageUrl?: string | null): Promise<{ base64: string; extension: "jpeg" | "png" } | null> {
+function getCategoryLabel(category: Product["category"]): string {
+  if (!category) return "";
+  return typeof category === "object" ? category.name || "" : String(category);
+}
+
+function formatInt(value: number): string {
+  return Math.round(Number(value || 0)).toLocaleString("zh-CN");
+}
+
+async function getExcelImageSource(
+  imageUrl?: string | null
+): Promise<{ base64: string; extension: "jpeg" | "png" } | null> {
   if (!imageUrl) return null;
 
   try {
@@ -53,7 +78,8 @@ async function getExcelImageSource(imageUrl?: string | null): Promise<{ base64: 
     }
 
     return await new Promise((resolve) => {
-      const img = typeof window !== "undefined" ? new window.Image() : ({} as HTMLImageElement);
+      const img =
+        typeof window !== "undefined" ? new window.Image() : ({} as HTMLImageElement);
       if (!rawBuffer) {
         img.crossOrigin = "anonymous";
       }
@@ -102,22 +128,67 @@ async function getExcelImageSource(imageUrl?: string | null): Promise<{ base64: 
   }
 }
 
+function ProductsSkeleton({ viewMode }: { viewMode: ViewMode }) {
+  if (viewMode === "list") {
+    return (
+      <div className={cn(CARD_CLASS, "overflow-hidden divide-y divide-black/[0.05] dark:divide-white/[0.06] animate-pulse motion-reduce:animate-none")}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="flex items-center gap-3.5 px-4 py-3.5 sm:px-5">
+            <div className="size-5 rounded-full bg-muted/40" />
+            <div className="size-11 rounded-xl bg-muted/40" />
+            <div className="flex-1 space-y-2">
+              <div className="h-4 w-48 max-w-[70%] rounded bg-muted/45" />
+              <div className="h-3 w-32 rounded bg-muted/30" />
+            </div>
+            <div className="hidden h-9 w-64 rounded-xl bg-muted/30 md:block" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 animate-pulse motion-reduce:animate-none">
+      {Array.from({ length: 10 }, (_, i) => (
+        <div
+          key={i}
+          className="overflow-hidden rounded-[22px] border border-black/8 bg-white/75 dark:border-white/10 dark:bg-white/4"
+        >
+          <div className="aspect-[4/3] w-full bg-muted/35" />
+          <div className="space-y-2.5 p-3.5">
+            <div className="h-4 w-5/6 rounded bg-muted/45" />
+            <div className="h-3 w-1/2 rounded bg-muted/30" />
+            <div className="h-14 w-full rounded-xl bg-muted/25" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function BrushProductsPage() {
-  const { user } = useUser();
+  const { user, isLoading: userLoading } = useUser();
   const canManage = hasPermission(user as SessionUser | null, "brush:manage");
   const { showToast } = useToast();
+
   const [shops, setShops] = useState<Shop[]>([]);
+  const [shopsLoaded, setShopsLoaded] = useState(false);
   const [selectedShopId, setSelectedShopId] = useState("");
   const [items, setItems] = useState<BrushProduct[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [supplierFilter, setSupplierFilter] = useState("");
+  const [keywordFilter, setKeywordFilter] = useState<KeywordFilter>("all");
+  const [viewMode, setViewMode] = useState<ViewMode>("grid");
+
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingKeywords, setEditingKeywords] = useState<Record<string, string>>({});
   const [selectedBrushProductIds, setSelectedBrushProductIds] = useState<string[]>([]);
   const [savingProductId, setSavingProductId] = useState<string | null>(null);
   const latestFetchIdRef = useRef(0);
+
   const [confirmConfig, setConfirmConfig] = useState<{
     isOpen: boolean;
     title: string;
@@ -149,32 +220,28 @@ export default function BrushProductsPage() {
       const params = new URLSearchParams({
         page: "1",
         pageSize: "500",
-        search: searchQuery,
         shopId: selectedShopId,
       });
-      if (supplierFilter) params.set("supplierId", supplierFilter);
 
       const res = await fetch(`/api/brush-products?${params.toString()}`, {
         cache: "no-store",
       });
       if (!res.ok) throw new Error("Fetch failed");
       const data = await res.json();
-      if (latestFetchIdRef.current !== fetchId) {
-        return;
-      }
+      if (latestFetchIdRef.current !== fetchId) return;
       setItems(Array.isArray(data.items) ? data.items : []);
     } catch (error) {
       console.error("Failed to fetch brush products:", error);
-      showToast("加载刷单商品库失败", "error");
+      showToast("加载刷单商品池失败", "error");
     } finally {
       if (latestFetchIdRef.current === fetchId) {
         setIsLoading(false);
       }
     }
-  }, [searchQuery, selectedShopId, showToast, supplierFilter]);
+  }, [selectedShopId, showToast]);
 
   useEffect(() => {
-    if (!canManage) return;
+    if (userLoading || !canManage) return;
 
     const fetchShops = async () => {
       try {
@@ -198,45 +265,102 @@ export default function BrushProductsPage() {
         showToast("加载店铺失败", "error");
         setShops([]);
         setSelectedShopId("");
+      } finally {
+        setShopsLoaded(true);
       }
     };
 
     void fetchShops();
-  }, [canManage, showToast]);
+  }, [canManage, showToast, userLoading]);
 
   useEffect(() => {
-    if (canManage) {
-      fetchBrushProducts();
+    if (canManage && selectedShopId) {
+      void fetchBrushProducts();
     }
-  }, [canManage, fetchBrushProducts]);
+  }, [canManage, fetchBrushProducts, selectedShopId]);
 
   const suppliers = useMemo(() => {
     const list = items
       .map((item) => item.product.supplier)
       .filter((supplier): supplier is NonNullable<Product["supplier"]> => Boolean(supplier));
     const unique = new Map(list.map((supplier) => [supplier.id, supplier]));
-    return Array.from(unique.values());
+    return Array.from(unique.values()).sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+  }, [items]);
+
+  const poolStats = useMemo(() => {
+    const total = items.length;
+    let filled = 0;
+    const categorySet = new Set<string>();
+    const supplierSet = new Set<string>();
+
+    items.forEach((item) => {
+      if (item.brushKeyword && item.brushKeyword.trim().length > 0) {
+        filled += 1;
+      }
+      const cat = getCategoryLabel(item.product.category);
+      if (cat) categorySet.add(cat);
+      if (item.product.supplier?.id) supplierSet.add(item.product.supplier.id);
+    });
+
+    const missing = total - filled;
+    const coveragePct = total > 0 ? Math.round((filled / total) * 100) : 0;
+
+    return {
+      total,
+      filled,
+      missing,
+      coveragePct,
+      categoryCount: categorySet.size,
+      supplierCount: supplierSet.size,
+    };
   }, [items]);
 
   const filteredItems = useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
       const product = item.product;
-      const matchesSearch = !keyword || [
-        product.name,
-        product.sku,
-        item.brushKeyword,
-        product.remark,
-      ].some((value) => value?.toLowerCase().includes(keyword));
+      const matchesSearch =
+        !keyword ||
+        [product.name, product.sku, item.brushKeyword, product.remark, getCategoryLabel(product.category)].some(
+          (value) => value?.toLowerCase().includes(keyword)
+        );
       const matchesSupplier = !supplierFilter || product.supplierId === supplierFilter;
-      return matchesSearch && matchesSupplier;
+      const hasKeyword = Boolean(item.brushKeyword && item.brushKeyword.trim().length > 0);
+      const matchesKeywordState =
+        keywordFilter === "all" ||
+        (keywordFilter === "filled" && hasKeyword) ||
+        (keywordFilter === "missing" && !hasKeyword);
+
+      return matchesSearch && matchesSupplier && matchesKeywordState;
     });
-  }, [items, searchQuery, supplierFilter]);
+  }, [items, keywordFilter, searchQuery, supplierFilter]);
+
   const anySelected = selectedBrushProductIds.length > 0;
+  const hasActiveFilters = Boolean(searchQuery || supplierFilter || keywordFilter !== "all");
+  const dirtyCount = useMemo(
+    () =>
+      items.filter((item) => {
+        if (!(item.id in editingKeywords)) return false;
+        return editingKeywords[item.id] !== (item.brushKeyword ?? "");
+      }).length,
+    [editingKeywords, items]
+  );
 
   useEffect(() => {
     setSelectedBrushProductIds((prev) => prev.filter((id) => items.some((item) => item.id === id)));
   }, [items]);
+
+  const selectedShop = useMemo(
+    () => shops.find((shop) => shop.id === selectedShopId) || null,
+    [selectedShopId, shops]
+  );
+
+  const handleShopChange = (nextShopId: string) => {
+    setSelectedShopId(nextShopId);
+    setSupplierFilter("");
+    setSelectedBrushProductIds([]);
+    setEditingKeywords({});
+  };
 
   const handleAddProducts = async (products: Product[]) => {
     if (!selectedShopId) {
@@ -252,13 +376,21 @@ export default function BrushProductsPage() {
               const productId = String(product.sourceProductId || product.id || "").trim();
               const shopId = String(selectedShopId).trim();
               const shopProductId = String(product.shopProductId || "").trim();
-              if (!productId && !shopProductId) {
-                return null;
-              }
+              if (!productId && !shopProductId) return null;
               const dedupeKey = shopProductId || `${productId}:${shopId}`;
-              return [dedupeKey, { productId, shopId: shopId || null, shopProductId: shopProductId || null }];
+              return [
+                dedupeKey,
+                { productId, shopId: shopId || null, shopProductId: shopProductId || null },
+              ];
             })
-            .filter((entry): entry is [string, { productId: string; shopId: string | null; shopProductId: string | null }] => Boolean(entry))
+            .filter(
+              (
+                entry
+              ): entry is [
+                string,
+                { productId: string; shopId: string | null; shopProductId: string | null },
+              ] => Boolean(entry)
+            )
         ).values()
       );
       const res = await fetch("/api/brush-products", {
@@ -271,40 +403,52 @@ export default function BrushProductsPage() {
 
       showToast(`已加入 ${productItems.length} 个刷单商品`, "success");
       setIsPickerOpen(false);
-      fetchBrushProducts();
+      void fetchBrushProducts();
     } catch (error) {
       console.error("Failed to add brush products:", error);
-      showToast("加入刷单商品库失败", "error");
+      showToast("加入刷单商品池失败", "error");
     }
   };
 
-  const handleKeywordChange = (productId: string, value: string) => {
-    setEditingKeywords((prev) => ({ ...prev, [productId]: value }));
+  const handleKeywordChange = (itemId: string, value: string) => {
+    setEditingKeywords((prev) => ({ ...prev, [itemId]: value }));
+  };
+
+  const handleRevertKeyword = (itemId: string) => {
+    setEditingKeywords((prev) => {
+      const next = { ...prev };
+      delete next[itemId];
+      return next;
+    });
   };
 
   const toggleSelectProduct = (brushProductId: string) => {
     setSelectedBrushProductIds((prev) =>
-      prev.includes(brushProductId) ? prev.filter((id) => id !== brushProductId) : [...prev, brushProductId]
+      prev.includes(brushProductId)
+        ? prev.filter((id) => id !== brushProductId)
+        : [...prev, brushProductId]
     );
   };
 
   const toggleSelectAllFiltered = () => {
     const filteredIds = filteredItems.map((item) => item.id);
-    const allSelected = filteredIds.length > 0 && filteredIds.every((id) => selectedBrushProductIds.includes(id));
+    const allSelected =
+      filteredIds.length > 0 && filteredIds.every((id) => selectedBrushProductIds.includes(id));
 
     setSelectedBrushProductIds((prev) => {
       if (allSelected) {
         return prev.filter((id) => !filteredIds.includes(id));
       }
-
       return Array.from(new Set([...prev, ...filteredIds]));
     });
   };
 
   const handleSaveKeyword = async (item: BrushProduct) => {
+    const rawValue = editingKeywords[item.id];
+    if (rawValue === undefined || rawValue === (item.brushKeyword ?? "")) return;
     setSavingProductId(item.id);
     try {
-      const nextKeyword = (editingKeywords[item.id] ?? item.brushKeyword ?? "").trim();
+      const nextKeyword = rawValue.trim();
       const res = await fetch("/api/brush-products", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -318,20 +462,11 @@ export default function BrushProductsPage() {
 
       setItems((prev) =>
         prev.map((current) =>
-          current.id === item.id
-            ? {
-                ...current,
-                brushKeyword: nextKeyword,
-              }
-            : current
+          current.id === item.id ? { ...current, brushKeyword: nextKeyword } : current
         )
       );
-      setEditingKeywords((prev) => {
-        const next = { ...prev };
-        delete next[item.id];
-        return next;
-      });
-      showToast("刷单关键词已更新", "success");
+      handleRevertKeyword(item.id);
+      showToast("刷单关键词已保存", "success");
     } catch (error) {
       console.error("Failed to update brush keyword:", error);
       showToast("更新刷单关键词失败", "error");
@@ -343,20 +478,16 @@ export default function BrushProductsPage() {
   const resetFilters = () => {
     setSearchQuery("");
     setSupplierFilter("");
+    setKeywordFilter("all");
   };
-
-  const selectedShop = useMemo(
-    () => shops.find((shop) => shop.id === selectedShopId) || null,
-    [selectedShopId, shops]
-  );
 
   const handleBatchRemove = () => {
     if (selectedBrushProductIds.length === 0) return;
 
     setConfirmConfig({
       isOpen: true,
-      title: "批量移出刷单商品库",
-      message: `确定将选中的 ${selectedBrushProductIds.length} 个商品移出刷单商品库吗？不会删除原商品资料。`,
+      title: "批量移出刷单商品池",
+      message: `确定将选中的 ${selectedBrushProductIds.length} 个商品移出刷单商品池吗？不会删除原商品资料。`,
       onConfirm: async () => {
         try {
           const res = await fetch("/api/brush-products", {
@@ -378,7 +509,11 @@ export default function BrushProductsPage() {
     });
   };
 
-  const [exportProgress, setExportProgress] = useState<{ isOpen: boolean; current: number; total: number } | null>(null);
+  const [exportProgress, setExportProgress] = useState<{
+    isOpen: boolean;
+    current: number;
+    total: number;
+  } | null>(null);
   const exportCancelledRef = useRef(false);
 
   const handleCancelExport = useCallback(() => {
@@ -394,10 +529,9 @@ export default function BrushProductsPage() {
         return;
       }
 
-      // 复制数组并按分类和商品名称进行归类排序
       const sortedItems = [...filteredItems].sort((a, b) => {
-        const catA = (typeof a.product.category === "object" ? a.product.category?.name : a.product.category) || "未分类";
-        const catB = (typeof b.product.category === "object" ? b.product.category?.name : b.product.category) || "未分类";
+        const catA = getCategoryLabel(a.product.category) || "未分类";
+        const catB = getCategoryLabel(b.product.category) || "未分类";
         if (catA !== catB) {
           if (catA === "未分类") return 1;
           if (catB === "未分类") return -1;
@@ -412,7 +546,7 @@ export default function BrushProductsPage() {
         商品图片: "",
         商品名称: item.product.name,
         "SKU/店内码": item.product.sku || "",
-        分类: (typeof item.product.category === "object" ? item.product.category?.name : item.product.category) || "未分类",
+        分类: getCategoryLabel(item.product.category) || "未分类",
         供应商: item.product.supplier?.name || "",
         刷单关键词: item.brushKeyword || "",
         备注: item.product.remark || "",
@@ -437,10 +571,13 @@ export default function BrushProductsPage() {
         header,
         key: header,
         width:
-          header === "商品图片" ? 22 :
-          header === "商品名称" ? 34 :
-          header === "刷单关键词" || header === "备注" ? 24 :
-          18,
+          header === "商品图片"
+            ? 22
+            : header === "商品名称"
+              ? 34
+              : header === "刷单关键词" || header === "备注"
+                ? 24
+                : 18,
       }));
 
       worksheet.eachRow((row: import("exceljs").Row) => {
@@ -479,14 +616,24 @@ export default function BrushProductsPage() {
                 });
               } else if (!image) {
                 worksheet.getCell(`A${rowNumber}`).value = "无图";
-                worksheet.getCell(`A${rowNumber}`).alignment = { horizontal: "center", vertical: "middle" };
+                worksheet.getCell(`A${rowNumber}`).alignment = {
+                  horizontal: "center",
+                  vertical: "middle",
+                };
               }
             } else if (!item.product.image) {
               worksheet.getCell(`A${rowNumber}`).value = "无图";
-              worksheet.getCell(`A${rowNumber}`).alignment = { horizontal: "center", vertical: "middle" };
+              worksheet.getCell(`A${rowNumber}`).alignment = {
+                horizontal: "center",
+                vertical: "middle",
+              };
             }
             processedCount++;
-            setExportProgress({ isOpen: true, current: processedCount, total: sortedItems.length });
+            setExportProgress({
+              isOpen: true,
+              current: processedCount,
+              total: sortedItems.length,
+            });
           })
         );
       }
@@ -516,268 +663,798 @@ export default function BrushProductsPage() {
     }
   }, [filteredItems, showToast]);
 
-  const handleImport = useCallback(async (rows: Record<string, unknown>[] | Record<string, unknown[]>) => {
-    if (!selectedShopId) {
-      showToast("请先选择店铺", "error");
-      return;
-    }
-
-    try {
-      const payload = Array.isArray(rows) ? rows : [];
-      const res = await fetch("/api/brush-products/import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rows: payload, shopId: selectedShopId }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast(data?.error || "导入失败", "error");
+  const handleImport = useCallback(
+    async (rows: Record<string, unknown>[] | Record<string, unknown[]>) => {
+      if (!selectedShopId) {
+        showToast("请先选择店铺", "error");
         return;
       }
 
-      fetchBrushProducts();
-      const summary = [
-        data?.success ? `新增 ${data.success} 条` : "",
-        data?.updated ? `更新 ${data.updated} 条` : "",
-        data?.failed ? `失败 ${data.failed} 条` : "",
-      ].filter(Boolean).join("，");
+      try {
+        const payload = Array.isArray(rows) ? rows : [];
+        const res = await fetch("/api/brush-products/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rows: payload, shopId: selectedShopId }),
+        });
 
-      showToast(summary || "导入完成", data?.failed ? "info" : "success");
-    } catch (error) {
-      console.error("Failed to import brush products:", error);
-      showToast("导入失败", "error");
-    }
-  }, [fetchBrushProducts, selectedShopId, showToast]);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data?.error || "导入失败", "error");
+          return;
+        }
+
+        void fetchBrushProducts();
+        const summary = [
+          data?.success ? `新增 ${data.success} 条` : "",
+          data?.updated ? `更新 ${data.updated} 条` : "",
+          data?.failed ? `失败 ${data.failed} 条` : "",
+        ]
+          .filter(Boolean)
+          .join("，");
+
+        showToast(summary || "导入完成", data?.failed ? "info" : "success");
+      } catch (error) {
+        console.error("Failed to import brush products:", error);
+        showToast("导入失败", "error");
+      }
+    },
+    [fetchBrushProducts, selectedShopId, showToast]
+  );
+
+  if (userLoading) {
+    return (
+      <div className="space-y-4 sm:space-y-5">
+        <div className="h-18 w-56 animate-pulse rounded-2xl bg-muted/35" />
+        <div className={cn(CARD_CLASS, "h-28 animate-pulse")} />
+        <ProductsSkeleton viewMode="grid" />
+      </div>
+    );
+  }
 
   if (!canManage) {
     return (
       <div className="py-24 text-center">
-        <div className="w-20 h-20 rounded-full bg-muted/30 flex items-center justify-center mx-auto mb-6">
-          <Tags size={36} className="text-muted-foreground/40" />
+        <div className="mx-auto mb-5 flex h-18 w-18 items-center justify-center rounded-full bg-muted/30">
+          <Tags size={32} className="text-muted-foreground/45" />
         </div>
-        <h3 className="text-xl font-black mb-2">暂无访问权限</h3>
-        <p className="text-muted-foreground text-sm">您没有管理刷单商品库的权限。</p>
+        <h1 className="text-2xl font-black tracking-tight text-foreground">暂无访问权限</h1>
+        <p className="mt-2 text-sm text-muted-foreground">您没有管理刷单商品池的权限。</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
+    <div className="space-y-4 pb-24 sm:space-y-5">
+      {/* 1. 顶部导航与操作栏 */}
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <BackButton
-            className="group inline-flex h-10 items-center gap-2 rounded-full border border-black/8 bg-white/76 px-4 text-sm font-bold text-muted-foreground shadow-2xs transition-all hover:border-black/12 hover:bg-white hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+            fallbackHref="/brush"
+            className="group inline-flex h-8.5 items-center gap-1.5 rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold text-muted-foreground transition-colors hover:border-black/15 hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20"
           >
-            <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-0.5" />
-            <span>返回上一页</span>
+            <ArrowLeft size={14} className="transition-transform group-hover:-translate-x-0.5" />
+            <span>返回刷单中心</span>
           </BackButton>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl">刷单商品库</h1>
-            <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full border border-black/8 bg-white/76 px-3 text-xs font-bold leading-none text-foreground shadow-2xs dark:border-white/10 dark:bg-white/[0.04]">
-              {items.length}
-            </span>
+
+          {/* 子页快捷互跳 */}
+          <div className="hidden items-center gap-1.5 sm:flex">
+            <Link
+              href="/brush-plans"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/8 bg-white px-3 text-[11.5px] font-bold text-muted-foreground transition-colors hover:text-foreground dark:border-white/10 dark:bg-white/[0.04]"
+            >
+              <CalendarCheck size={12.5} className="text-amber-500" />
+              <span>安排表</span>
+            </Link>
+            <Link
+              href="/brush-orders"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/8 bg-white px-3 text-[11.5px] font-bold text-muted-foreground transition-colors hover:text-foreground dark:border-white/10 dark:bg-white/[0.04]"
+            >
+              <PenSquare size={12.5} className="text-sky-500" />
+              <span>刷单订单</span>
+            </Link>
           </div>
-          <p className="text-muted-foreground mt-2 text-sm sm:text-lg">先选店铺，再从对应商品库里挑刷单商品，后面安排时会更稳。</p>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:justify-end">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-[30px]">
+                  刷单商品池
+                </h1>
+                {selectedShop ? (
+                  <span className="rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                    {selectedShop.name}
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground sm:text-[13px]">
+                按店铺维护常用补单商品与搜索关键词，排单时直接调用
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void fetchBrushProducts()}
+              disabled={isLoading || !selectedShopId}
+              aria-label="刷新商品池"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 bg-white text-muted-foreground transition-colors hover:text-foreground disabled:opacity-45 dark:border-white/10 dark:bg-white/[0.04] sm:hidden"
+            >
+              <RefreshCw size={14} className={cn(isLoading && "animate-spin")} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setIsImportOpen(true)}
+              className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/8 bg-white px-3 text-xs font-bold text-foreground transition-colors hover:border-black/15 hover:bg-black/[0.02] active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20 dark:hover:bg-white/[0.07] sm:px-4"
+            >
+              <Upload size={13.5} className="shrink-0 text-muted-foreground" />
+              <span className="truncate">导入</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExport()}
+              disabled={filteredItems.length === 0}
+              className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/8 bg-white px-3 text-xs font-bold text-foreground transition-colors hover:border-black/15 hover:bg-black/[0.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20 dark:hover:bg-white/[0.07] sm:px-4"
+            >
+              <Download size={13.5} className="shrink-0 text-muted-foreground" />
+              <span className="truncate">导出</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!selectedShopId) {
+                  showToast("请先选择店铺", "error");
+                  return;
+                }
+                setIsPickerOpen(true);
+              }}
+              disabled={!selectedShopId}
+              className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-xs font-bold text-primary-foreground shadow-sm shadow-primary/20 transition-opacity hover:opacity-92 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:px-4.5"
+            >
+              <Plus size={14.5} className="shrink-0" />
+              <span className="truncate sm:hidden">添加</span>
+              <span className="hidden truncate sm:inline">添加商品</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void fetchBrushProducts()}
+              disabled={isLoading || !selectedShopId}
+              title="刷新商品池"
+              aria-label="刷新商品池"
+              className="hidden h-9.5 w-9.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 bg-white text-muted-foreground transition-colors hover:border-black/15 hover:text-foreground disabled:opacity-45 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20 sm:inline-flex"
+            >
+              <RefreshCw size={14} className={cn(isLoading && "animate-spin")} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* 2. 紧凑单卡「商品池概况」Hero 条 */}
+      <section className={cn(CARD_CLASS, "relative overflow-hidden p-4 sm:p-5")}>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-clip rounded-[inherit]"
+        >
+          <div className="absolute -left-16 -top-16 h-44 w-64 rounded-full bg-sky-500/[0.06] blur-3xl dark:bg-sky-400/[0.09]" />
+          <div className="absolute -right-16 -top-16 h-44 w-56 rounded-full bg-emerald-500/[0.045] blur-3xl dark:bg-emerald-400/[0.07]" />
+        </div>
+
+        <div className="relative z-10 grid grid-cols-2 gap-3.5 lg:grid-cols-[minmax(190px,1.05fr)_minmax(220px,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-0 lg:divide-x lg:divide-black/[0.06] dark:lg:divide-white/[0.07]">
+          {/* 在池总数 */}
+          <div className="lg:pr-5">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-sky-500" />
+              <span>当前店铺在池</span>
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-1 font-mono tabular-nums">
+              <span className="text-[28px] leading-none font-black tracking-tight text-foreground sm:text-[34px]">
+                {formatInt(poolStats.total)}
+              </span>
+              <span className="font-sans text-xs font-semibold text-muted-foreground">件</span>
+              {hasActiveFilters ? (
+                <span className="ml-1.5 rounded-full bg-sky-500/12 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                  筛出 {formatInt(filteredItems.length)}
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          {/* 关键词覆盖率 */}
+          <div className="lg:px-5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full bg-emerald-500" />
+                关键词覆盖率
+              </span>
+              <span
+                className={cn(
+                  "font-mono text-[11px] font-black tabular-nums",
+                  poolStats.coveragePct === 100 && poolStats.total > 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-foreground"
+                )}
+              >
+                {poolStats.coveragePct}%
+              </span>
+            </div>
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-[width] duration-300",
+                  poolStats.coveragePct === 100 && poolStats.total > 0
+                    ? "bg-emerald-500"
+                    : "bg-sky-500"
+                )}
+                style={{ width: `${poolStats.coveragePct}%` }}
+              />
+            </div>
+            <div className="mt-1.5 font-mono text-[10.5px] tabular-nums text-muted-foreground">
+              已设 <strong className="text-foreground">{formatInt(poolStats.filled)}</strong> /{" "}
+              {formatInt(poolStats.total)} 件
+            </div>
+          </div>
+
+          {/* 待设词快捷入口 */}
           <button
-            onClick={() => setIsImportOpen(true)}
-            className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-black/8 bg-white/76 px-4 text-sm font-bold text-foreground shadow-2xs transition-all hover:border-black/12 hover:bg-white active:scale-95 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] sm:h-12 sm:px-5"
+            type="button"
+            onClick={() =>
+              setKeywordFilter((prev) => (prev === "missing" ? "all" : "missing"))
+            }
+            className={cn(
+              "cursor-pointer rounded-xl text-left transition-colors lg:rounded-none lg:px-5",
+              keywordFilter === "missing" && "text-amber-600 dark:text-amber-300"
+            )}
           >
-            <Plus size={16} />
-            <span className="truncate">导入</span>
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-amber-500" />
+              <span>待设关键词</span>
+              {poolStats.missing > 0 ? (
+                <span className="rounded-full bg-amber-500/12 px-1.5 py-px text-[9.5px] font-bold text-amber-700 dark:text-amber-300">
+                  {keywordFilter === "missing" ? "已筛选" : "点击筛选"}
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-1 font-mono tabular-nums">
+              <span
+                className={cn(
+                  "text-2xl leading-none font-black sm:text-[26px]",
+                  poolStats.missing > 0
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-emerald-600 dark:text-emerald-400"
+                )}
+              >
+                {formatInt(poolStats.missing)}
+              </span>
+              <span className="font-sans text-xs font-semibold text-muted-foreground">
+                {poolStats.missing > 0 ? "件" : "全部齐备"}
+              </span>
+            </div>
           </button>
-          <button
-            onClick={handleExport}
-            className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-black/8 bg-white/76 px-4 text-sm font-bold text-foreground shadow-2xs transition-all hover:border-black/12 hover:bg-white active:scale-95 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] sm:h-12 sm:px-5"
-          >
-            <Download size={16} className="rotate-180" />
-            <span className="truncate">导出</span>
-          </button>
-          <button
-            onClick={() => {
-              if (!selectedShopId) {
-                showToast("请先选择店铺", "error");
-                return;
-              }
-              setIsPickerOpen(true);
-            }}
-            disabled={!selectedShopId}
-            className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-black text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:-translate-y-0.5 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:h-12 sm:px-6"
-          >
-            <Plus size={18} />
-            <span className="truncate sm:hidden">添加</span>
-            <span className="hidden truncate sm:inline">添加商品</span>
-          </button>
-        </div>
-      </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-[minmax(0,1fr)_220px_220px_auto]">
-        <div className="col-span-2 flex h-11 items-center gap-3 rounded-full border border-black/8 bg-white/85 px-5 shadow-2xs transition-all focus-within:border-primary/30 focus-within:ring-2 focus-within:ring-primary/10 dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:bg-white/[0.06] md:col-span-1">
-          <Search size={18} className="text-muted-foreground" />
-          <input
-            type="text"
-            placeholder="搜索商品名称、SKU、刷单关键词..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="bg-transparent border-none outline-none w-full text-sm"
-          />
-        </div>
-
-        <div className="h-11">
-          <CustomSelect
-            options={shops.map((shop) => ({ value: shop.id, label: shop.name }))}
-            value={selectedShopId}
-            onChange={setSelectedShopId}
-            placeholder="先选择店铺"
-            className="h-full"
-            triggerClassName="h-full rounded-full border border-black/8 bg-white/85 px-4 text-sm shadow-2xs dark:border-white/10 dark:bg-white/[0.04]"
-          />
-        </div>
-
-        <div className="h-11">
-          <CustomSelect
-            options={[
-              { value: "", label: "所有供应商" },
-              ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
-            ]}
-            value={supplierFilter}
-            onChange={setSupplierFilter}
-            className="h-full"
-            triggerClassName="h-full rounded-full border border-black/8 bg-white/85 px-4 text-sm shadow-2xs dark:border-white/10 dark:bg-white/[0.04]"
-          />
+          {/* 分类与供应商 */}
+          <div className="lg:pl-5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-muted-foreground">
+              <span>分类 / 供应商</span>
+              {dirtyCount > 0 ? (
+                <span className="rounded-full bg-sky-500/12 px-2 py-px font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                  {dirtyCount} 项未保存
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-2 font-mono tabular-nums">
+              <span className="text-2xl leading-none font-black text-foreground sm:text-[26px]">
+                {formatInt(poolStats.categoryCount)}
+              </span>
+              <span className="font-sans text-[11px] text-muted-foreground">类</span>
+              <span className="text-muted-foreground/30">/</span>
+              <span className="text-2xl leading-none font-black text-foreground sm:text-[26px]">
+                {formatInt(poolStats.supplierCount)}
+              </span>
+              <span className="font-sans text-[11px] text-muted-foreground">家</span>
+            </div>
+          </div>
         </div>
 
-        {(searchQuery || supplierFilter) && (
-          <button
-            onClick={resetFilters}
-            className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 text-xs font-bold text-primary transition-all hover:bg-primary/10 active:scale-95 md:col-span-1 md:justify-self-start"
-          >
-            <RotateCcw size={14} />
-            重置
-          </button>
-        )}
-      </div>
+        {/* 多店铺快捷切换条 */}
+        {shops.length > 1 ? (
+          <div className="relative z-10 mt-3.5 flex items-center gap-1.5 overflow-x-auto border-t border-black/[0.055] pt-3 pb-0.5 no-scrollbar dark:border-white/[0.065]">
+            <span className="mr-1 shrink-0 text-[10.5px] font-bold text-muted-foreground/80">
+              切换店铺
+            </span>
+            {shops.map((shop) => {
+              const active = shop.id === selectedShopId;
+              return (
+                <button
+                  key={shop.id}
+                  type="button"
+                  onClick={() => handleShopChange(shop.id)}
+                  className={cn(
+                    "inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-3 text-[11.5px] font-bold transition-colors",
+                    active
+                      ? "bg-foreground text-background shadow-2xs"
+                      : "bg-black/[0.035] text-muted-foreground hover:bg-black/[0.06] hover:text-foreground dark:bg-white/[0.05] dark:hover:bg-white/[0.09]"
+                  )}
+                >
+                  {shop.name}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </section>
 
-      {isLoading ? (
-        <div className="py-20 text-center text-muted-foreground">加载中...</div>
-      ) : filteredItems.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
+      {/* 3. 筛选与视图工具栏 */}
+      <section className={cn(CARD_CLASS, "p-3 sm:px-4 sm:py-3.5")}>
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+          {/* 搜索框 */}
+          <div className="flex h-9.5 flex-1 items-center gap-2.5 rounded-full border border-black/8 bg-white px-4 transition-colors focus-within:border-primary/35 dark:border-white/10 dark:bg-white/[0.04]">
+            <Search size={15} className="shrink-0 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder="搜索商品名称、SKU、分类、刷单关键词..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-full w-full border-none bg-transparent text-xs font-medium text-foreground outline-none placeholder:text-muted-foreground sm:text-[13px]"
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="清空搜索"
+                className="cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            {/* 店铺下拉（配合快捷条，店铺很多时也支持搜索） */}
+            <CustomSelect
+              options={shops.map((shop) => ({ value: shop.id, label: shop.name }))}
+              value={selectedShopId}
+              onChange={handleShopChange}
+              placeholder="选择店铺"
+              matchTriggerWidth={false}
+              className="h-9.5 w-full sm:w-36"
+              triggerClassName="h-full w-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04]"
+            />
+
+            {/* 供应商下拉 */}
+            <CustomSelect
+              options={[
+                { value: "", label: "全部供应商" },
+                ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
+              ]}
+              value={supplierFilter}
+              onChange={setSupplierFilter}
+              matchTriggerWidth={false}
+              className="h-9.5 w-full sm:w-36"
+              triggerClassName="h-full w-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04]"
+            />
+
+            {/* 关键词状态三态胶囊 */}
+            <div className="col-span-2 flex items-center justify-between gap-2 sm:col-span-1 sm:justify-start">
+              <div className="grid h-9.5 flex-1 grid-cols-3 items-center rounded-full border border-black/8 bg-black/[0.025] p-0.5 dark:border-white/10 dark:bg-white/[0.04] sm:inline-flex sm:flex-initial">
+                {(
+                  [
+                    { value: "all", label: "全部", count: poolStats.total },
+                    { value: "filled", label: "已设词", count: poolStats.filled },
+                    { value: "missing", label: "待设词", count: poolStats.missing },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    onClick={() => setKeywordFilter(tab.value)}
+                    className={cn(
+                      "inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded-full px-2.5 text-[11.5px] font-bold whitespace-nowrap transition-colors",
+                      keywordFilter === tab.value
+                        ? "bg-white text-foreground shadow-2xs dark:bg-white/14 dark:text-white"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <span>{tab.label}</span>
+                    <span className="font-mono text-[10px] opacity-70 tabular-nums">
+                      {tab.count}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* 网格 / 列表切换 */}
+              <div className="inline-flex h-9.5 shrink-0 items-center rounded-full border border-black/8 bg-black/[0.025] p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("grid")}
+                  title="网格视图"
+                  aria-label="网格视图"
+                  className={cn(
+                    "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors",
+                    viewMode === "grid"
+                      ? "bg-white text-foreground shadow-2xs dark:bg-white/14 dark:text-white"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <LayoutGrid size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("list")}
+                  title="列表视图（适合批量维护关键词）"
+                  aria-label="列表视图"
+                  className={cn(
+                    "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors",
+                    viewMode === "list"
+                      ? "bg-white text-foreground shadow-2xs dark:bg-white/14 dark:text-white"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <List size={14} />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. 商品展示区（网格 / 列表双视图） */}
+      {isLoading || !shopsLoaded ? (
+        <ProductsSkeleton viewMode={viewMode} />
+      ) : filteredItems.length === 0 ? (
+        <div
+          className={cn(
+            CARD_CLASS,
+            "flex flex-col items-center justify-center gap-3 px-6 py-20 text-center"
+          )}
+        >
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted/30 text-muted-foreground/40">
+            <Tags size={28} />
+          </div>
+          <h3 className="text-base font-black text-foreground">
+            {items.length === 0 ? "当前店铺刷单商品池还是空的" : "没有找到匹配的商品"}
+          </h3>
+          <p className="max-w-sm text-xs text-muted-foreground">
+            {items.length === 0
+              ? "先从店铺商品库里挑选常用补单商品加进来，后续排单与录单都会更顺手。"
+              : "试试更换关键词、供应商或切换关键词状态筛选。"}
+          </p>
+          {items.length === 0 && selectedShopId ? (
+            <button
+              type="button"
+              onClick={() => setIsPickerOpen(true)}
+              className="mt-1 inline-flex h-9.5 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-5 text-xs font-bold text-primary-foreground"
+            >
+              <Plus size={14} />
+              <span>挑选商品加入</span>
+            </button>
+          ) : hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="mt-1 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-white px-4 text-xs font-bold text-foreground hover:bg-black/[0.03] dark:border-white/12 dark:bg-white/[0.05]"
+            >
+              <RotateCcw size={13} />
+              <span>清除筛选条件</span>
+            </button>
+          ) : null}
+        </div>
+      ) : viewMode === "grid" ? (
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
           {filteredItems.map((item) => {
             const product = item.product;
+            const sku = cleanSku(product.sku);
+            const category = getCategoryLabel(product.category);
             const editingValue = editingKeywords[item.id] ?? item.brushKeyword ?? "";
             const isDirty = editingValue !== (item.brushKeyword ?? "");
+            const hasSavedKeyword = Boolean(item.brushKeyword && item.brushKeyword.trim());
             const isSelected = selectedBrushProductIds.includes(item.id);
+            const isSaving = savingProductId === item.id;
+
             return (
-              <div
+              <article
                 key={item.id}
-                className={`group relative flex flex-col overflow-hidden rounded-[22px] border bg-white/78 shadow-2xs backdrop-blur-xl transition-all duration-200 cursor-pointer dark:bg-white/[0.04] sm:rounded-[24px] ${
+                className={cn(
+                  "group relative flex flex-col overflow-hidden rounded-[22px] border bg-white/85 shadow-2xs transition-colors dark:bg-white/[0.04]",
                   isSelected
-                    ? "border-primary/40 bg-primary/5 ring-2 ring-primary/10 shadow-lg shadow-primary/10 dark:bg-primary/10"
-                    : "border-black/8 hover:-translate-y-1 hover:border-black/12 hover:bg-white hover:shadow-xl hover:shadow-primary/10 dark:border-white/10 dark:hover:border-white/16 dark:hover:bg-white/[0.065] sm:hover:-translate-y-1.5 sm:hover:shadow-2xl"
-                }`}
+                    ? "border-foreground/35 bg-black/[0.03] ring-1 ring-inset ring-foreground/20 dark:border-white/35 dark:bg-white/[0.08]"
+                    : "border-black/8 hover:border-black/16 dark:border-white/10 dark:hover:border-white/18"
+                )}
               >
-                <div className="relative aspect-[0.98/1] w-full overflow-hidden bg-black/3 dark:bg-white/[0.03] sm:aspect-4/3">
-                    {product.image ? (
-                      <Image
-                        src={product.image}
-                        alt={product.name}
-                        fill
-                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                        className="object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-                        unoptimized
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-muted-foreground/40">
-                        <Package size={28} />
-                      </div>
-                    )}
+                {/* 商品主图（点击勾选按钮选择） */}
+                <div className="relative aspect-[4/3] w-full overflow-hidden bg-black/[0.03] dark:bg-white/[0.03]">
+                  {product.image ? (
+                    <Image
+                      src={product.image}
+                      alt={product.name}
+                      fill
+                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                      className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      unoptimized
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-muted-foreground/30">
+                      <Package size={26} />
+                    </div>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => toggleSelectProduct(item.id)}
-                    className={`absolute left-2.5 top-2.5 z-10 inline-flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 transition-all duration-300 sm:left-3 sm:top-3 sm:h-6 sm:w-6 ${
+                    aria-label={isSelected ? "取消选择" : "选择商品"}
+                    className={cn(
+                      "absolute left-2.5 top-2.5 z-10 inline-flex size-6 cursor-pointer items-center justify-center rounded-full border-2 transition-all",
                       isSelected
-                        ? "scale-110 border-foreground bg-foreground text-background dark:text-black"
+                        ? "border-foreground bg-foreground text-background"
                         : anySelected
-                          ? "border-white/50 bg-white/50 text-transparent dark:border-white/20 dark:bg-zinc-800/50"
-                          : "border-white/50 bg-white/50 text-transparent opacity-0 group-hover:opacity-100 hover:border-foreground/50 dark:border-white/20 dark:bg-zinc-800/50"
-                    }`}
-                    title={isSelected ? "取消选择" : "选择商品"}
+                          ? "border-white/80 bg-black/25 text-transparent dark:border-white/40"
+                          : "border-white/80 bg-black/25 text-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                    )}
                   >
-                    <Check size={14} strokeWidth={4} />
+                    <Check size={12} strokeWidth={3.5} />
                   </button>
+
+                  {category ? (
+                    <span className="pointer-events-none absolute right-2 top-2 max-w-[96px] truncate rounded-full bg-black/55 px-2 py-0.5 text-[9.5px] font-semibold text-white">
+                      {category}
+                    </span>
+                  ) : null}
                 </div>
 
-                <div className="flex flex-1 flex-col p-2.5 sm:p-5">
+                {/* 内容区 */}
+                <div className="flex flex-1 flex-col p-3 sm:p-3.5">
                   <h3
-                    className="mb-1.5 line-clamp-3 text-[12px] font-bold leading-snug text-foreground transition-colors group-hover:text-primary break-words sm:mb-2.5 sm:line-clamp-none sm:text-[15px]"
                     title={product.name}
+                    className="line-clamp-2 min-h-[34px] text-[12.5px] leading-snug font-bold text-foreground sm:min-h-[38px] sm:text-[13.5px]"
                   >
                     {product.name}
                   </h3>
 
-                  <div className="flex min-h-[20px] flex-wrap items-center gap-1 text-xs text-muted-foreground sm:min-h-[22px] sm:gap-1.5">
-                    {item.shopName && (
-                      <span className="flex h-5 items-center rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary sm:px-2">
-                        {item.shopName}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
+                    {sku ? (
+                      <span className="max-w-full truncate rounded-md bg-black/[0.045] px-1.5 py-px font-mono tabular-nums dark:bg-white/[0.065]">
+                        {sku}
                       </span>
-                    )}
-                    {product.sku && <span className="flex h-5 items-center rounded-full bg-secondary/80 px-1.5 py-0.5 font-mono text-[10px] leading-none sm:px-2">{product.sku}</span>}
-                    {product.supplier?.name && (
-                      <span className="hidden h-5 items-center gap-1 rounded-full border border-zinc-500/10 bg-zinc-500/5 px-2 py-0.5 text-[10px] leading-none sm:flex">
-                        <Store size={10} />
-                        {product.supplier.name}
+                    ) : null}
+                    {product.supplier?.name ? (
+                      <span className="hidden max-w-[116px] items-center gap-0.5 truncate rounded-md bg-black/[0.035] px-1.5 py-px dark:bg-white/[0.05] sm:inline-flex">
+                        <Store size={9.5} className="shrink-0 opacity-70" />
+                        <span className="truncate">{product.supplier.name}</span>
                       </span>
-                    )}
+                    ) : null}
                   </div>
 
-                  <div className="mt-3 border-t border-black/6 pt-3 dark:border-white/8 sm:mt-4 sm:pt-4">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/60">刷单关键词</div>
+                  {/* 紧凑关键词编辑区 */}
+                  <div className="mt-auto pt-3">
+                    <div className="mb-1 flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
+                        <span
+                          className={cn(
+                            "size-1.5 rounded-full",
+                            isDirty
+                              ? "bg-sky-500"
+                              : hasSavedKeyword
+                                ? "bg-emerald-500"
+                                : "bg-amber-500/70"
+                          )}
+                        />
+                        {isDirty ? "待保存" : hasSavedKeyword ? "搜索关键词" : "待设关键词"}
+                      </span>
+                      {isDirty ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleRevertKeyword(item.id)}
+                            disabled={isSaving}
+                            className="cursor-pointer rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground hover:text-foreground"
+                          >
+                            撤销
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveKeyword(item)}
+                            disabled={isSaving}
+                            className="cursor-pointer rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                          >
+                            {isSaving ? "保存中" : "保存"}
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
                     <textarea
                       value={editingValue}
                       onChange={(e) => handleKeywordChange(item.id, e.target.value)}
-                      placeholder="填写刷单提示词"
+                      onKeyDown={(e) => {
+                        if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && isDirty) {
+                          e.preventDefault();
+                          void handleSaveKeyword(item);
+                        }
+                      }}
+                      placeholder="填写搜索提示词（Ctrl+Enter 保存）"
                       rows={2}
-                      className="mt-2 w-full resize-none rounded-[18px] border border-black/8 bg-white/82 px-2.5 py-2 text-xs font-medium outline-none shadow-inner transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/10 dark:border-white/10 dark:bg-black/20 sm:px-3 sm:text-sm"
+                      className={cn(
+                        "w-full resize-none rounded-xl border bg-black/[0.02] px-2.5 py-1.5 text-[11.5px] leading-relaxed font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 dark:bg-white/[0.03] sm:text-xs",
+                        isDirty
+                          ? "border-sky-500/45 bg-white dark:bg-[#0f1522]"
+                          : "border-black/[0.06] focus:border-primary/35 focus:bg-white dark:border-white/[0.08] dark:focus:bg-[#0f1522]"
+                      )}
                     />
-                    <div className="mt-2 flex items-center justify-end">
-                      <button
-                        type="button"
-                        onClick={() => handleSaveKeyword(item)}
-                        disabled={!isDirty || savingProductId === item.id}
-                        className="inline-flex h-8 items-center rounded-full bg-primary px-3 text-[11px] font-black text-primary-foreground shadow-sm shadow-primary/15 transition-all hover:-translate-y-0.5 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 sm:h-9 sm:px-4 sm:text-xs"
-                      >
-                        {savingProductId === item.id ? "保存中..." : "保存关键词"}
-                      </button>
-                    </div>
                   </div>
 
-                  {product.remark && (
-                    <div className="mt-2.5 line-clamp-2 rounded-xl border border-amber-500/10 bg-amber-500/5 px-2.5 py-2.5 text-[11px] text-amber-700 dark:text-amber-400 sm:mt-3 sm:px-3 sm:py-3 sm:text-xs">
-                      {product.remark}
+                  {product.remark ? (
+                    <div
+                      title={product.remark}
+                      className="mt-2 line-clamp-1 rounded-lg bg-amber-500/[0.08] px-2 py-1 text-[10.5px] text-amber-700 dark:text-amber-300"
+                    >
+                      备注：{product.remark}
                     </div>
-                  )}
+                  ) : null}
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
       ) : (
-        <div className="py-24 text-center">
-          <div className="w-20 h-20 rounded-full bg-muted/30 flex items-center justify-center mx-auto mb-6">
-            <Tags size={36} className="text-muted-foreground/30" />
+        /* 列表视图（适合快速批量维护关键词） */
+        <section className={cn(CARD_CLASS, "isolate overflow-hidden")}>
+          <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+            {filteredItems.map((item) => {
+              const product = item.product;
+              const sku = cleanSku(product.sku);
+              const category = getCategoryLabel(product.category);
+              const editingValue = editingKeywords[item.id] ?? item.brushKeyword ?? "";
+              const isDirty = editingValue !== (item.brushKeyword ?? "");
+              const hasSavedKeyword = Boolean(item.brushKeyword && item.brushKeyword.trim());
+              const isSelected = selectedBrushProductIds.includes(item.id);
+              const isSaving = savingProductId === item.id;
+
+              return (
+                <div
+                  key={item.id}
+                  className={cn(
+                    "flex flex-col gap-2.5 px-4 py-3 transition-colors sm:px-5 md:flex-row md:items-center md:gap-4",
+                    isSelected
+                      ? "bg-black/[0.04] dark:bg-white/[0.07]"
+                      : "hover:bg-black/[0.015] dark:hover:bg-white/[0.02]"
+                  )}
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSelectProduct(item.id)}
+                      aria-label={isSelected ? "取消选择" : "选择商品"}
+                      className={cn(
+                        "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition-colors",
+                        isSelected
+                          ? "border-foreground bg-foreground text-background"
+                          : "border-muted-foreground/35 hover:border-foreground/60"
+                      )}
+                    >
+                      {isSelected ? <Check size={11} strokeWidth={3.5} /> : null}
+                    </button>
+
+                    <div className="relative size-11 shrink-0 overflow-hidden rounded-xl border border-black/[0.06] bg-black/[0.03] dark:border-white/[0.08] dark:bg-white/[0.04]">
+                      {product.image ? (
+                        <Image
+                          src={product.image}
+                          alt={product.name}
+                          fill
+                          unoptimized
+                          className="object-cover"
+                          sizes="44px"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-muted-foreground/30">
+                          <Package size={16} />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p
+                        title={product.name}
+                        className="truncate text-[13px] font-bold text-foreground"
+                      >
+                        {product.name}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground">
+                        {sku ? (
+                          <span className="rounded-md bg-black/[0.045] px-1.5 py-px font-mono tabular-nums dark:bg-white/[0.065]">
+                            {sku}
+                          </span>
+                        ) : null}
+                        {category ? (
+                          <span className="rounded-md bg-black/[0.035] px-1.5 py-px dark:bg-white/[0.05]">
+                            {category}
+                          </span>
+                        ) : null}
+                        {product.supplier?.name ? (
+                          <span className="inline-flex items-center gap-0.5 text-muted-foreground/85">
+                            <Store size={10} />
+                            {product.supplier.name}
+                          </span>
+                        ) : null}
+                        {product.remark ? (
+                          <span className="truncate text-amber-600 dark:text-amber-400">
+                            · {product.remark}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 行内快捷关键词输入 */}
+                  <div className="flex items-center gap-2 pl-8 md:w-[340px] md:shrink-0 md:pl-0 lg:w-[400px]">
+                    <div className="relative flex-1">
+                      <span
+                        title={isDirty ? "待保存" : hasSavedKeyword ? "已设关键词" : "待设关键词"}
+                        className={cn(
+                          "pointer-events-none absolute left-3 top-1/2 size-1.5 -translate-y-1/2 rounded-full",
+                          isDirty
+                            ? "bg-sky-500"
+                            : hasSavedKeyword
+                              ? "bg-emerald-500"
+                              : "bg-amber-500/75"
+                        )}
+                      />
+                      <input
+                        type="text"
+                        value={editingValue}
+                        onChange={(e) => handleKeywordChange(item.id, e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && isDirty) {
+                            e.preventDefault();
+                            void handleSaveKeyword(item);
+                          } else if (e.key === "Escape" && isDirty) {
+                            handleRevertKeyword(item.id);
+                          }
+                        }}
+                        placeholder="输入搜索关键词，回车保存..."
+                        className={cn(
+                          "h-9 w-full rounded-full border bg-black/[0.02] pl-6.5 pr-3 text-xs font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 dark:bg-white/[0.03]",
+                          isDirty
+                            ? "border-sky-500/45 bg-white dark:bg-[#0f1522]"
+                            : "border-black/[0.06] focus:border-primary/35 focus:bg-white dark:border-white/[0.08] dark:focus:bg-[#0f1522]"
+                        )}
+                      />
+                    </div>
+                    {isDirty ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveKeyword(item)}
+                          disabled={isSaving}
+                          className="h-8.5 shrink-0 cursor-pointer rounded-full bg-primary px-3 text-[11px] font-bold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                        >
+                          {isSaving ? "保存中" : "保存"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRevertKeyword(item.id)}
+                          disabled={isSaving}
+                          aria-label="撤销修改"
+                          className="inline-flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground hover:text-foreground dark:border-white/10"
+                        >
+                          <X size={13} />
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <h3 className="text-xl font-black mb-2">刷单商品库还是空的</h3>
-          <p className="text-muted-foreground text-sm">先从现有商品库里挑一些常用刷单商品加进来。</p>
-        </div>
+        </section>
       )}
 
       <ProductSelectionModal
         isOpen={isPickerOpen}
         onClose={() => setIsPickerOpen(false)}
-        onSelect={(products) => handleAddProducts(products)}
+        onSelect={(products) => void handleAddProducts(products)}
         selectedIds={items.map((item) => getBrushSelectionKey(item))}
         selectedBadgeLabel="已加入刷单库"
         unselectedOnlyLabel="显示未加入"

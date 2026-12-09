@@ -344,39 +344,54 @@ export default function CostBackfillModal({
     void executeSave(submitItems);
   };
 
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   if (!isMounted) return null;
 
   const modalContent = (
     <div className="fixed inset-0 z-100000 flex items-center justify-center p-2 sm:p-4">
       {/* 遮罩背景 */}
-      <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={onClose} />
       
       {/* 对话框主体 */}
-      <div className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] border border-black/8 bg-white/96 shadow-[0_24px_64px_rgba(15,23,42,0.20)] dark:border-white/10 dark:bg-[#0d1420]/98 sm:max-h-[90vh] sm:rounded-[28px]">
+      <div className="relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] sm:max-h-[90dvh] animate-modal-content">
         
         {/* 头部 */}
-        <div className="shrink-0 border-b border-black/6 px-4 pb-3 pt-4 dark:border-white/8 sm:px-6 sm:pb-4 sm:pt-6">
-          <div className="flex items-start justify-between gap-3 sm:gap-4">
-          <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground flex items-center gap-1.5">
-              <Coins size={12} className="text-orange-500" />
-              订单成本回填与修改
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400">
+              <Coins size={17} />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate text-base font-black tracking-tight text-foreground sm:text-lg">
+                  订单成本回填
+                </h2>
+                {order.matchedShopName ? (
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-black/[0.05] px-2 py-0.5 text-[10.5px] font-bold text-muted-foreground dark:bg-white/[0.08]">
+                    {order.matchedShopName}
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-muted-foreground">
+                单号 {order.orderNo}
+              </p>
             </div>
-            <h2 className="mt-1 flex flex-col gap-1 text-lg font-bold tracking-tight text-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1">
-              <span className="break-all pr-2">单号: {order.orderNo}</span>
-              <span className="inline-flex w-fit items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-muted-foreground dark:bg-white/10">
-                {order.matchedShopName}
-              </span>
-            </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/8 bg-white/80 text-muted-foreground transition-all hover:text-foreground dark:border-white/10 dark:bg-white/4 sm:h-9 sm:w-9"
+            className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
             aria-label="关闭"
           >
             <X size={16} />
           </button>
-          </div>
         </div>
 
         {/* 滚动列表 */}
@@ -580,38 +595,40 @@ export default function CostBackfillModal({
         </div>
 
         {/* 底部按钮栏 */}
-        <div className="shrink-0 border-t border-black/6 bg-white/60 px-4 py-4 backdrop-blur-md dark:border-white/8 dark:bg-slate-900/40 sm:px-6">
+        <div className="shrink-0 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <div className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">
-            <AlertTriangle size={14} className="text-amber-500 shrink-0" />
-            更新采购价后，系统会自动更新所有受影响的销售出库成本及净利润。
-          </div>
-          <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:flex sm:items-center">
-            <button
-              onClick={onClose}
-              disabled={isSaving}
-              className="h-11 rounded-xl border border-black/8 bg-white/85 px-4 text-sm font-medium text-foreground transition-all hover:bg-white dark:border-white/10 dark:bg-white/5 sm:h-10 sm:text-xs"
-            >
-              取消
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={isSaving || !order.productCostBreakdown || order.productCostBreakdown.length === 0}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-foreground px-5 text-sm font-medium text-background transition-all hover:opacity-90 disabled:opacity-50 dark:bg-white dark:text-black sm:h-10 sm:text-xs"
-            >
-              {isSaving ? (
-                <>
-                  <Loader2 size={13} className="animate-spin" />
-                  保存中...
-                </>
-              ) : (
-                <>
-                  <Check size={13} />
-                  保存
-                </>
-              )}
-            </button>
-          </div>
+            <div className="flex items-center gap-1.5 text-[11.5px] leading-5 text-muted-foreground">
+              <AlertTriangle size={13.5} className="shrink-0 text-amber-500" />
+              <span>更新采购价后将自动同步重算销售出库成本与净利润</span>
+            </div>
+            <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isSaving}
+                className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground disabled:opacity-45 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={isSaving || !order.productCostBreakdown || order.productCostBreakdown.length === 0}
+                className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-6 text-xs font-black text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-white dark:text-black"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>保存中...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check size={13} />
+                    <span>保存回填</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
 

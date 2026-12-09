@@ -13,20 +13,27 @@ import {
   ChevronDown,
   ChevronUp,
   Clock3,
+  Coins,
   FileText,
   ImageUp,
   Layers,
   Loader2,
   MapPin,
+  Megaphone,
+  Minus,
   Navigation,
+  NotebookPen,
   Package2,
   Pencil,
   Plus,
   RefreshCw,
+  ShoppingBag,
+  Store,
   Trash2,
   TriangleAlert,
   TimerReset,
   Truck,
+  Wallet,
   X,
 } from "lucide-react";
 import { HoverCard, HoverCardTrigger, HoverCardContent, HoverCardArrow } from "@/components/ui/hover-card";
@@ -1360,6 +1367,16 @@ export function PromotionEditModal({
     setVals((prev) => ({ ...prev, [key]: isNaN(v) ? 0 : Math.max(0, v) }));
   };
 
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSaving) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSaving, onClose]);
+
   const handleSave = async () => {
     setIsSaving(true);
     const ok = await onSave(vals);
@@ -1369,26 +1386,34 @@ export function PromotionEditModal({
 
   return createPortal(
     <div className="fixed inset-0 z-100000 flex items-center justify-center px-4">
-      <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-sm rounded-[28px] border border-black/8 bg-white/96 shadow-[0_24px_64px_rgba(15,23,42,0.20)] dark:border-white/10 dark:bg-[#0d1420]/98">
-        {/* 头部 */}
-        <div className="flex items-start justify-between gap-3 px-6 pt-6 pb-4">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">推广费录入</div>
-            <h2 className="mt-1 text-xl font-black tracking-tight text-foreground">{date}</h2>
+      <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={() => { if (!isSaving) onClose(); }} />
+      <div className="relative w-full max-w-sm overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content">
+        {/* 顶栏 */}
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400">
+              <Megaphone size={17} />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-[16px] font-bold tracking-tight text-foreground">推广费录入</h2>
+              <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">{date}</p>
+            </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/8 bg-white/80 text-muted-foreground transition-all hover:text-foreground dark:border-white/10 dark:bg-white/4"
+            disabled={isSaving}
+            aria-label="关闭弹窗"
+            className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 bg-black/[0.02] text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
           >
             <X size={16} />
           </button>
         </div>
 
-        {/* 三平台输入 */}
-        <div className="px-6 flex flex-col gap-3">
+        {/* 平台输入 */}
+        <div className="flex flex-col gap-2.5 px-5 py-5 sm:px-6">
           {PROMOTION_PLATFORM_ROWS.map((row, i) => (
-            <label key={row.key} className="flex items-center gap-3 rounded-2xl border border-black/8 bg-black/2 px-4 dark:border-white/10 dark:bg-white/3 focus-within:ring-2 focus-within:ring-primary/12 focus-within:border-primary/30 transition-all">
+            <label key={row.key} className="flex items-center gap-3 rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 transition-colors focus-within:border-sky-500/45 focus-within:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:bg-[#0e131e]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={row.icon}
@@ -1397,7 +1422,7 @@ export function PromotionEditModal({
                 onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
               />
               <span className="w-10 shrink-0 text-sm font-semibold text-foreground">{row.label}</span>
-              <span className="text-sm font-bold text-muted-foreground">¥</span>
+              <span className="font-mono text-sm font-bold text-muted-foreground">¥</span>
               <input
                 autoFocus={i === 0}
                 type="number"
@@ -1405,32 +1430,37 @@ export function PromotionEditModal({
                 min="0"
                 value={vals[row.key] === 0 ? "" : String(vals[row.key])}
                 onChange={(e) => setField(row.key, e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") handleSave(); else if (e.key === "Escape") onClose(); }}
+                onKeyDown={(e) => { if (e.key === "Enter") void handleSave(); else if (e.key === "Escape" && !isSaving) onClose(); }}
                 disabled={isSaving}
                 placeholder="0.00"
-                className="h-12 flex-1 bg-transparent text-sm font-semibold text-foreground outline-none placeholder:text-muted-foreground/50"
+                className="h-11 flex-1 bg-transparent font-mono text-[15px] font-bold tabular-nums text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/45"
               />
             </label>
           ))}
         </div>
 
-        {/* 合计 + 按钮 */}
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-black/6 dark:border-white/8 px-6 py-4">
-          <div className="text-sm text-muted-foreground">
-            合计 <span className="text-lg font-black text-foreground">¥{total.toFixed(2)}</span>
+        {/* 底栏：合计 + 按钮 */}
+        <div className="flex items-center justify-between gap-3 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium text-muted-foreground">当日推广合计</div>
+            <div className="font-mono text-lg font-black leading-tight tabular-nums text-rose-600 dark:text-rose-400">
+              ¥{total.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={onClose}
               disabled={isSaving}
-              className="h-10 px-4 rounded-xl border border-black/8 bg-white/85 text-sm font-black text-foreground transition-all hover:bg-white dark:border-white/10 dark:bg-white/5"
+              className="inline-flex h-10 items-center justify-center rounded-full border border-black/10 bg-transparent px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/12 dark:hover:bg-white/[0.06] cursor-pointer"
             >
               取消
             </button>
             <button
-              onClick={handleSave}
+              type="button"
+              onClick={() => void handleSave()}
               disabled={isSaving}
-              className="h-10 px-5 rounded-xl bg-foreground text-sm font-black text-background transition-all hover:opacity-90 disabled:opacity-50 dark:bg-white dark:text-black flex items-center gap-2"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer"
             >
               {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
               保存
@@ -1683,6 +1713,16 @@ function DeliveryFeeEditModal({
   const [deliveryFee, setDeliveryFee] = useState(() => formatCurrencyInputFromCents(currentFee > 0 ? currentFee : 0));
   const [isSaving, setIsSaving] = useState(false);
 
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSaving) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSaving, onClose]);
+
   const handleSave = async () => {
     const nextDeliveryFee = parseCurrencyInputToCents(deliveryFee);
     if (nextDeliveryFee == null || nextDeliveryFee < 0) {
@@ -1699,30 +1739,36 @@ function DeliveryFeeEditModal({
 
   return createPortal(
     <div className="fixed inset-0 z-100000 flex items-center justify-center px-4">
-      <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={() => { if (!isSaving) onClose(); }} />
-      <div className="relative w-full max-w-sm rounded-[28px] border border-black/8 bg-white/96 shadow-[0_24px_64px_rgba(15,23,42,0.20)] dark:border-white/10 dark:bg-[#0d1420]/98">
-        <div className="flex items-start justify-between gap-3 px-6 pb-4 pt-6">
-          <div>
-            <h3 className="text-xl font-semibold tracking-tight text-foreground">修改配送费</h3>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              为已取消/退款订单记录实际发生的配送费支出，系统会自动计入该单真实损失与纯利润。
-            </p>
+      <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={() => { if (!isSaving) onClose(); }} />
+      <div className="relative w-full max-w-sm overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content">
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+              <Truck size={17} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-[16px] font-bold tracking-tight text-foreground">修改配送费</h3>
+              <p className="mt-0.5 truncate font-mono text-xs tabular-nums text-muted-foreground">
+                #{order.dailyPlatformSequence || 0} · {order.matchedShopName || order.platform}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-black/5 hover:text-foreground dark:hover:bg-white/5 cursor-pointer"
+            aria-label="关闭弹窗"
+            className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 bg-black/[0.02] text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
           >
             <X size={16} />
           </button>
         </div>
 
-        <div className="space-y-4 px-6 pb-6">
-          <div className="rounded-2xl border border-black/8 bg-black/2 p-3 dark:border-white/10 dark:bg-white/3">
-            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">实际配送支出 (元)</span>
-            <div className="mt-2 flex items-center gap-2">
-              <span className="text-base font-bold text-muted-foreground">¥</span>
+        <div className="space-y-3.5 px-5 py-5 sm:px-6">
+          <label className="block">
+            <span className="text-xs font-semibold text-muted-foreground">实际配送支出（元）</span>
+            <div className="mt-2 flex items-center gap-2 rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 transition-colors focus-within:border-sky-500/45 focus-within:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:bg-[#0e131e]">
+              <span className="font-mono text-base font-bold text-muted-foreground">¥</span>
               <input
                 type="text"
                 autoFocus
@@ -1736,30 +1782,34 @@ function DeliveryFeeEditModal({
                   }
                 }}
                 placeholder="0.00"
-                className="h-11 w-full rounded-xl border border-black/8 bg-white/50 px-3 text-base font-medium text-foreground outline-none focus:border-primary/30 focus:ring-2 focus:ring-primary/12 dark:border-white/10 dark:bg-white/5 dark:focus:border-primary/40"
+                className="h-11 w-full bg-transparent font-mono text-base font-bold tabular-nums text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/45"
               />
             </div>
-          </div>
+          </label>
 
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="inline-flex h-11 flex-1 items-center justify-center rounded-2xl border border-black/8 px-4 text-sm font-semibold text-foreground transition hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5 cursor-pointer"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSave()}
-              disabled={isSaving}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-foreground px-4 text-sm font-bold text-background transition hover:opacity-90 disabled:opacity-60 cursor-pointer dark:bg-white dark:text-black"
-            >
-              {isSaving ? <Loader2 size={15} className="animate-spin" /> : null}
-              保存配送费
-            </button>
-          </div>
+          <p className="rounded-2xl border border-black/[0.06] bg-black/[0.02] px-3.5 py-2.5 text-xs leading-5 text-muted-foreground dark:border-white/[0.07] dark:bg-white/[0.03]">
+            为已取消或退款订单记录实际发生的配送费支出，系统会自动计入该单真实损失与纯利润。
+          </p>
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSaving}
+            className="inline-flex h-10 items-center justify-center rounded-full border border-black/10 bg-transparent px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/12 dark:hover:bg-white/[0.06] cursor-pointer"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={isSaving}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer"
+          >
+            {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+            保存配送费
+          </button>
         </div>
       </div>
     </div>,
@@ -1781,6 +1831,16 @@ export function OrderAmountEditModal({
   const [expectedIncome, setExpectedIncome] = useState(() => formatCurrencyInputFromCents(getExpectedIncome(order.expectedIncome, order.actualPaid, order.platformCommission, order.platform)));
   const [isSaving, setIsSaving] = useState(false);
   const isDoudian = isDoudianOrder(order.platform);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSaving) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSaving, onClose]);
 
   const handleSave = async () => {
     const nextExpectedIncome = parseCurrencyInputToCents(expectedIncome);
@@ -1815,61 +1875,76 @@ export function OrderAmountEditModal({
 
   return createPortal(
     <div className="fixed inset-0 z-100000 flex items-center justify-center px-4">
-      <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={() => { if (!isSaving) onClose(); }} />
-      <div className="relative w-full max-w-sm rounded-[28px] border border-black/8 bg-white/96 shadow-[0_24px_64px_rgba(15,23,42,0.20)] dark:border-white/10 dark:bg-[#0d1420]/98">
-        <div className="flex items-start justify-between gap-3 px-6 pb-4 pt-6">
-          <div>
-            <h3 className="text-xl font-semibold tracking-tight text-foreground">修改商家到手</h3>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">{isDoudian ? "只覆盖订单的到手金额，实付保持系统原值不变。" : isOffline ? "修改线下订单金额（实付与到手保持一致）。" : "手动记录这张手工配送单的商家到手金额，实付保持系统原值不变。"}</p>
+      <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={() => { if (!isSaving) onClose(); }} />
+      <div className="relative w-full max-w-sm overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content">
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <Wallet size={17} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-[16px] font-bold tracking-tight text-foreground">修改商家到手</h3>
+              <p className="mt-0.5 truncate font-mono text-xs tabular-nums text-muted-foreground">
+                #{order.dailyPlatformSequence || 0} · {order.matchedShopName || order.platform}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/8 bg-white/80 text-muted-foreground transition-all hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/4"
+            aria-label="关闭弹窗"
+            className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 bg-black/[0.02] text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        <div className="space-y-4 px-6 pb-6">
+        <div className="space-y-3.5 px-5 py-5 sm:px-6">
           <label className="block">
-            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">商家到手</span>
-            <div className="mt-2 flex items-center rounded-2xl border border-black/8 bg-white/88 px-3 dark:border-white/10 dark:bg-white/5">
-              <span className="text-sm font-bold text-muted-foreground">¥</span>
+            <span className="text-xs font-semibold text-muted-foreground">商家到手金额（元）</span>
+            <div className="mt-2 flex items-center gap-2 rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 transition-colors focus-within:border-emerald-500/45 focus-within:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:bg-[#0e131e]">
+              <span className="font-mono text-base font-bold text-muted-foreground">¥</span>
               <input
+                autoFocus
                 value={expectedIncome}
                 onChange={(event) => setExpectedIncome(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void handleSave();
+                  }
+                }}
                 inputMode="decimal"
                 placeholder="0.00"
-                className="h-12 w-full bg-transparent px-2 text-sm font-semibold text-foreground outline-none"
+                className="h-11 w-full bg-transparent font-mono text-base font-bold tabular-nums text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/45"
               />
             </div>
           </label>
 
-          <p className="rounded-2xl border border-amber-500/15 bg-amber-500/8 px-4 py-3 text-xs leading-5 text-amber-800 dark:text-amber-300">
-            保存后统计会按这个到手金额计算。
+          <p className="rounded-2xl border border-amber-500/18 bg-amber-500/[0.07] px-3.5 py-2.5 text-xs leading-5 text-amber-800 dark:text-amber-300">
+            {isDoudian ? "仅覆盖订单到手金额，实付保持原值不变；保存后统计将按该到手金额计算。" : isOffline ? "同步更新线下订单金额（实付与到手保持一致），统计将按新金额核算。" : "手动记录该单商家到手金额，实付保持原值不变；保存后统计按新金额核算。"}
           </p>
+        </div>
 
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="inline-flex h-11 flex-1 items-center justify-center rounded-2xl border border-black/8 bg-white/85 px-4 text-sm font-bold text-foreground transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/5"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSave()}
-              disabled={isSaving}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-foreground px-4 text-sm font-bold text-background transition-all hover:opacity-92 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-black"
-            >
-              {isSaving ? <Loader2 size={15} className="animate-spin" /> : null}
-              保存到手
-            </button>
-          </div>
+        <div className="flex items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSaving}
+            className="inline-flex h-10 items-center justify-center rounded-full border border-black/10 bg-transparent px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/12 dark:hover:bg-white/[0.06] cursor-pointer"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={isSaving}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer"
+          >
+            {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+            保存到手
+          </button>
         </div>
       </div>
     </div>,
@@ -1891,6 +1966,16 @@ function OrderAdminRemarkModal({
   const [remark, setRemark] = useState(() => String(initialRemark ?? order.adminRemark ?? ""));
   const [isSaving, setIsSaving] = useState(false);
 
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSaving) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSaving, onClose]);
+
   const handleSave = async () => {
     setIsSaving(true);
     const ok = await onSave(remark.trim());
@@ -1902,57 +1987,64 @@ function OrderAdminRemarkModal({
 
   return createPortal(
     <div className="fixed inset-0 z-100000 flex items-center justify-center px-4">
-      <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={() => { if (!isSaving) onClose(); }} />
-      <div className="relative w-full max-w-md rounded-[28px] border border-black/8 bg-white/96 shadow-[0_24px_64px_rgba(15,23,42,0.20)] dark:border-white/10 dark:bg-[#0d1420]/98 overflow-hidden">
-        <div className="flex items-start justify-between gap-3 px-6 pb-4 pt-6 border-b border-black/6 dark:border-white/6">
-          <div>
-            <h3 className="text-xl font-semibold tracking-tight text-foreground">订单内部备注</h3>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">此备注仅管理员内部可见，顾客端不会展示。</p>
+      <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={() => { if (!isSaving) onClose(); }} />
+      <div className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content">
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <NotebookPen size={17} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-[16px] font-bold tracking-tight text-foreground">订单内部备注</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">仅管理员内部可见，顾客端不会展示</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/8 bg-white/80 text-muted-foreground transition-all hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/4 cursor-pointer"
+            aria-label="关闭弹窗"
+            className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 bg-black/[0.02] text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        <div className="space-y-4 px-6 py-5">
+        <div className="px-5 py-5 sm:px-6">
           <label className="block">
-            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+            <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
               <span>备注内容</span>
-              <span className="font-mono text-[10px] text-muted-foreground/80">{remark.length}/300</span>
+              <span className="font-mono text-[11px] tabular-nums text-muted-foreground/80">{remark.length}/300</span>
             </div>
             <textarea
+              autoFocus
               value={remark}
               onChange={(e) => setRemark(e.target.value.slice(0, 300))}
               placeholder="请输入管理员备忘、处理记录或特殊沟通事项..."
               rows={4}
-              className="mt-2 w-full rounded-2xl border border-black/8 bg-white/88 p-3 text-sm text-foreground outline-none transition focus:border-primary/45 focus:ring-2 focus:ring-primary/10 dark:border-white/10 dark:bg-white/5 resize-none placeholder-muted-foreground/45"
+              className="mt-2 w-full resize-none rounded-2xl border border-black/10 bg-black/[0.02] p-3.5 text-sm leading-relaxed text-foreground outline-none transition-colors placeholder:text-muted-foreground/45 focus:border-amber-500/45 focus:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
             />
           </label>
+        </div>
 
-          <div className="flex gap-3 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSaving}
-              className="inline-flex h-11 flex-1 items-center justify-center rounded-2xl border border-black/8 bg-white/85 px-4 text-sm font-bold text-foreground transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/5 cursor-pointer"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSave()}
-              disabled={isSaving}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-foreground px-4 text-sm font-bold text-background transition-all hover:opacity-92 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-black cursor-pointer"
-            >
-              {isSaving ? <Loader2 size={15} className="animate-spin" /> : null}
-              保存备注
-            </button>
-          </div>
+        <div className="flex items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSaving}
+            className="inline-flex h-10 items-center justify-center rounded-full border border-black/10 bg-transparent px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/12 dark:hover:bg-white/[0.06] cursor-pointer"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={isSaving}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer"
+          >
+            {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+            保存备注
+          </button>
         </div>
       </div>
     </div>,
@@ -2103,62 +2195,107 @@ function OfflineOrderEditModal({
     }
   };
 
-  const inputClass = "h-11 w-full rounded-2xl border border-black/8 bg-white/88 px-3 text-sm font-semibold text-foreground outline-none transition focus:border-primary/45 focus:ring-2 focus:ring-primary/10 dark:border-white/10 dark:bg-white/5";
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSaving && !isProductPickerOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSaving, isProductPickerOpen, onClose]);
+
+  const parsedActualPaidCents = parseCurrencyInputToCents(actualPaid) ?? 0;
+  const parsedDeliveryFeeCents = parseCurrencyInputToCents(deliveryFee) ?? 0;
+  const netAfterDeliveryCents = parsedActualPaidCents - parsedDeliveryFeeCents;
+  const totalQuantity = items.reduce((sum, item) => sum + Math.max(1, item.quantity), 0);
+
+  const inputClass = "h-11 w-full rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 text-sm font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/45 focus:border-sky-500/45 focus:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]";
 
   return createPortal(
     <div className="fixed inset-0 z-100000 flex items-center justify-center px-4">
-      <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={() => { if (!isSaving && !isProductPickerOpen) onClose(); }} />
-      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-[28px] border border-black/8 bg-white/96 shadow-[0_24px_64px_rgba(15,23,42,0.20)] dark:border-white/10 dark:bg-[#0d1420]/98 overflow-hidden">
-        <div className="flex items-start justify-between gap-3 border-b border-black/8 px-6 pb-4 pt-6 dark:border-white/10 shrink-0">
-          <div>
-            <h3 className="text-xl font-semibold tracking-tight text-foreground">修改线下订单</h3>
-            <p className="mt-1.5 text-xs leading-5 text-muted-foreground">可调整金额、配送支出、地址、备注及商品明细（支持删除商品或清空为纯跑腿单）。</p>
+      <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={() => { if (!isSaving && !isProductPickerOpen) onClose(); }} />
+      <div className="relative flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+              <ShoppingBag size={17} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-[16px] font-bold tracking-tight text-foreground">修改线下订单</h3>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">调整收款、配送支出、地址备注及商品明细（清空即纯跑腿单）</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/8 bg-white/80 text-muted-foreground transition-all hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/4 cursor-pointer"
+            aria-label="关闭弹窗"
+            className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 bg-black/[0.02] text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        <div className="space-y-4 px-6 py-5 overflow-y-auto flex-1 custom-scrollbar">
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 custom-scrollbar sm:px-6">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">商品金额</span>
-              <div className="mt-2 flex items-center rounded-2xl border border-black/8 bg-white/88 px-3 dark:border-white/10 dark:bg-white/5">
-                <span className="text-sm font-bold text-muted-foreground">¥</span>
-                <input value={actualPaid} onChange={(event) => setActualPaid(event.target.value)} inputMode="decimal" className="h-11 w-full bg-transparent px-2 text-sm font-semibold text-foreground outline-none" />
+              <span className="text-xs font-semibold text-muted-foreground">商品收款（元）</span>
+              <div className="mt-1.5 flex items-center gap-2 rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 transition-colors focus-within:border-emerald-500/45 focus-within:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:bg-[#0e131e]">
+                <span className="font-mono text-sm font-bold text-muted-foreground">¥</span>
+                <input value={actualPaid} onChange={(event) => setActualPaid(event.target.value)} inputMode="decimal" placeholder="0.00" className="h-11 w-full bg-transparent font-mono text-[15px] font-bold tabular-nums text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/45" />
               </div>
             </label>
             <label className="block">
-              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">配送支出</span>
-              <div className="mt-2 flex items-center rounded-2xl border border-black/8 bg-white/88 px-3 dark:border-white/10 dark:bg-white/5">
-                <span className="text-sm font-bold text-muted-foreground">¥</span>
-                <input value={deliveryFee} onChange={(event) => setDeliveryFee(event.target.value)} inputMode="decimal" className="h-11 w-full bg-transparent px-2 text-sm font-semibold text-foreground outline-none" />
+              <span className="text-xs font-semibold text-muted-foreground">配送支出（元）</span>
+              <div className="mt-1.5 flex items-center gap-2 rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 transition-colors focus-within:border-rose-500/45 focus-within:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:bg-[#0e131e]">
+                <span className="font-mono text-sm font-bold text-muted-foreground">¥</span>
+                <input value={deliveryFee} onChange={(event) => setDeliveryFee(event.target.value)} inputMode="decimal" placeholder="0.00" className="h-11 w-full bg-transparent font-mono text-[15px] font-bold tabular-nums text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/45" />
               </div>
             </label>
           </div>
 
+          <div className="grid grid-cols-3 divide-x divide-black/[0.06] rounded-2xl border border-black/[0.07] bg-black/[0.02] py-2.5 dark:divide-white/[0.07] dark:border-white/[0.08] dark:bg-white/[0.03]">
+            <div className="px-3 text-center">
+              <div className="text-[11px] font-medium text-muted-foreground">商品收款</div>
+              <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-foreground">
+                ¥{(parsedActualPaidCents / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="px-3 text-center">
+              <div className="text-[11px] font-medium text-muted-foreground">配送支出</div>
+              <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-rose-600 dark:text-rose-400">
+                -¥{(parsedDeliveryFeeCents / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="px-3 text-center">
+              <div className="text-[11px] font-medium text-muted-foreground">扣运费净入</div>
+              <div className={cn(
+                "mt-0.5 font-mono text-sm font-bold tabular-nums",
+                netAfterDeliveryCents >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+              )}>
+                {netAfterDeliveryCents < 0 ? "-" : ""}¥{(Math.abs(netAfterDeliveryCents) / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+            </div>
+          </div>
+
           <label className="block">
-            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">配送地址</span>
-            <input value={userAddress} onChange={(event) => setUserAddress(event.target.value)} className={cn("mt-2", inputClass)} placeholder="线下送货上门 / 线下柜台交易" />
+            <span className="text-xs font-semibold text-muted-foreground">配送地址</span>
+            <input value={userAddress} onChange={(event) => setUserAddress(event.target.value)} className={cn("mt-1.5", inputClass)} placeholder="线下送货上门 / 线下柜台交易" />
           </label>
 
           <label className="block">
-            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">备注</span>
-            <textarea value={customerRemark} onChange={(event) => setCustomerRemark(event.target.value)} rows={2} className={cn("mt-2 min-h-18 py-2.5 resize-none", inputClass)} placeholder="订单备注" />
+            <span className="text-xs font-semibold text-muted-foreground">订单备注</span>
+            <textarea value={customerRemark} onChange={(event) => setCustomerRemark(event.target.value)} rows={2} className={cn("mt-1.5 h-auto min-h-18 py-2.5 resize-none", inputClass)} placeholder="填写交易说明或客户备注" />
           </label>
 
           {/* 商品明细编辑 */}
-          <div className="rounded-2xl border border-black/8 bg-black/[0.02] p-4 dark:border-white/10 dark:bg-white/[0.02]">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="text-xs font-bold text-foreground flex items-center gap-2">
+          <div className="overflow-hidden rounded-2xl border border-black/[0.08] bg-black/[0.015] dark:border-white/[0.08] dark:bg-white/[0.02]">
+            <div className="flex items-center justify-between gap-2 border-b border-black/[0.06] px-4 py-3 dark:border-white/[0.07]">
+              <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                 <span>商品明细</span>
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                  {items.length} 件
+                <span className="rounded-full border border-black/8 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-muted-foreground dark:border-white/10 dark:bg-white/[0.06]">
+                  {items.length} 款 · {totalQuantity} 件
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -2166,16 +2303,16 @@ function OfflineOrderEditModal({
                   <button
                     type="button"
                     onClick={handleClearAllItems}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/80 px-2.5 py-1 text-[11px] font-semibold text-rose-600 dark:bg-rose-950/30 dark:text-rose-400 hover:bg-rose-100 transition-colors cursor-pointer"
+                    className="inline-flex h-7.5 items-center gap-1 rounded-full border border-rose-500/20 bg-rose-500/8 px-2.5 text-[11px] font-semibold text-rose-600 transition-colors hover:bg-rose-500/15 dark:text-rose-400 cursor-pointer"
                   >
                     <Trash2 size={12} />
-                    清空商品
+                    清空
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => setIsProductPickerOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-primary/20 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/15 transition-colors cursor-pointer"
+                  className="inline-flex h-7.5 items-center gap-1 rounded-full bg-foreground px-3 text-[11px] font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black cursor-pointer"
                 >
                   <Plus size={12} />
                   添加商品
@@ -2184,22 +2321,24 @@ function OfflineOrderEditModal({
             </div>
 
             {items.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-black/10 py-6 text-center text-xs text-muted-foreground dark:border-white/10">
-                暂无关联商品明细（将作为纯跑腿 / 配送费订单保存，不关联扣减库存）
+              <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+                暂无关联商品明细（将作为纯跑腿 / 配送费订单保存，不扣减库存）
               </div>
             ) : (
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1 custom-scrollbar">
+              <div className="max-h-56 divide-y divide-black/[0.06] overflow-y-auto bg-white dark:divide-white/[0.06] dark:bg-[#151b28] custom-scrollbar">
                 {items.map((item, index) => (
                   <div
                     key={`${item.id || item.productId || item.productName}-${index}`}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-black/6 bg-white p-2.5 shadow-2xs dark:border-white/8 dark:bg-[#151c28]"
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5"
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       {item.thumb ? (
-                        <img src={item.thumb} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover border border-black/6 dark:border-white/6" />
+                        <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-black/[0.07] bg-black/[0.03] dark:border-white/[0.08] dark:bg-white/[0.04]">
+                          <Image src={item.thumb} alt={item.productName} fill unoptimized className="object-cover" />
+                        </div>
                       ) : (
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-black/5 text-muted-foreground dark:bg-white/5">
-                          <Package2 size={18} />
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-black/[0.06] bg-black/[0.03] text-muted-foreground dark:border-white/[0.07] dark:bg-white/[0.04]">
+                          <Package2 size={16} />
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
@@ -2207,35 +2346,37 @@ function OfflineOrderEditModal({
                           {item.productName}
                         </div>
                         {item.productNo ? (
-                          <div className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                            货号: {item.productNo}
+                          <div className="mt-0.5 truncate font-mono text-[10.5px] text-muted-foreground">
+                            货号 {item.productNo}
                           </div>
                         ) : null}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <div className="flex items-center rounded-lg border border-black/8 bg-black/3 dark:border-white/10 dark:bg-white/5 p-0.5">
+                      <div className="flex items-center rounded-full border border-black/10 bg-black/[0.03] p-0.5 dark:border-white/12 dark:bg-white/[0.05]">
                         <button
                           type="button"
                           onClick={() => handleUpdateQuantity(index, -1)}
-                          className="flex h-6 w-6 items-center justify-center rounded text-xs font-bold text-muted-foreground hover:bg-white dark:hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                          aria-label="减少数量"
+                          className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white hover:text-foreground dark:hover:bg-white/12 cursor-pointer"
                         >
-                          -
+                          <Minus size={11} />
                         </button>
                         <input
                           type="number"
                           min={1}
                           value={item.quantity}
                           onChange={(e) => handleQuantityInputChange(index, e.target.value)}
-                          className="h-6 w-9 bg-transparent text-center text-xs font-bold text-foreground outline-none border-none p-0"
+                          className="h-6 w-9 bg-transparent text-center font-mono text-xs font-bold tabular-nums text-foreground outline-none border-none p-0"
                         />
                         <button
                           type="button"
                           onClick={() => handleUpdateQuantity(index, 1)}
-                          className="flex h-6 w-6 items-center justify-center rounded text-xs font-bold text-muted-foreground hover:bg-white dark:hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                          aria-label="增加数量"
+                          className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white hover:text-foreground dark:hover:bg-white/12 cursor-pointer"
                         >
-                          +
+                          <Plus size={11} />
                         </button>
                       </div>
 
@@ -2243,7 +2384,8 @@ function OfflineOrderEditModal({
                         type="button"
                         onClick={() => handleRemoveItem(index)}
                         title="删除该商品"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50 text-rose-600 dark:bg-rose-950/30 dark:text-rose-400 hover:bg-rose-100 transition-colors cursor-pointer"
+                        aria-label="删除该商品"
+                        className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/12 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                       >
                         <Trash2 size={13} />
                       </button>
@@ -2253,13 +2395,18 @@ function OfflineOrderEditModal({
               </div>
             )}
           </div>
+        </div>
 
-          <div className="flex gap-3 pt-2">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          <div className="text-xs text-muted-foreground">
+            共 <span className="font-mono font-bold tabular-nums text-foreground">{totalQuantity}</span> 件商品
+          </div>
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onClose}
               disabled={isSaving}
-              className="inline-flex h-11 flex-1 items-center justify-center rounded-2xl border border-black/8 bg-white/85 px-4 text-sm font-bold text-foreground transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/5 cursor-pointer"
+              className="inline-flex h-10 items-center justify-center rounded-full border border-black/10 bg-transparent px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/12 dark:hover:bg-white/[0.06] cursor-pointer"
             >
               取消
             </button>
@@ -2267,9 +2414,9 @@ function OfflineOrderEditModal({
               type="button"
               onClick={() => void handleSave()}
               disabled={isSaving}
-              className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-foreground px-4 text-sm font-bold text-background transition-all hover:opacity-92 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-black cursor-pointer"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer"
             >
-              {isSaving ? <Loader2 size={15} className="animate-spin" /> : null}
+              {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
               保存修改
             </button>
           </div>
@@ -2285,6 +2432,7 @@ function OfflineOrderEditModal({
           title="选择线下订单商品"
           fetchPath="/api/shop-products"
           showPlatformSelector={false}
+          allowLibrarySwitch={false}
           showCategoryFilter={true}
           showPrice={false}
           query={{
@@ -2671,7 +2819,7 @@ export function ProductStripItem({
       </div>
       {isPreviewOpen && expandedImage && typeof document !== "undefined" ? createPortal(
         <div
-          className="fixed inset-0 z-[200000] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[200000] flex items-center justify-center bg-black/82 p-4"
           onClick={() => setIsPreviewOpen(false)}
         >
           <button
@@ -4134,7 +4282,7 @@ export const OrderCard = memo(function OrderCard({
                     </button>
                   )}
                   {orderTypeLabel ? (
-                    <span className="inline-flex h-7 items-center rounded-full border border-violet-500/15 bg-violet-500/10 px-2 text-[11px] font-medium leading-none text-violet-700 dark:text-violet-400 sm:h-8 sm:px-2.5 sm:text-[13px]">
+                    <span className="inline-flex h-7 items-center rounded-full border border-teal-500/20 bg-teal-500/10 px-2 text-[11px] font-semibold leading-none text-teal-700 dark:text-teal-300 sm:h-8 sm:px-2.5 sm:text-[13px]">
                       {orderTypeLabel}
                     </span>
                   ) : null}
@@ -5066,84 +5214,41 @@ export const OrderCard = memo(function OrderCard({
       />
 
       {isCommissionEditorOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl border border-black/8 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#171b22]">
-            <div className="flex items-center justify-between border-b border-black/5 pb-3 dark:border-white/5">
-              <h3 className="text-sm font-bold text-foreground">修改刷单佣金</h3>
-              <button
-                type="button"
-                onClick={() => setIsCommissionEditorOpen(false)}
-                className="rounded-full p-1 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="mt-4">
-              <label className="text-xs text-muted-foreground">当前订单刷单佣金 (元/单)</label>
-              <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-black/8 bg-white/80 px-3 dark:border-white/10 dark:bg-[#111827]">
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  value={editCommissionValue}
-                  onChange={(e) => setEditCommissionValue(e.target.value)}
-                  placeholder="例如 6.5"
-                  className="h-10 w-full bg-transparent text-sm font-medium outline-none"
-                  autoFocus
-                />
-                <span className="text-xs text-muted-foreground shrink-0">元</span>
-              </div>
-              <p className="mt-2 text-[11px] text-muted-foreground leading-normal">
-                修改后系统将以此佣金重新计算本单纯利润，并更新后台刷单费用统计。
-              </p>
-            </div>
-
-            <div className="mt-5 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsCommissionEditorOpen(false)}
-                className="h-9 rounded-xl border border-black/8 px-4 text-xs font-medium text-muted-foreground hover:bg-black/4 dark:border-white/10 dark:hover:bg-white/4"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                disabled={isSavingCommission}
-                onClick={async () => {
-                  const parsed = parseFloat(editCommissionValue);
-                  if (isNaN(parsed) || parsed < 0) {
-                    showToast("请输入有效的佣金金额", "error");
-                    return;
-                  }
-                  setIsSavingCommission(true);
-                  try {
-                    const res = await fetch(`/api/orders/${order.id}/sync-brush`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ commission: parsed }),
-                    });
-                    const data = await res.json();
-                    if (!res.ok) {
-                      throw new Error(data.error || "修改失败");
-                    }
-                    showToast("刷单佣金已成功修改", "success");
-                    setIsCommissionEditorOpen(false);
-                    onRefresh?.();
-                  } catch (err) {
-                    showToast(err instanceof Error ? err.message : "修改失败", "error");
-                  } finally {
-                    setIsSavingCommission(false);
-                  }
-                }}
-                className="h-9 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground shadow-xs transition-all hover:opacity-90 disabled:opacity-50"
-              >
-                {isSavingCommission ? <Loader2 size={13} className="animate-spin" /> : null}
-                保存修改
-              </button>
-            </div>
-          </div>
-        </div>
+        <OrderBrushCommissionModal
+          order={order}
+          value={editCommissionValue}
+          onChange={setEditCommissionValue}
+          isSaving={isSavingCommission}
+          onClose={() => {
+            if (!isSavingCommission) setIsCommissionEditorOpen(false);
+          }}
+          onSave={async () => {
+            const parsed = parseFloat(editCommissionValue);
+            if (isNaN(parsed) || parsed < 0) {
+              showToast("请输入有效的佣金金额", "error");
+              return;
+            }
+            setIsSavingCommission(true);
+            try {
+              const res = await fetch(`/api/orders/${order.id}/sync-brush`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ commission: parsed }),
+              });
+              const data = await res.json();
+              if (!res.ok) {
+                throw new Error(data.error || "修改失败");
+              }
+              showToast("刷单佣金已成功修改", "success");
+              setIsCommissionEditorOpen(false);
+              onRefresh?.();
+            } catch (err) {
+              showToast(err instanceof Error ? err.message : "修改失败", "error");
+            } finally {
+              setIsSavingCommission(false);
+            }
+          }}
+        />
       ) : null}
       {isShopEditorOpen && !readOnly ? (
         <OrderShopEditModal
@@ -5170,6 +5275,114 @@ export const OrderCard = memo(function OrderCard({
   );
 });
 
+function OrderBrushCommissionModal({
+  order,
+  value,
+  onChange,
+  isSaving,
+  onClose,
+  onSave,
+}: {
+  order: AutoPickOrder;
+  value: string;
+  onChange: (next: string) => void;
+  isSaving: boolean;
+  onClose: () => void;
+  onSave: () => Promise<void>;
+}) {
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSaving) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSaving, onClose]);
+
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-100000 flex items-center justify-center px-4">
+      <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={() => { if (!isSaving) onClose(); }} />
+      <div className="relative w-full max-w-sm overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content">
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <Coins size={17} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-[16px] font-bold tracking-tight text-foreground">修改刷单佣金</h3>
+              <p className="mt-0.5 truncate font-mono text-xs tabular-nums text-muted-foreground">
+                #{order.dailyPlatformSequence || 0} · {order.matchedShopName || order.platform}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSaving}
+            aria-label="关闭弹窗"
+            className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 bg-black/[0.02] text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="space-y-3.5 px-5 py-5 sm:px-6">
+          <label className="block">
+            <span className="text-xs font-semibold text-muted-foreground">当前订单刷单佣金（元/单）</span>
+            <div className="mt-2 flex items-center gap-2 rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 transition-colors focus-within:border-amber-500/45 focus-within:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:bg-[#0e131e]">
+              <span className="font-mono text-base font-bold text-muted-foreground">¥</span>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void onSave();
+                  }
+                }}
+                placeholder="例如 6.5"
+                className="h-11 w-full bg-transparent font-mono text-base font-bold tabular-nums text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/45"
+                autoFocus
+              />
+              <span className="shrink-0 text-xs font-medium text-muted-foreground">元</span>
+            </div>
+          </label>
+          <p className="rounded-2xl border border-black/[0.06] bg-black/[0.02] px-3.5 py-2.5 text-xs leading-5 text-muted-foreground dark:border-white/[0.07] dark:bg-white/[0.03]">
+            修改后将按新佣金重新核算本单纯利润，并同步更新后台刷单费用统计。
+          </p>
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSaving}
+            className="inline-flex h-10 items-center justify-center rounded-full border border-black/10 bg-transparent px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/12 dark:hover:bg-white/[0.06] cursor-pointer"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => void onSave()}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer"
+          >
+            {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+            保存修改
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 function OrderShopEditModal({
   order,
   onClose,
@@ -5186,6 +5399,16 @@ function OrderShopEditModal({
   const [selectedShopId, setSelectedShopId] = useState<string>(order.shopId || "");
   const [isSaving, setIsSaving] = useState(false);
   const { showToast } = useToast();
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isSaving) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSaving, onClose]);
 
   useEffect(() => {
     let isMounted = true;
@@ -5247,56 +5470,78 @@ function OrderShopEditModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-sm rounded-2xl border border-black/8 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#171b22]">
-        <div className="flex items-center justify-between border-b border-black/5 pb-3 dark:border-white/5">
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-bold text-foreground">修改订单归属门店</h3>
-            <span className="rounded-md bg-black/5 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:bg-white/10">
-              #{order.dailyPlatformSequence || 0}
-            </span>
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-100000 flex items-center justify-center px-4">
+      <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={() => { if (!isSaving) onClose(); }} />
+      <div className="relative flex max-h-[86dvh] w-full max-w-md flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+              <Store size={17} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h3 className="text-[16px] font-bold tracking-tight text-foreground">修改归属门店</h3>
+                <span className="rounded-full border border-black/8 bg-black/[0.03] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground dark:border-white/10 dark:bg-white/[0.06]">
+                  #{order.dailyPlatformSequence || 0}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">从麦芽田门店列表中选择该订单归属门店</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-1 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5"
+            disabled={isSaving}
+            aria-label="关闭弹窗"
+            className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 bg-black/[0.02] text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
           >
             <X size={16} />
           </button>
         </div>
 
-        <div className="mt-4 space-y-3">
-          <p className="text-xs text-muted-foreground">
-            请从麦芽田门店列表中选择该订单对应的归属门店：
-          </p>
-
+        <div className="flex-1 overflow-y-auto px-5 py-4 custom-scrollbar sm:px-6">
           {isLoading ? (
-            <div className="flex h-32 items-center justify-center text-muted-foreground">
-              <Loader2 size={20} className="animate-spin mr-2" />
-              <span className="text-xs">正在读取麦芽田门店列表...</span>
+            <div className="flex h-36 items-center justify-center gap-2 text-muted-foreground">
+              <Loader2 size={18} className="animate-spin text-sky-500" />
+              <span className="text-xs font-medium">正在读取麦芽田门店列表...</span>
             </div>
           ) : (
-            <div className="max-h-60 overflow-y-auto space-y-2 px-0.5 pb-0.5">
-              <label
+            <div className="space-y-2">
+              <button
+                type="button"
                 onClick={() => {
                   setSelectedShopName("");
                   setSelectedShopId("");
                 }}
                 className={cn(
-                  "flex items-center justify-between rounded-xl border p-3 text-xs font-medium cursor-pointer transition-all",
+                  "flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors cursor-pointer",
                   selectedShopName === "" && selectedShopId === ""
-                    ? "border-sky-500 bg-sky-500/10 text-sky-600 ring-1 ring-sky-500/70 dark:text-sky-300 font-semibold"
-                    : "border-black/5 bg-black/2 hover:bg-black/4 dark:border-white/5 dark:bg-white/2 dark:hover:bg-white/4 text-muted-foreground"
+                    ? "border-foreground bg-black/[0.03] dark:border-white/80 dark:bg-[#1b2234]"
+                    : "border-black/[0.07] bg-white hover:border-black/20 dark:border-white/[0.08] dark:bg-[#161c2a] dark:hover:border-white/20"
                 )}
               >
-                <span>未指定（不绑定门店）</span>
-                {selectedShopName === "" && selectedShopId === "" ? <Check size={14} className="text-sky-500" /> : null}
-              </label>
+                <span className={cn(
+                  "text-xs font-semibold",
+                  selectedShopName === "" && selectedShopId === "" ? "text-foreground" : "text-muted-foreground"
+                )}>
+                  未指定（不绑定门店）
+                </span>
+                <span className={cn(
+                  "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                  selectedShopName === "" && selectedShopId === ""
+                    ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                    : "border-black/20 bg-white dark:border-white/25 dark:bg-white/[0.04]"
+                )}>
+                  {selectedShopName === "" && selectedShopId === "" ? <Check size={11} strokeWidth={3.5} /> : null}
+                </span>
+              </button>
 
               {shops.length === 0 ? (
-                <div className="py-4 text-center text-xs text-muted-foreground leading-relaxed">
-                  暂未读取到麦芽田门店，请先在系统设置中配置或检查麦芽田连接状态。
+                <div className="rounded-2xl border border-dashed border-black/10 px-4 py-6 text-center text-xs leading-relaxed text-muted-foreground dark:border-white/10">
+                  暂未读取到麦芽田门店，请先在对接配置中检查麦芽田连接状态。
                 </div>
               ) : (
                 shops.map((shop) => {
@@ -5306,37 +5551,45 @@ function OrderShopEditModal({
                       String(m.maiyatianShopName || "").trim() === shop.name
                   );
                   const displayLocalName = matchedMapping?.localShopName || shop.name;
-                  const isSelected = selectedShopName === shop.name || (selectedShopId && selectedShopId === shop.id);
+                  const isSelected = Boolean(selectedShopName === shop.name || (selectedShopId && selectedShopId === shop.id));
 
                   return (
-                    <label
+                    <button
+                      type="button"
                       key={shop.id || shop.name}
                       onClick={() => {
                         setSelectedShopName(shop.name);
                         setSelectedShopId(shop.id);
                       }}
                       className={cn(
-                        "flex items-center justify-between rounded-xl border p-3 text-xs font-medium cursor-pointer transition-all",
+                        "flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors cursor-pointer",
                         isSelected
-                          ? "border-sky-500 bg-sky-500/10 text-sky-600 ring-1 ring-sky-500/70 dark:text-sky-300 font-semibold"
-                          : "border-black/5 bg-black/2 hover:bg-black/4 dark:border-white/5 dark:bg-white/2 dark:hover:bg-white/4 text-foreground"
+                          ? "border-foreground bg-black/[0.03] dark:border-white/80 dark:bg-[#1b2234]"
+                          : "border-black/[0.07] bg-white hover:border-black/20 dark:border-white/[0.08] dark:bg-[#161c2a] dark:hover:border-white/20"
                       )}
                     >
-                      <div className="flex flex-col min-w-0 pr-2 text-left">
+                      <div className="flex min-w-0 flex-col">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="truncate text-xs font-bold text-foreground">{displayLocalName}</span>
+                          <span className="truncate text-[13px] font-bold text-foreground">{displayLocalName}</span>
                           {matchedMapping?.localShopName ? (
-                            <span className="shrink-0 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-500">
+                            <span className="shrink-0 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
                               已映射
                             </span>
                           ) : null}
                         </div>
-                        <span className="truncate text-[11px] text-muted-foreground font-normal mt-0.5">
-                          {shop.name} {shop.cityName ? `(${shop.cityName})` : ""}
+                        <span className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                          {shop.name}{shop.cityName ? ` · ${shop.cityName}` : ""}
                         </span>
                       </div>
-                      {isSelected ? <Check size={14} className="shrink-0 text-sky-500" /> : null}
-                    </label>
+                      <span className={cn(
+                        "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                        isSelected
+                          ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                          : "border-black/20 bg-white dark:border-white/25 dark:bg-white/[0.04]"
+                      )}>
+                        {isSelected ? <Check size={11} strokeWidth={3.5} /> : null}
+                      </span>
+                    </button>
                   );
                 })
               )}
@@ -5344,11 +5597,12 @@ function OrderShopEditModal({
           )}
         </div>
 
-        <div className="mt-5 flex items-center justify-end gap-2">
+        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-xl border border-black/8 px-4 text-xs font-medium text-muted-foreground hover:bg-black/4 dark:border-white/10 dark:hover:bg-white/4"
+            disabled={isSaving}
+            className="inline-flex h-10 items-center justify-center rounded-full border border-black/10 bg-transparent px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/12 dark:hover:bg-white/[0.06] cursor-pointer"
           >
             取消
           </button>
@@ -5356,13 +5610,14 @@ function OrderShopEditModal({
             type="button"
             disabled={isSaving || isLoading}
             onClick={() => void handleSave()}
-            className="h-9 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground shadow-xs transition-all hover:opacity-90 disabled:opacity-50"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer"
           >
-            {isSaving ? <Loader2 size={13} className="animate-spin" /> : null}
+            {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
             保存修改
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

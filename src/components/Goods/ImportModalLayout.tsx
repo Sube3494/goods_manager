@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
-import { X } from "lucide-react";
+import { Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -17,19 +16,24 @@ interface Props {
   footer: ReactNode;
 }
 
-export const importCancelClassName = "h-11 px-6 rounded-full text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed";
-export const importConfirmClassName = "flex items-center justify-center gap-2 h-11 px-8 rounded-full bg-primary text-sm font-medium text-primary-foreground shadow-xl shadow-primary/20 transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:grayscale shrink-0 disabled:cursor-not-allowed";
+export const importCancelClassName =
+  "h-10 px-5 rounded-full border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer";
+export const importConfirmClassName =
+  "inline-flex items-center justify-center gap-1.5 h-10 px-6 rounded-full bg-foreground text-background dark:bg-white dark:text-black text-xs font-bold transition-opacity hover:opacity-90 disabled:opacity-45 shrink-0 disabled:cursor-not-allowed cursor-pointer";
 
-export function ImportModalLayout({ isOpen, isImporting, title, description, onClose, className, children, footer }: Props) {
-  const [mounted, setMounted] = useState(false);
+export function ImportModalLayout({
+  isOpen,
+  isImporting,
+  title,
+  description,
+  onClose,
+  className,
+  children,
+  footer,
+}: Props) {
   const handleEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === "Escape" && !event.defaultPrevented && !isImporting) onClose();
   });
-
-  useEffect(() => {
-    const handle = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(handle);
-  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -43,42 +47,52 @@ export function ImportModalLayout({ isOpen, isImporting, title, description, onC
     };
   }, [isOpen]);
 
-  if (!mounted) return null;
+  if (typeof document === "undefined" || !isOpen) return null;
 
   return createPortal(
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-60000 bg-black/60 backdrop-blur-sm"
-            onClick={isImporting ? undefined : onClose}
-          />
-          <motion.div
-            role="dialog"
-            aria-label={title}
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className={cn("fixed left-1/2 top-1/2 z-60000 w-[calc(100%-32px)] sm:w-full -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-3xl bg-card/95 backdrop-blur-2xl p-0 shadow-2xl border border-border/70 flex flex-col max-h-safe-modal transition-all duration-300 ease-out", className)}
-          >
-            <div className="flex shrink-0 flex-col border-b border-border/60 p-6 md:p-8">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-foreground md:text-2xl">{title}</h2>
-                <button type="button" aria-label="关闭" disabled={isImporting} onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
-                  <X size={20} className="md:size-6" />
-                </button>
-              </div>
-              {description && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{description}</p>}
+    <div
+      className="fixed inset-0 z-60000 flex items-center justify-center bg-black/55 p-3 sm:p-4"
+      onClick={isImporting ? undefined : onClose}
+    >
+      <div
+        role="dialog"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className={cn(
+          "relative flex max-h-safe-modal w-full flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]",
+          className
+        )}
+      >
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+              <Upload size={17} />
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-6 md:p-8">{children}</div>
-            <div className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-border/50 p-6 md:p-8">{footer}</div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>,
-    document.body,
+            <div className="min-w-0">
+              <h2 className="text-base font-black text-foreground truncate">{title}</h2>
+              {description && (
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="关闭"
+            disabled={isImporting}
+            onClick={onClose}
+            className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35 dark:border-white/12 dark:hover:bg-white/10 cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 custom-scrollbar sm:px-6">{children}</div>
+
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          {footer}
+        </div>
+      </div>
+    </div>,
+    document.body
   );
 }

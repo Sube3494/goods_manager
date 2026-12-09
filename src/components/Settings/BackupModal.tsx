@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { Download, Upload, X, Loader2, CheckCircle2, AlertCircle, KeyRound } from "lucide-react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
@@ -17,7 +16,13 @@ interface BackupModalProps {
 
 type ModalState = "password" | "processing" | "success" | "error";
 
-export function BackupModal({ isOpen, onClose, type, file, requirePassword = true, onAction }: BackupModalProps) {
+function BackupModalContent({
+  onClose,
+  type,
+  file,
+  requirePassword = true,
+  onAction,
+}: Omit<BackupModalProps, "isOpen">) {
   const [state, setState] = useState<ModalState>("password");
   const [password, setPassword] = useState("");
   const [progress, setProgress] = useState(0);
@@ -25,8 +30,6 @@ export function BackupModal({ isOpen, onClose, type, file, requirePassword = tru
   const isExportWithOptionalPassword = type === "export" && !requirePassword;
 
   useEffect(() => {
-    if (!isOpen) return;
-
     const previousOverflow = document.body.style.overflow;
     const previousPaddingRight = document.body.style.paddingRight;
     const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
@@ -40,7 +43,17 @@ export function BackupModal({ isOpen, onClose, type, file, requirePassword = tru
       document.body.style.overflow = previousOverflow;
       document.body.style.paddingRight = previousPaddingRight;
     };
-  }, [isOpen]);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && state !== "processing") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, state]);
 
   const handleConfirm = async () => {
     if (requirePassword && password.length < 6) {
@@ -52,10 +65,11 @@ export function BackupModal({ isOpen, onClose, type, file, requirePassword = tru
       setError("密码至少需要 6 位字符");
       return;
     }
-    
+
     setError("");
+    setProgress(0);
     setState("processing");
-    
+
     try {
       await onAction(password, (p) => setProgress(p));
       setState("success");
@@ -65,172 +79,205 @@ export function BackupModal({ isOpen, onClose, type, file, requirePassword = tru
     }
   };
 
-  if (typeof document === "undefined") return null;
-
-  return createPortal(
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-[100] overflow-y-auto">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-background/80 backdrop-blur-sm"
-          />
-          <div className="relative flex min-h-full items-start justify-center px-4 py-6 sm:px-6 sm:py-10">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="my-auto w-full max-w-md overflow-hidden rounded-[28px] sm:rounded-[32px] border border-border/70 bg-white dark:bg-zinc-900 p-6 sm:p-7 shadow-2xl shadow-black/10 dark:shadow-black/40 max-sm:min-h-0 sm:max-h-[calc(100vh-5rem)] sm:overflow-y-auto"
+  return (
+    <div className="fixed inset-0 z-9999 flex items-center justify-center p-4">
+      <div
+        className="absolute inset-0 bg-black/55"
+        onClick={() => {
+          if (state !== "processing") onClose();
+        }}
+      />
+      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]">
+        {/* 顶栏 */}
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-6 py-4 dark:border-white/[0.07]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={cn(
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border",
+                type === "export"
+                  ? "border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                  : "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              )}
             >
-              {/* Header */}
-              <div className="mb-6 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className={cn(
-                    "h-11 w-11 rounded-full flex items-center justify-center ring-1",
-                    type === "export" ? "bg-primary/10 text-primary ring-primary/20" : "bg-emerald-500/10 text-emerald-500 ring-emerald-500/20"
-                  )}>
-                    {type === "export" ? <Download size={20} /> : <Upload size={20} />}
-                  </div>
-                  <div>
-                    <h3 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100">{type === "export" ? "数据加密备份" : "系统数据恢复"}</h3>
-                    <p className="text-xs text-muted-foreground">{type === "export" ? "打包并加密所有业务数据" : "解密并全量覆盖现有数据"}</p>
-                  </div>
+              {type === "export" ? <Download size={18} /> : <Upload size={18} />}
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-base font-black text-foreground">
+                {type === "export" ? "数据加密备份" : "系统数据恢复"}
+              </h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {type === "export" ? "打包并加密所有业务数据" : "解密并全量覆盖现有数据"}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={state === "processing"}
+            aria-label="关闭"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/12 dark:hover:bg-white/10"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* 内容区 */}
+        <div className="p-6">
+          {state === "password" && (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-black/[0.07] bg-black/[0.015] p-4 dark:border-white/[0.07] dark:bg-white/[0.02]">
+                <div className="mb-3 flex items-center gap-2 text-xs font-bold text-foreground">
+                  <KeyRound size={15} className="text-sky-500" />
+                  <span>
+                    {type === "export"
+                      ? requirePassword
+                        ? "设置备份加密密码"
+                        : "设置备份密码（可留空）"
+                      : requirePassword
+                        ? "输入备份解密密码"
+                        : "确认执行备份恢复"}
+                  </span>
                 </div>
+
+                {requirePassword || type === "export" ? (
+                  <>
+                    <input
+                      type="password"
+                      autoFocus
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={
+                        type === "export"
+                          ? requirePassword
+                            ? "设置 6 位以上安全密码"
+                            : "留空使用内置密钥，或填 6 位以上自定义密码"
+                          : "输入备份时的加密密码"
+                      }
+                      className="h-10 w-full rounded-full border border-black/10 bg-white px-4 font-mono text-sm text-foreground outline-none transition-colors focus:border-sky-500/50 dark:border-white/12 dark:bg-[#111622]"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void handleConfirm();
+                      }}
+                    />
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      {type === "export"
+                        ? requirePassword
+                          ? "要求：至少 6 位，支持字母、数字及符号"
+                          : "可留空直接导出；如需单独加密，填写至少 6 位密码"
+                        : "请输入备份导出时设置的对应密码"}
+                    </p>
+                  </>
+                ) : (
+                  <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                    系统将自动使用内置备份密钥完成服务器归档解密恢复；若为自定义加密包，请确保使用导出时的对应方式恢复。
+                  </div>
+                )}
+
+                {error && (
+                  <p className="mt-2.5 flex items-center gap-1.5 text-xs font-semibold text-rose-500">
+                    <AlertCircle size={13} />
+                    <span>{error}</span>
+                  </p>
+                )}
+
+                <p className="mt-3.5 text-[11px] leading-relaxed text-muted-foreground">
+                  {type === "export"
+                    ? requirePassword
+                      ? "请务必牢记此密码，丢失后备份文件将无法解密恢复。"
+                      : "留空导出时使用内置备份密钥；自定义密码请妥善保管。"
+                    : `即将恢复备份文件：${file?.name || "未知"}`}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5">
                 <button
+                  type="button"
                   onClick={onClose}
-                  className="h-9 w-9 rounded-full border border-border/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors"
-                  disabled={state === "processing"}
+                  className="h-10 cursor-pointer rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-foreground transition-colors hover:bg-black/5 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10"
                 >
-                  <X size={16} />
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { void handleConfirm(); }}
+                  className={cn(
+                    "h-10 flex-1 cursor-pointer rounded-full px-5 text-xs font-bold transition-opacity hover:opacity-90",
+                    type === "export"
+                      ? "bg-foreground text-background dark:bg-white dark:text-black"
+                      : "bg-emerald-600 text-white"
+                  )}
+                >
+                  {type === "export" ? "开始加密导出" : "校验并开始恢复"}
                 </button>
               </div>
+            </div>
+          )}
 
-              {/* Content States */}
-              <div className="space-y-6">
-                {state === "password" && (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-                    <div className="p-4 sm:p-5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 border border-border/60">
-                      <div className="flex items-center gap-2 mb-3 text-sm font-semibold text-foreground">
-                        <KeyRound size={16} className="text-primary" />
-                        {type === "export" ? (requirePassword ? "设置备份加密密码" : "设置备份密码，可留空") : requirePassword ? "输入备份解密密码" : "确认执行备份恢复"}
-                      </div>
-                      {(requirePassword || type === "export") ? (
-                        <>
-                          <input
-                            type="password"
-                            autoFocus
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder={type === "export" ? (requirePassword ? "设置 6 位以上安全密码" : "留空则使用系统内置密钥，可自定义密码") : "输入备份时的加密密码"}
-                            className="w-full h-11 bg-white dark:bg-zinc-900 border border-border rounded-full px-5 focus:ring-2 focus:ring-primary/20 outline-none transition-all font-mono text-sm shadow-sm"
-                            onKeyDown={(e) => e.key === "Enter" && handleConfirm()}
-                          />
-                          <div className="mt-2 flex items-center justify-between">
-                              <p className="text-[11px] text-muted-foreground">
-                                  {type === "export"
-                                    ? requirePassword
-                                      ? "要求：至少 6 位，支持字母、数字及符号"
-                                      : "可留空直接导出；如需单独加密，填写至少 6 位密码"
-                                    : "请输入备份导出时设置的对应密码"}
-                              </p>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-sm leading-relaxed text-muted-foreground">
-                          密码可留空。系统会优先尝试你输入的备份密码；如果这是服务器自动备份文件，也会自动使用内置备份密钥完成解密恢复。
-                        </div>
-                      )}
-                      {error && (
-                        <p className="mt-2 text-xs text-red-500 flex items-center gap-1">
-                          <AlertCircle size={12} /> {error}
-                        </p>
-                      )}
-                      <p className="mt-4 text-[11px] text-muted-foreground leading-relaxed">
-                        {type === "export"
-                          ? requirePassword
-                            ? "请务必牢记此密码。如果丢失，该备份文件将永久无法被解密恢复。"
-                            : "留空导出时，系统会使用内置备份密钥；填写自定义密码时，请务必牢记。"
-                          : requirePassword
-                            ? `正在准备恢复文件: ${file?.name || "未知"}`
-                            : `即将恢复备份文件: ${file?.name || "未知"}`}
-                      </p>
-                    </div>
-
-                    <button
-                      onClick={handleConfirm}
-                      className={cn(
-                        "w-full h-12 rounded-full font-bold text-sm transition-all active:scale-[0.98] shadow-md",
-                        type === "export" ? "bg-primary text-primary-foreground shadow-primary/20 hover:opacity-95" : "bg-emerald-600 text-white shadow-emerald-600/20 hover:bg-emerald-500"
-                      )}
-                    >
-                      {type === "export" ? "开始加密导出" : "校验并开始恢复"}
-                    </button>
-                  </motion.div>
-                )}
-
-                {state === "processing" && (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-8 flex flex-col items-center text-center">
-                    <div className="relative mb-6">
-                      <div className="absolute inset-0 blur-xl bg-primary/20 rounded-full animate-pulse" />
-                      <Loader2 size={48} className="text-primary animate-spin relative" />
-                    </div>
-                    <h4 className="text-lg font-bold mb-2">正在{type === "export" ? "聚合数据并处理加密" : "解密并同步数据库"}...</h4>
-                    <p className="text-sm text-muted-foreground mb-6">请勿关闭窗口或断开网络连接</p>
-
-                    <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
-                      <motion.div
-                        className="h-full bg-primary"
-                        initial={{ width: 0 }}
-                        animate={{ width: `${progress}%` }}
-                      />
-                    </div>
-                    <div className="mt-2 text-xs font-mono text-muted-foreground">{progress}%</div>
-                  </motion.div>
-                )}
-
-                {state === "success" && (
-                  <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="py-8 flex flex-col items-center text-center">
-                    <div className="h-16 w-16 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500 mb-6">
-                      <CheckCircle2 size={40} />
-                    </div>
-                    <h4 className="text-xl font-bold mb-2">{type === "export" ? "导出准备就绪" : "系统恢复成功"}</h4>
-                    <p className="text-sm text-muted-foreground mb-8">
-                      {type === "export" ? "加密包已生成并已触发浏览器下载。" : "所有核心模型已完全同步，系统将自动重新加载。"}
-                    </p>
-                    <button
-                      onClick={onClose}
-                      className="h-11 px-8 rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-bold text-sm transition-all hover:opacity-90 active:scale-[0.98]"
-                    >
-                      关闭窗口
-                    </button>
-                  </motion.div>
-                )}
-
-                {state === "error" && (
-                  <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="py-8 flex flex-col items-center text-center">
-                    <div className="h-16 w-16 rounded-full bg-red-500/10 flex items-center justify-center text-red-500 mb-6">
-                      <AlertCircle size={40} />
-                    </div>
-                    <h4 className="text-lg font-bold mb-2">操作发生错误</h4>
-                    <p className="text-sm text-red-400 mb-8">{error}</p>
-                    <button
-                      onClick={() => setState("password")}
-                      className="h-11 px-8 rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-bold text-sm transition-all hover:opacity-90 active:scale-[0.98]"
-                    >
-                      返回重试
-                    </button>
-                  </motion.div>
-                )}
+          {state === "processing" && (
+            <div className="flex flex-col items-center py-6 text-center">
+              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                <Loader2 size={28} className="animate-spin" />
               </div>
-            </motion.div>
-          </div>
+              <h4 className="text-base font-black text-foreground">
+                正在{type === "export" ? "聚合数据并处理加密" : "解密并同步数据库"}...
+              </h4>
+              <p className="mt-1.5 text-xs text-muted-foreground">请勿关闭窗口或断开网络连接</p>
+
+              <div className="mt-6 h-2 w-full overflow-hidden rounded-full bg-black/[0.07] dark:bg-white/[0.08]">
+                <div
+                  className="h-full rounded-full bg-sky-500 transition-[width] duration-300"
+                  style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+                />
+              </div>
+              <div className="mt-2 font-mono text-xs font-bold tabular-nums text-muted-foreground">{progress}%</div>
+            </div>
+          )}
+
+          {state === "success" && (
+            <div className="flex flex-col items-center py-6 text-center">
+              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 size={30} />
+              </div>
+              <h4 className="text-base font-black text-foreground">
+                {type === "export" ? "导出准备就绪" : "系统恢复成功"}
+              </h4>
+              <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-muted-foreground">
+                {type === "export"
+                  ? "加密备份包已生成并开始下载。"
+                  : "所有核心数据已同步完成，页面将自动刷新。"}
+              </p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="mt-6 h-10 cursor-pointer rounded-full bg-foreground px-8 text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black"
+              >
+                关闭窗口
+              </button>
+            </div>
+          )}
+
+          {state === "error" && (
+            <div className="flex flex-col items-center py-6 text-center">
+              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-rose-500/20 bg-rose-500/10 text-rose-500">
+                <AlertCircle size={30} />
+              </div>
+              <h4 className="text-base font-black text-foreground">操作发生错误</h4>
+              <p className="mt-1.5 text-xs text-rose-500">{error}</p>
+              <button
+                type="button"
+                onClick={() => setState("password")}
+                className="mt-6 h-10 cursor-pointer rounded-full bg-foreground px-8 text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black"
+              >
+                返回重试
+              </button>
+            </div>
+          )}
         </div>
-      )}
-    </AnimatePresence>
-    ,
-    document.body
+      </div>
+    </div>
   );
+}
+
+export function BackupModal({ isOpen, ...rest }: BackupModalProps) {
+  if (!isOpen || typeof document === "undefined") return null;
+  return createPortal(<BackupModalContent {...rest} />, document.body);
 }

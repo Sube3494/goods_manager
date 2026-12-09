@@ -304,7 +304,7 @@ function CompactTodayOrderCard({
               <span title={shopName} className="inline-flex h-5 min-w-0 max-w-24 items-center rounded-full border border-black/8 bg-black/3 px-1.5 text-[10px] font-semibold text-muted-foreground dark:border-white/10 dark:bg-white/5">
                 <span className="truncate">{shopName}</span>
               </span>
-              {orderTypeLabel ? <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-violet-500/20 bg-violet-500/10 px-1.5 text-[10px] font-semibold leading-none text-violet-700 dark:text-violet-300">{orderTypeLabel}</span> : null}
+              {orderTypeLabel ? <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-teal-500/20 bg-teal-500/10 px-1.5 text-[10px] font-semibold leading-none text-teal-700 dark:text-teal-300">{orderTypeLabel}</span> : null}
               {showBrushMarker ? <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-rose-500/20 bg-rose-500/10 px-1.5 text-[10px] font-semibold leading-none text-rose-700 dark:text-rose-300">刷单</span> : null}
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
@@ -1427,19 +1427,19 @@ export function TodayOrdersView({
     <OrderListContext.Provider value={orderListContext}>
     <div className="space-y-4">
       {/* 筛选栏 */}
-      <section className="rounded-2xl border border-black/6 bg-zinc-50/40 px-3.5 py-3 dark:border-white/8 dark:bg-white/[0.025]">
+      <section className="rounded-[28px] border border-black/8 bg-white/80 p-3 shadow-xs dark:border-white/10 dark:bg-white/[0.035] sm:px-4 sm:py-3.5">
         <div className="flex flex-col gap-3">
 
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             {/* 搜索框 */}
-            <div className="flex items-center gap-2 flex-1 min-w-0">
-              <label className="flex h-11 flex-1 items-center gap-2.5 sm:gap-3 rounded-full border border-black/8 bg-white px-3.5 sm:px-4.5 focus-within:ring-2 focus-within:ring-primary/10 dark:border-white/10 dark:bg-white/3 min-w-0">
-                <Search size={16} className="text-muted-foreground shrink-0" />
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <label className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-black/8 bg-white px-3.5 focus-within:border-foreground/30 dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:border-white/25 sm:px-4">
+                <Search size={15} className="shrink-0 text-muted-foreground" />
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="搜索订单号、地址、商品名、SKU"
-                  className="w-full bg-transparent text-sm outline-none"
+                  className="w-full bg-transparent text-xs font-medium outline-none sm:text-[13px]"
                 />
               </label>
               {hasActiveFilters ? (
@@ -1447,22 +1447,23 @@ export function TodayOrdersView({
                   type="button"
                   onClick={resetFilters}
                   title="清空所有筛选条件"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/8 bg-white/85 text-foreground hover:bg-white hover:border-black/12 active:scale-95 transition-all dark:border-white/10 dark:bg-white/3 dark:hover:bg-white/5 cursor-pointer"
+                  aria-label="清空所有筛选条件"
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 bg-white text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                 >
-                  <X size={16} />
+                  <X size={15} />
                 </button>
               ) : null}
             </div>
 
             {/* 全部店铺、全部平台（移动端同行2列对称，桌面端单行紧凑排列） */}
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center shrink-0">
+            <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center">
               <CustomSelect
                 value={shop}
                 onChange={setShop}
                 options={shopOptions}
                 align="center"
-                className="h-11 w-full sm:w-32 lg:w-[136px]"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3 text-sm shadow-none dark:border-white/10 dark:bg-white/3 whitespace-nowrap text-center justify-center"
+                className="h-10 w-full sm:w-32 lg:w-[136px]"
+                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
               />
               <CustomSelect
                 value={platform}
@@ -1470,21 +1471,21 @@ export function TodayOrdersView({
                 options={platformOptions}
                 align="center"
                 matchTriggerWidth
-                className="h-11 w-full sm:w-[124px]"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-sm shadow-none dark:border-white/10 dark:bg-white/3 whitespace-nowrap text-center justify-center"
+                className="h-10 w-full sm:w-[124px]"
+                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-black/6 pt-3 dark:border-white/8">
-            <span className="hidden shrink-0 text-xs font-medium text-muted-foreground sm:inline">{filteredOrders.length} 张订单</span>
+          <div className="flex items-center justify-between gap-3 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.07]">
+            <span className="hidden shrink-0 font-mono text-xs font-semibold tabular-nums text-muted-foreground sm:inline">{filteredOrders.length} 张订单</span>
             <OrderWorkflowTips />
-            <div className="hidden shrink-0 rounded-full border border-black/8 bg-white p-1 shadow-xs dark:border-white/10 dark:bg-white/4 sm:inline-flex" role="group" aria-label="订单布局">
+            <div className="hidden shrink-0 rounded-full border border-black/8 bg-black/[0.03] p-1 dark:border-white/10 dark:bg-white/[0.04] sm:inline-flex" role="group" aria-label="订单布局">
               <button
                 type="button"
                 onClick={() => changeLayoutMode("cards")}
                 aria-pressed={layoutMode === "cards"}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${layoutMode === "cards" ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                className={`inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors ${layoutMode === "cards" ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black" : "text-muted-foreground hover:text-foreground"}`}
               >
                 <LayoutGrid size={13} />卡片
               </button>
@@ -1492,7 +1493,7 @@ export function TodayOrdersView({
                 type="button"
                 onClick={() => changeLayoutMode("list")}
                 aria-pressed={layoutMode === "list"}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${layoutMode === "list" ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                className={`inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors ${layoutMode === "list" ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black" : "text-muted-foreground hover:text-foreground"}`}
               >
                 <List size={13} />列表
               </button>
@@ -1615,7 +1616,7 @@ export function TodayOrdersView({
 
       {effectiveLayoutMode === "cards" && detailOrder && typeof document !== "undefined" ? createPortal(
         <div
-          className="fixed inset-0 z-[90000] flex items-center justify-center bg-slate-950/72 p-3 backdrop-blur-sm sm:p-6"
+          className="fixed inset-0 z-[90000] flex items-center justify-center bg-black/55 p-3 sm:p-6 animate-modal-overlay"
           role="dialog"
           aria-modal="true"
           aria-label={`订单 #${detailOrder.dailyPlatformSequence || detailOrder.orderNo} 详情`}
@@ -1623,19 +1624,19 @@ export function TodayOrdersView({
             if (event.target === event.currentTarget) setDetailOrderId(null);
           }}
         >
-          <div className="flex max-h-[84dvh] w-full max-w-[1040px] flex-col overflow-hidden rounded-[26px] border border-white/12 bg-background shadow-2xl">
-            <div className="flex shrink-0 items-center justify-between border-b border-black/8 bg-background/96 px-4 py-3 backdrop-blur dark:border-white/10 sm:px-5">
+          <div className="flex max-h-[86dvh] w-full max-w-[1040px] flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content">
+            <div className="flex shrink-0 items-center justify-between border-b border-black/[0.06] px-5 py-3.5 dark:border-white/[0.07] sm:px-6">
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">订单详情</div>
-                <div className="mt-0.5 truncate text-sm font-bold text-foreground">#{detailOrder.dailyPlatformSequence || "-"} · {detailOrder.matchedShopName || detailOrder.rawShopName || detailOrder.shopId || "未匹配店铺"}</div>
+                <div className="text-[11px] font-bold text-muted-foreground">订单详情</div>
+                <div className="mt-0.5 truncate text-sm font-black text-foreground">#{detailOrder.dailyPlatformSequence || "-"} · {detailOrder.matchedShopName || detailOrder.rawShopName || detailOrder.shopId || "未匹配店铺"}</div>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailOrderId(null)}
-                className="ml-3 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/8 bg-black/3 text-muted-foreground transition hover:bg-black/7 hover:text-foreground dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
+                className="ml-3 inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
                 aria-label="关闭订单详情"
               >
-                <X size={17} />
+                <X size={16} />
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
@@ -1667,11 +1668,11 @@ export function TodayOrdersView({
         <button
           type="button"
           onClick={scrollToTop}
-          className="group fixed bottom-24 right-4 z-9999 flex h-11 w-11 items-center justify-center rounded-full border border-black/10 bg-white text-foreground shadow-[0_20px_50px_rgba(0,0,0,0.3)] backdrop-blur-xl transition-all hover:scale-110 active:scale-95 dark:border-white/10 dark:bg-white/10 sm:bottom-12 sm:right-12 sm:h-12 sm:w-12"
+          className="fixed bottom-24 right-4 z-9999 flex h-10.5 w-10.5 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white text-foreground shadow-xl transition-colors hover:bg-zinc-50 dark:border-white/12 dark:bg-[#171d2b] dark:hover:bg-[#1f273a] sm:bottom-10 sm:right-10 sm:h-11 sm:w-11"
           aria-label="返回顶部"
           title="返回顶部"
         >
-          <ArrowUp size={20} className="transition-transform group-hover:-translate-y-1" />
+          <ArrowUp size={18} />
         </button>
       ) : null}
       {dispatchTarget ? (

@@ -1504,6 +1504,38 @@ export function ProductFormModal({
     return data;
   }, [inboundHistory, initialData]);
 
+  useEffect(() => {
+    if (!isOpen && !selectedPreviewImage && !isBatchTraceOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (editingItemId) return;
+      if (confirmConfig.isOpen || isCategoryModalOpen || isSupplierModalOpen || Boolean(viewingPurchase)) return;
+      if (selectedPreviewImage) {
+        setSelectedPreviewImage(null);
+        return;
+      }
+      if (isBatchTraceOpen) {
+        setIsBatchTraceOpen(false);
+        return;
+      }
+      if (isOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    isOpen,
+    selectedPreviewImage,
+    isBatchTraceOpen,
+    editingItemId,
+    confirmConfig.isOpen,
+    isCategoryModalOpen,
+    isSupplierModalOpen,
+    viewingPurchase,
+    onClose,
+  ]);
+
   if (!mounted) return null;
 
   // Helper for specs
@@ -1561,32 +1593,45 @@ export function ProductFormModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-70000 bg-black/60 backdrop-blur-sm"
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-70000 bg-black/55"
             onClick={onClose}
           />
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            initial={{ opacity: 0, scale: 0.98, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="fixed left-1/2 top-1/2 z-70001 w-[calc(100%-32px)] sm:w-full max-w-2xl -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-white dark:bg-gray-900/70 backdrop-blur-xl border border-border/50 shadow-2xl overflow-hidden flex flex-col max-h-safe-modal"
+            exit={{ opacity: 0, scale: 0.98, y: 8 }}
+            transition={{ duration: 0.16 }}
+            className="fixed left-1/2 top-1/2 z-70001 w-[calc(100%-24px)] sm:w-full max-w-2xl -translate-x-1/2 -translate-y-1/2 rounded-[28px] bg-white dark:bg-[#111622] border border-black/10 dark:border-white/12 shadow-2xl overflow-hidden flex flex-col max-h-safe-modal"
           >
-            <div className="flex items-center justify-between border-b border-border/50 dark:border-white/10 px-4 sm:px-6 py-3 sm:py-4 shrink-0">
-              <h2 className="text-base sm:text-lg font-bold text-foreground truncate">{title || (initialData ? "编辑商品" : "新增商品")}</h2>
+            <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.07] px-5 sm:px-6 py-4 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                  <Package size={17} />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base font-black text-foreground truncate">{title || (initialData ? "编辑商品" : "新增商品")}</h2>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground truncate">
+                    {initialData ? (formData.sku ? `SKU: ${formData.sku}` : "维护商品档案、库存成本与实拍图库") : "录入商品档案、价格成本与实拍图库"}
+                  </p>
+                </div>
+              </div>
               <button 
                 type="button" 
                 onClick={onClose} 
-                className="rounded-full p-1.5 sm:p-2 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground transition-colors shrink-0"
+                aria-label="关闭弹窗"
+                className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 dark:border-white/12 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground transition-colors cursor-pointer"
               >
-                <X size={18} className="sm:size-5" />
+                <X size={16} />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1 overflow-hidden">
-                <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 sm:py-5 space-y-5 sm:space-y-6 custom-scrollbar">
                     {!hideSkuField && (
                       <div className="space-y-1.5 sm:space-y-2">
                           <label className="text-xs sm:text-sm font-medium text-muted-foreground flex items-center gap-2">
-                              <FileText size={16} className="text-indigo-500" /> 商品编号 (SKU)
+                              <FileText size={16} className="text-sky-600 dark:text-sky-400" /> 商品编号 (SKU)
                           </label>
                           <input 
                               type="text" 
@@ -1790,7 +1835,7 @@ export function ProductFormModal({
                             {!hideProductionControl && (
                               <div className="space-y-1.5 sm:space-y-2">
                                   <label className="text-xs sm:text-sm font-medium text-muted-foreground flex items-center gap-2">
-                                      <Activity size={16} className="text-violet-500" /> 生产状态
+                                      <Activity size={16} className="text-teal-600 dark:text-teal-400" /> 生产状态
                                   </label>
                                   <div className={cn(
                                       "w-full h-[38px] rounded-full border px-3.5 sm:px-4 flex items-center justify-between transition-all duration-300",
@@ -2594,7 +2639,7 @@ export function ProductFormModal({
                     <div className="space-y-3 pt-2">
                         <div className="flex items-center justify-between">
                             <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                                <Tag size={16} className="text-violet-500" /> 商品参数
+                                <Tag size={16} className="text-teal-600 dark:text-teal-400" /> 商品参数
                             </label>
                             <button
                                 type="button"
@@ -2799,10 +2844,10 @@ export function ProductFormModal({
                                             {/* Batch selection overlay (Exclude cover) */}
                                             {isBatchMode && !isMain && (
                                                 <div className={cn(
-                                                    "absolute top-2 right-2 z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all duration-300 shadow-lg",
+                                                    "absolute top-2 right-2 z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors shadow-sm",
                                                     isSelected 
-                                                        ? "bg-foreground border-foreground text-background scale-110" 
-                                                        : "bg-white/50 dark:bg-zinc-800/50 border-white/50 dark:border-white/20 backdrop-blur"
+                                                        ? "bg-foreground border-foreground text-background" 
+                                                        : "bg-white/90 dark:bg-[#111622]/90 border-black/15 dark:border-white/25"
                                                 )}>
                                                     {isSelected && <Check size={14} strokeWidth={4} />}
                                                 </div>
@@ -2813,7 +2858,7 @@ export function ProductFormModal({
                                                 <div className="w-full h-full relative group/video">
                                                     <video
                                                         src={img.url}
-                                                        className="w-full h-full object-cover transition-transform duration-500 group-hover/img:scale-105"
+                                                        className="w-full h-full object-cover"
                                                         muted playsInline
                                                         onMouseOver={(e) => {
                                                             const v = e.target as HTMLVideoElement;
@@ -2830,7 +2875,7 @@ export function ProductFormModal({
                                                     />
                                                     {!isBatchMode && (
                                                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none group-hover/video:opacity-0 transition-opacity">
-                                                            <div className="bg-black/40 backdrop-blur-md p-2 rounded-full border border-white/20">
+                                                            <div className="bg-black/75 p-2 rounded-full border border-white/20">
                                                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z" /></svg>
                                                             </div>
                                                         </div>
@@ -2842,32 +2887,32 @@ export function ProductFormModal({
                                                   alt={img.product?.name || "图库图片"}
                                                   fill unoptimized
                                                   sizes="(max-width: 768px) 25vw, (max-width: 1200px) 20vw, 15vw"
-                                                  className="object-cover transition-transform duration-500 group-hover/img:scale-105"
+                                                  className="object-cover"
                                                   draggable={false}
                                                 />
                                             )}
 
                                             {/* Hover/Touch overlay：桌面 hover 显示，移动端排序模式时隐藏 */}
                                             {!isBatchMode && !isReorderMode && (
-                                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-300 pointer-events-none">
-                                                    <div className="absolute top-1 right-1 flex flex-col gap-1 pointer-events-auto">
+                                                <div className="absolute inset-0 bg-black/35 opacity-0 group-hover/img:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200 pointer-events-none">
+                                                    <div className="absolute top-1.5 right-1.5 flex flex-col gap-1 pointer-events-auto">
                                                         <button
                                                             type="button"
                                                             onClick={(e) => { e.stopPropagation(); handleDeletePhoto(img); }}
-                                                            className="p-1 bg-zinc-900/70 hover:bg-zinc-800 active:bg-zinc-700 text-white rounded-full shadow-xl backdrop-blur-md border border-white/10 flex items-center justify-center active:scale-95 transition-colors"
+                                                            className="p-1.5 bg-black/75 hover:bg-rose-600 text-white rounded-full border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
                                                             title="移除实拍内容"
                                                         ><Trash2 size={12} strokeWidth={2.5} /></button>
                                                         <button
                                                             type="button"
                                                             onClick={(e) => { e.stopPropagation(); handleRotateImage(img); }}
-                                                            className="p-1 bg-zinc-900/70 hover:bg-zinc-800 active:bg-zinc-700 text-white rounded-full shadow-xl backdrop-blur-md border border-white/10 flex items-center justify-center active:scale-95 transition-colors"
+                                                            className="p-1.5 bg-black/75 hover:bg-black/95 text-white rounded-full border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
                                                             title="顺时针旋转 90°"
                                                         ><RotateCw size={12} strokeWidth={2.5} /></button>
                                                         {!isMain && !isVideo && !isCover && (
                                                             <button
                                                                 type="button"
                                                                 onClick={(e) => { e.stopPropagation(); setAsMainImage(img.url); }}
-                                                                className="p-1 bg-zinc-900/70 hover:bg-zinc-800 active:bg-zinc-700 text-white rounded-full shadow-xl backdrop-blur-md border border-white/10 flex items-center justify-center active:scale-95 transition-colors"
+                                                                className="p-1.5 bg-black/75 hover:bg-amber-500 text-white rounded-full border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
                                                                 title="设为主图"
                                                             ><Crown size={12} strokeWidth={2.5} /></button>
                                                         )}
@@ -2882,13 +2927,13 @@ export function ProductFormModal({
                                                         type="button"
                                                         onClick={(e) => { e.stopPropagation(); handleMoveImage(img.id, -1); }}
                                                         disabled={index <= 1}
-                                                        className="p-1 bg-white/20 hover:bg-white/40 active:bg-white/50 disabled:opacity-20 text-white rounded-full backdrop-blur-md border border-white/20 transition-colors"
+                                                        className="p-1 bg-black/70 hover:bg-black/90 disabled:opacity-25 text-white rounded-full border border-white/20 transition-colors cursor-pointer"
                                                     ><ChevronLeft size={16} strokeWidth={2.5} /></button>
                                                     <button
                                                         type="button"
                                                         onClick={(e) => { e.stopPropagation(); handleMoveImage(img.id, 1); }}
                                                         disabled={index >= galleryImages.length - 1}
-                                                        className="p-1 bg-white/20 hover:bg-white/40 active:bg-white/50 disabled:opacity-20 text-white rounded-full backdrop-blur-md border border-white/20 transition-colors"
+                                                        className="p-1 bg-black/70 hover:bg-black/90 disabled:opacity-25 text-white rounded-full border border-white/20 transition-colors cursor-pointer"
                                                     ><ChevronRight size={16} strokeWidth={2.5} /></button>
                                                 </div>
                                             )}
@@ -2912,10 +2957,10 @@ export function ProductFormModal({
                                             onDragLeave={handleDragLeave}
                                             onDrop={handleDrop}
                                             className={cn(
-                                                "aspect-square h-full w-full rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center gap-2 group relative overflow-hidden active:scale-95 cursor-pointer px-3",
+                                                "aspect-square h-full w-full rounded-2xl border-2 border-dashed transition-colors flex flex-col items-center justify-center gap-2 group relative overflow-hidden cursor-pointer px-3",
                                                 isDraggingOver
-                                                    ? "border-primary bg-primary/10 shadow-lg scale-[1.02]"
-                                                    : "border-border hover:border-primary/40 hover:bg-primary/5 hover:shadow-inner"
+                                                    ? "border-sky-500 bg-sky-500/10"
+                                                    : "border-black/12 dark:border-white/15 hover:border-sky-500/45 hover:bg-sky-500/[0.04]"
                                             )}
                                         >
                                             <input
@@ -2928,23 +2973,20 @@ export function ProductFormModal({
                                             />
                                             <div className={cn(
                                                 "p-2.5 md:p-3 rounded-full transition-colors",
-                                                isDraggingOver ? "bg-primary/20" : "bg-muted group-hover:bg-primary/10"
+                                                isDraggingOver ? "bg-sky-500/20" : "bg-black/[0.04] dark:bg-white/[0.06] group-hover:bg-sky-500/10"
                                             )}>
-                                            <Plus size={24} className={cn(
-                                                    "transition-all duration-300",
-                                                    isDraggingOver ? "text-primary scale-110" : "text-muted-foreground group-hover:text-primary group-hover:rotate-90",
+                                            <Plus size={22} className={cn(
+                                                    "transition-colors",
+                                                    isDraggingOver ? "text-sky-600 dark:text-sky-400" : "text-muted-foreground group-hover:text-sky-600 dark:group-hover:text-sky-400",
                                                     isUploading && "animate-spin"
                                                 )} />
                                             </div>
                                             <span className={cn(
                                                 "text-[10px] leading-relaxed font-medium tracking-tight text-center px-2 transition-colors",
-                                                isDraggingOver ? "text-primary font-bold" : "text-muted-foreground group-hover:text-primary"
+                                                isDraggingOver ? "text-sky-600 dark:text-sky-400 font-bold" : "text-muted-foreground group-hover:text-foreground"
                                             )}>
                                                 {isUploading ? `${isUploading}` : (isDraggingOver ? "松开即可上传" : "添加或拖入实拍")}
                                             </span>
-                                            {isDraggingOver && (
-                                                <div className="absolute inset-0 pointer-events-none border-2 border-primary rounded-2xl animate-pulse" />
-                                            )}
                                         </label>
                                     </div>
                                 )}
@@ -2953,19 +2995,19 @@ export function ProductFormModal({
                     )}
 
                 </div>
-                <div className="flex flex-row justify-end items-center gap-3 sm:gap-4 border-t border-border/50 dark:border-white/10 px-4 sm:px-6 py-3 sm:py-4 shrink-0">
+                <div className="flex flex-row justify-end items-center gap-2.5 border-t border-black/[0.06] bg-black/[0.015] dark:border-white/[0.07] dark:bg-white/[0.02] px-5 sm:px-6 py-3.5 shrink-0">
                     <button
                         type="button"
                         onClick={onClose}
-                        className="flex-1 sm:flex-none rounded-full px-5 sm:px-6 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-muted-foreground border border-border hover:text-foreground hover:bg-secondary/50 transition-all active:scale-[0.97]"
+                        className="flex-1 sm:flex-none h-10 rounded-full px-5 text-xs font-bold text-muted-foreground border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
                     >
                         取消
                     </button>
                     <button
                         type="submit"
-                        className="flex-1 sm:flex-none group flex items-center justify-center gap-2 rounded-full bg-primary px-6 sm:px-8 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-primary-foreground shadow-[0_8px_20px_-4px_rgba(var(--primary-rgb),0.5)] transition-all duration-300 hover:bg-primary/90 hover:shadow-[0_12px_24px_-4px_rgba(var(--primary-rgb),0.6)] hover:-translate-y-0.5 active:scale-[0.97]"
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 h-10 rounded-full bg-foreground text-background dark:bg-white dark:text-black px-6 text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer"
                     >
-                        <CheckCircle size={16} strokeWidth={2.5} className="group-hover:rotate-12 transition-transform sm:size-[18px]" />
+                        <CheckCircle size={15} strokeWidth={2.5} />
                         <span>保存数据</span>
                     </button>
                 </div>
@@ -2994,34 +3036,45 @@ export function ProductFormModal({
             />
 
             {mounted && isBatchTraceOpen ? createPortal(
-                <div className="fixed inset-0 z-100000 flex items-center justify-center bg-black/65 p-2 backdrop-blur-sm sm:p-4">
-                    <div className="flex max-h-[94dvh] w-[min(96vw,1280px)] flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl dark:border-white/10 dark:bg-gray-900">
-                        <div className="flex items-start justify-between gap-4 border-b border-border/70 px-4 py-3.5 dark:border-white/10 sm:px-5">
-                            <div className="min-w-0">
-                                <h3 className="text-base font-black text-foreground">关联出库流向</h3>
-                                <p className="mt-1 line-clamp-2 text-xs font-bold leading-relaxed text-muted-foreground">
-                                    {viewingBatchTrace?.purchaseItem?.shopProduct?.productName || viewingBatchTrace?.purchaseItem?.product?.name || "入库批次"}
-                                    {viewingBatchTrace?.purchaseItem?.shopProduct?.sku || viewingBatchTrace?.purchaseItem?.product?.sku
-                                        ? ` - ${viewingBatchTrace?.purchaseItem?.shopProduct?.sku || viewingBatchTrace?.purchaseItem?.product?.sku}`
-                                        : ""}
-                                </p>
+                <div
+                    className="fixed inset-0 z-100000 flex items-center justify-center bg-black/55 p-3 sm:p-4"
+                    onClick={() => setIsBatchTraceOpen(false)}
+                >
+                    <div
+                        className="flex max-h-[92dvh] w-[min(96vw,1200px)] flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between gap-4 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                                    <Truck size={17} />
+                                </div>
+                                <div className="min-w-0">
+                                    <h3 className="text-base font-black text-foreground">关联出库流向</h3>
+                                    <p className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
+                                        {viewingBatchTrace?.purchaseItem?.shopProduct?.productName || viewingBatchTrace?.purchaseItem?.product?.name || "入库批次"}
+                                        {viewingBatchTrace?.purchaseItem?.shopProduct?.sku || viewingBatchTrace?.purchaseItem?.product?.sku
+                                            ? ` · ${viewingBatchTrace?.purchaseItem?.shopProduct?.sku || viewingBatchTrace?.purchaseItem?.product?.sku}`
+                                            : ""}
+                                    </p>
+                                </div>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setIsBatchTraceOpen(false)}
-                                className="rounded-full p-2 text-muted-foreground transition hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
+                                className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 dark:border-white/12 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10 cursor-pointer"
                                 aria-label="关闭"
                             >
-                                <X size={18} />
+                                <X size={16} />
                             </button>
                         </div>
 
                         {!isLoadingBatchTrace && viewingBatchTrace?.reconciliation && viewingBatchTrace.reconciliation.adjustmentQuantity !== 0 ? (
-                            <div className="flex flex-col gap-3 border-b border-amber-500/20 bg-amber-500/8 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                            <div className="flex flex-col gap-3 border-b border-amber-500/20 bg-amber-500/8 px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                                 <div className="min-w-0">
                                     <div className="text-sm font-black text-amber-700 dark:text-amber-300">检测到批次库存差异</div>
                                     <div className="mt-1 text-xs leading-relaxed text-amber-700/80 dark:text-amber-200/75">
-                                        当前剩余 {viewingBatchTrace.reconciliation.actualRemainingQuantity}，按有效出库记录应剩 {viewingBatchTrace.reconciliation.expectedRemainingQuantity}，建议校准 {viewingBatchTrace.reconciliation.adjustmentQuantity > 0 ? "+" : ""}{viewingBatchTrace.reconciliation.adjustmentQuantity} 件。校准不产生采购金额。
+                                        当前剩余 <span className="font-mono font-bold tabular-nums">{viewingBatchTrace.reconciliation.actualRemainingQuantity}</span>，按有效出库记录应剩 <span className="font-mono font-bold tabular-nums">{viewingBatchTrace.reconciliation.expectedRemainingQuantity}</span>，建议校准 <span className="font-mono font-bold tabular-nums">{viewingBatchTrace.reconciliation.adjustmentQuantity > 0 ? "+" : ""}{viewingBatchTrace.reconciliation.adjustmentQuantity}</span> 件。校准不产生采购金额。
                                     </div>
                                 </div>
                                 <button
@@ -3035,7 +3088,7 @@ export function ProductFormModal({
                                         message: `将该批次剩余库存从 ${viewingBatchTrace.reconciliation?.actualRemainingQuantity} 调整为 ${viewingBatchTrace.reconciliation?.expectedRemainingQuantity}，并同步商品总库存。该操作不会修改采购金额。`,
                                         onConfirm: () => void reconcileBatchInventory(),
                                     })}
-                                    className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-amber-500/25 bg-amber-500/15 px-4 text-xs font-black text-amber-700 transition hover:bg-amber-500/25 disabled:opacity-50 dark:text-amber-200"
+                                    className="inline-flex h-9 shrink-0 items-center justify-center rounded-full border border-amber-500/25 bg-amber-500/15 px-4 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-500/25 disabled:opacity-50 dark:text-amber-200 cursor-pointer"
                                 >
                                     {isReconcilingBatch ? "校准中..." : "校准库存"}
                                 </button>
@@ -3043,11 +3096,11 @@ export function ProductFormModal({
                         ) : null}
 
                         {!isLoadingBatchTrace && viewingBatchTrace?.adjustments?.[0] ? (
-                            <div className="border-b border-emerald-500/15 bg-emerald-500/6 px-4 py-2.5 text-xs text-emerald-700 dark:text-emerald-300 sm:px-5">
-                                最近校准：{viewingBatchTrace.adjustments[0].beforeQuantity} → {viewingBatchTrace.adjustments[0].afterQuantity}
+                            <div className="border-b border-emerald-500/15 bg-emerald-500/6 px-5 py-2.5 text-xs text-emerald-700 dark:text-emerald-300 sm:px-6">
+                                最近校准：<span className="font-mono font-bold tabular-nums">{viewingBatchTrace.adjustments[0].beforeQuantity} → {viewingBatchTrace.adjustments[0].afterQuantity}</span>
                                 <span className="mx-2 text-emerald-600/40 dark:text-emerald-300/35">|</span>
                                 {viewingBatchTrace.adjustments[0].reason}
-                                <span className="ml-2 text-emerald-600/60 dark:text-emerald-300/55">{new Date(viewingBatchTrace.adjustments[0].createdAt).toLocaleString()}</span>
+                                <span className="ml-2 font-mono text-emerald-600/60 dark:text-emerald-300/55">{new Date(viewingBatchTrace.adjustments[0].createdAt).toLocaleString()}</span>
                             </div>
                         ) : null}
 
@@ -3057,7 +3110,7 @@ export function ProductFormModal({
                                 正在查询关联出库流向...
                             </div>
                         ) : viewingBatchTrace ? (
-                            <div className="overflow-y-auto overscroll-contain bg-black/2 p-2.5 dark:bg-black/15 sm:p-4 space-y-4">
+                            <div className="overflow-y-auto overscroll-contain bg-black/[0.015] p-4 dark:bg-white/[0.015] sm:p-5 space-y-4 custom-scrollbar">
                                 {(() => {
                                     const allManualOrders = (Array.isArray(viewingBatchTrace.orders) ? viewingBatchTrace.orders : []).filter((e) => !e.salesOrder);
                                     if (allManualOrders.length === 0) return null;
@@ -3069,38 +3122,38 @@ export function ProductFormModal({
                                         const isUse = entry.type === "Use";
                                         const typeLabel = isLoss ? "损耗出库" : isUse ? "领用出库" : entry.type === "SalesOrder" ? "销售订单" : "手动出库";
                                         const typeBadgeClass = isReturned
-                                            ? "bg-gray-500/10 text-gray-500 border-gray-500/20"
+                                            ? "bg-black/5 dark:bg-white/10 text-muted-foreground border-black/10 dark:border-white/10"
                                             : isLoss
-                                            ? "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20"
+                                            ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
                                             : isUse
-                                            ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
-                                            : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20";
+                                            ? "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20"
+                                            : "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20";
 
                                         return (
                                             <div
                                                 key={entry.key || entry.outboundOrderId}
                                                 className={cn(
-                                                    "rounded-xl border p-3.5 shadow-sm transition-all dark:bg-gray-900",
+                                                    "rounded-2xl border p-3.5 transition-colors",
                                                     isReturned
-                                                        ? "border-border/40 bg-muted/20 opacity-75 dark:border-white/5"
-                                                        : "border-border/80 bg-white hover:border-primary/40 dark:border-white/10"
+                                                        ? "border-black/[0.06] bg-black/[0.02] opacity-75 dark:border-white/[0.06] dark:bg-white/[0.02]"
+                                                        : "border-black/[0.08] bg-white hover:border-black/15 dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-white/15"
                                                 )}
                                             >
-                                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2.5 dark:border-white/5">
+                                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] pb-2.5 dark:border-white/[0.06]">
                                                     <div className="flex items-center gap-2">
-                                                        <span className={cn("inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold", typeBadgeClass)}>
+                                                        <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold", typeBadgeClass)}>
                                                             {typeLabel}
                                                         </span>
                                                         <span className="font-mono text-xs font-bold text-foreground truncate max-w-[160px] sm:max-w-none" title={entry.orderNo || entry.outboundOrder?.orderNo || entry.outboundOrderId}>
                                                             {entry.orderNo || entry.outboundOrder?.orderNo || entry.outboundOrderId}
                                                         </span>
                                                         {isReturned && (
-                                                            <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                                            <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
                                                                 已全额退回 (0件占用)
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <span className="text-xs text-muted-foreground">
+                                                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
                                                         {entry.date ? new Date(entry.date).toLocaleString("zh-CN", { hour12: false }) : "-"}
                                                     </span>
                                                 </div>
@@ -3113,24 +3166,24 @@ export function ProductFormModal({
                                                     </div>
                                                     <div>
                                                         <span className="text-muted-foreground">本批次扣减：</span>
-                                                        <span className={cn("font-black ml-1", isReturned ? "text-muted-foreground" : "text-rose-600 dark:text-rose-400")}>
+                                                        <span className={cn("font-mono font-black tabular-nums ml-1", isReturned ? "text-muted-foreground" : "text-rose-600 dark:text-rose-400")}>
                                                             {entry.netQuantity} 件
                                                         </span>
                                                         {entry.returnedQuantity > 0 && (
-                                                            <span className="ml-1 text-[11px] text-muted-foreground">
+                                                            <span className="ml-1 font-mono text-[11px] text-muted-foreground tabular-nums">
                                                                 (出库 {entry.batchQuantity} / 退回 {entry.returnedQuantity})
                                                             </span>
                                                         )}
                                                     </div>
                                                     <div>
                                                         <span className="text-muted-foreground">对应批次成本：</span>
-                                                        <span className="font-bold text-foreground ml-1">
+                                                        <span className="font-mono font-bold tabular-nums text-foreground ml-1">
                                                             ¥{Number(entry.batchCost || 0).toFixed(2)}
                                                         </span>
                                                     </div>
                                                     <div>
                                                         <span className="text-muted-foreground">单据状态：</span>
-                                                        <span className={cn("font-bold ml-1", isReturned ? "text-gray-500" : "text-emerald-600 dark:text-emerald-400")}>
+                                                        <span className={cn("font-bold ml-1", isReturned ? "text-muted-foreground" : "text-emerald-600 dark:text-emerald-400")}>
                                                             {entry.status === "Returned" ? "已退回 (Returned)" : entry.status === "COMPLETED" ? "已出库" : entry.status || "已完成"}
                                                         </span>
                                                     </div>
@@ -3238,7 +3291,7 @@ export function ProductFormModal({
             onPointerLeave={handlePointerUp}
           >
             <div
-              className="fixed inset-0 bg-black/95 backdrop-blur-md"
+              className="fixed inset-0 bg-black/92"
               onClick={() => setSelectedPreviewImage(null)}
             />
             
@@ -3246,9 +3299,10 @@ export function ProductFormModal({
               {/* Close Button */}
               <button 
                 onClick={() => setSelectedPreviewImage(null)}
-                className="fixed top-8 right-8 p-3 text-white hover:text-primary transition-all bg-white/10 hover:bg-white/20 rounded-full border border-white/10 pointer-events-auto group z-50"
+                aria-label="关闭预览"
+                className="fixed top-6 right-6 p-2.5 text-white transition-colors bg-black/70 hover:bg-black/90 rounded-full border border-white/15 pointer-events-auto z-50 cursor-pointer"
               >
-                <X size={28} className="group-hover:rotate-90 transition-transform duration-300" />
+                <X size={24} />
               </button>
 
               {/* Navigation Arrows */}
@@ -3329,7 +3383,7 @@ export function ProductFormModal({
               </AnimatePresence>
 
               {/* Navigation Indicators */}
-              <div className="fixed bottom-12 flex items-center gap-4 bg-black/40 backdrop-blur-xl border border-white/10 p-3 rounded-2xl pointer-events-auto z-50">
+              <div className="fixed bottom-10 flex items-center gap-4 bg-black/80 border border-white/15 px-4 py-2.5 rounded-full pointer-events-auto z-50">
                 <div className="flex gap-2">
                     {displayList.map(img => (
                         <button

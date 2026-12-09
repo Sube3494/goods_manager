@@ -14,8 +14,6 @@ import {
   History,
   CheckCircle,
   Loader2,
-  Sparkles,
-  ArrowRight,
   Info,
   Search,
   Check,
@@ -184,7 +182,17 @@ export function TransferStockModal({
         );
         if (!res.ok) return;
         const data = await res.json().catch(() => null);
-        const candidateItems: Array<any> = Array.isArray(data?.items) ? data.items : [];
+        const candidateItems: Array<{
+          id: string;
+          name?: string | null;
+          productName?: string | null;
+          sku?: string | null;
+          stock?: number | null;
+          image?: string | null;
+          productImage?: string | null;
+          productId?: string | null;
+          costPrice?: number | null;
+        }> = Array.isArray(data?.items) ? data.items : [];
 
         if (isCancelled) return;
 
@@ -209,7 +217,7 @@ export function TransferStockModal({
             stock: Number(matched.stock) || 0,
             image: matched.image || matched.productImage,
             productId: matched.productId,
-            costPrice: matched.costPrice,
+            costPrice: matched.costPrice ?? undefined,
           });
         } else {
           setTargetProduct(null);
@@ -244,7 +252,17 @@ export function TransferStockModal({
         );
         if (!res.ok) return;
         const data = await res.json().catch(() => null);
-        const list: Array<any> = Array.isArray(data?.items) ? data.items : [];
+        const list: Array<{
+          id: string;
+          name?: string | null;
+          productName?: string | null;
+          sku?: string | null;
+          stock?: number | null;
+          image?: string | null;
+          productImage?: string | null;
+          productId?: string | null;
+          costPrice?: number | null;
+        }> = Array.isArray(data?.items) ? data.items : [];
 
         if (isCancelled) return;
 
@@ -256,7 +274,7 @@ export function TransferStockModal({
             stock: Number(p.stock) || 0,
             image: p.image || p.productImage,
             productId: p.productId,
-            costPrice: p.costPrice,
+            costPrice: p.costPrice ?? undefined,
           }))
         );
       } catch (err) {
@@ -372,6 +390,26 @@ export function TransferStockModal({
     }
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (isPickerMode) {
+        setIsPickerMode(false);
+        return;
+      }
+      if (showHistory) {
+        setShowHistory(false);
+        return;
+      }
+      if (!isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isPickerMode, showHistory, isSubmitting, onClose]);
+
   if (typeof window === "undefined" || !isOpen || !item) return null;
 
   const sourceShop = shops.find((s) => s.id === item.shopId);
@@ -385,61 +423,60 @@ export function TransferStockModal({
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-60000 flex items-center justify-center p-3 sm:p-6">
+      <div className="fixed inset-0 z-60000 flex items-center justify-center p-3 sm:p-5">
         {/* 背景遮罩 */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-          onClick={onClose}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 bg-black/55"
+          onClick={() => {
+            if (!isSubmitting) onClose();
+          }}
         />
 
-        {/* 弹窗主体 - 采用系统标准 rounded-3xl 磨砂与边缘光晕 */}
+        {/* 弹窗主体 */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 25 }}
+          initial={{ opacity: 0, scale: 0.98, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 25 }}
-          transition={{ duration: 0.22, ease: "easeOut" }}
-          className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-border/50 dark:border-white/10 shadow-2xl bg-white dark:bg-[#0b111e]/98 backdrop-blur-xl flex flex-col max-h-[90vh] z-10"
+          exit={{ opacity: 0, scale: 0.98, y: 10 }}
+          transition={{ duration: 0.16 }}
+          className="relative z-10 flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]"
         >
-          {/* 霓虹发光光晕背景 */}
-          <div className="absolute top-0 right-0 w-52 h-52 bg-primary/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-48 h-48 bg-primary/5 rounded-full blur-3xl -ml-16 -mb-16 pointer-events-none" />
-
-          {/* 头部 Header */}
-          <div className="flex items-center justify-between border-b border-border/50 dark:border-white/10 px-4 py-3 sm:px-6 sm:py-4 shrink-0 relative z-10 gap-2">
+          {/* 顶栏 */}
+          <div className="flex items-center justify-between gap-2 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6 shrink-0">
             {isPickerMode ? (
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => setIsPickerMode(false)}
-                  className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-all active:scale-95 shrink-0"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-sky-500/20 bg-sky-500/10 text-sky-600 transition-colors hover:bg-sky-500/18 dark:text-sky-400"
                   title="返回调拨表单"
                 >
                   <ArrowLeft size={16} />
                 </button>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-sm sm:text-base font-bold text-foreground truncate">选择接收商品</h3>
-                  <p className="text-[11px] text-muted-foreground truncate hidden sm:block">
+                  <h3 className="text-base font-black text-foreground truncate">选择接收商品</h3>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground truncate hidden sm:block">
                     对应到【{selectedTargetShop?.name}】中的商品条目
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
                   <ArrowRightLeft size={16} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <h3 className="text-sm sm:text-base font-bold text-foreground whitespace-nowrap">跨门店调拨</h3>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary truncate max-w-[130px] sm:max-w-none">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-base font-black text-foreground whitespace-nowrap">跨门店调拨</h3>
+                    <span className="max-w-[130px] sm:max-w-none truncate rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
                       {item.shopName}
                     </span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground truncate hidden sm:block">
-                    将货品按需调配至其他门店
+                  <p className="mt-0.5 text-[11px] text-muted-foreground truncate hidden sm:block">
+                    将货品按需调配至其他门店并核算到岸成本
                   </p>
                 </div>
               </div>
@@ -449,7 +486,7 @@ export function TransferStockModal({
                 <button
                   type="button"
                   onClick={() => setIsPickerMode(false)}
-                  className="rounded-full px-3 py-1.5 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 transition-all flex items-center gap-1 shadow-xs whitespace-nowrap"
+                  className="flex h-8.5 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-foreground px-3.5 text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black"
                 >
                   <ArrowLeft size={13} />
                   <span>返回</span>
@@ -462,10 +499,10 @@ export function TransferStockModal({
                     setIsPickerMode(false);
                   }}
                   className={cn(
-                    "rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-semibold flex items-center gap-1 transition-all border whitespace-nowrap",
+                    "flex h-8.5 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-bold transition-colors",
                     showHistory
-                      ? "bg-primary/10 border-primary/30 text-primary shadow-xs"
-                      : "border-border/60 text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
+                      ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                      : "border-black/10 bg-white text-muted-foreground hover:bg-black/5 hover:text-foreground dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10"
                   )}
                   title="查看调拨历史"
                 >
@@ -476,9 +513,11 @@ export function TransferStockModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-full p-1.5 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors active:scale-95"
+                disabled={isSubmitting}
+                aria-label="关闭弹窗"
+                className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-45 dark:border-white/12 dark:hover:bg-white/10"
               >
-                <X size={17} />
+                <X size={16} />
               </button>
             </div>
           </div>
@@ -486,24 +525,24 @@ export function TransferStockModal({
           {/* 弹窗内容主体 */}
           {showHistory ? (
             /* 调拨历史明细视图 */
-            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-3 overscroll-contain relative z-10">
+            <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-3 overscroll-contain custom-scrollbar">
               <div className="flex items-center justify-between pb-1">
-                <span className="text-xs font-black uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1.5">
-                  <Clock size={13} className="text-primary" />
+                <span className="flex items-center gap-1.5 text-xs font-black tracking-wide text-muted-foreground">
+                  <Clock size={13} className="text-sky-600 dark:text-sky-400" />
                   <span>最近调拨记录</span>
                 </span>
-                <span className="text-xs text-muted-foreground font-mono">共 {historyRecords.length} 笔记录</span>
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">共 {historyRecords.length} 笔记录</span>
               </div>
 
               {isLoadingHistory ? (
                 <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
-                  <Loader2 size={24} className="animate-spin text-primary" />
+                  <Loader2 size={22} className="animate-spin text-sky-500" />
                   <span className="text-xs font-medium">正在拉取调拨流水...</span>
                 </div>
               ) : historyRecords.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground rounded-2xl border border-dashed border-border/60 p-6">
-                  <Clock size={32} className="opacity-30 mb-2" />
-                  <p className="text-sm font-semibold text-foreground">暂无该商品的调拨记录</p>
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-black/12 p-6 py-16 text-center text-muted-foreground dark:border-white/15">
+                  <Clock size={28} className="opacity-35 mb-2" />
+                  <p className="text-sm font-bold text-foreground">暂无该商品的调拨记录</p>
                   <p className="text-xs text-muted-foreground mt-1">调拨成功后，系统会自动在此生成可溯源的流水明细</p>
                 </div>
               ) : (
@@ -512,7 +551,7 @@ export function TransferStockModal({
                   return (
                     <div
                       key={rec.id}
-                      className="p-3.5 rounded-2xl border border-border/50 dark:border-white/5 bg-black/2 dark:bg-white/3 hover:bg-black/4 dark:hover:bg-white/5 transition-colors text-xs space-y-1.5"
+                      className="space-y-1.5 rounded-2xl border border-black/[0.08] bg-black/[0.015] p-3.5 text-xs transition-colors dark:border-white/[0.08] dark:bg-white/[0.02]"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 font-bold">
@@ -520,8 +559,8 @@ export function TransferStockModal({
                             className={cn(
                               "px-2 py-0.5 rounded-full text-[10px] font-bold",
                               isOut
-                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                                : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                ? "bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                                : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
                             )}
                           >
                             {isOut ? "调出" : "调入"}
@@ -530,18 +569,17 @@ export function TransferStockModal({
                             {rec.sourceShop?.name || "未知"} → {rec.targetShop?.name || "未知"}
                           </span>
                         </div>
-                        <span className="font-mono font-bold text-sm text-primary">
+                        <span className="font-mono text-sm font-bold tabular-nums text-sky-600 dark:text-sky-400">
                           {rec.quantity} 件
                         </span>
                       </div>
                       <div className="text-[11px] text-muted-foreground font-medium truncate">
                         流转商品：{rec.productName}
                       </div>
-                      {/* 调拨运费与成本入库核算流水 */}
                       {((rec.shippingFee !== undefined && rec.shippingFee !== null && rec.shippingFee > 0) || (rec.targetCostPrice !== undefined && rec.targetCostPrice !== null)) && (
                         <div className="flex flex-wrap items-center gap-1.5 py-0.5">
                           {rec.shippingFee !== undefined && rec.shippingFee !== null && rec.shippingFee > 0 && (
-                            <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-bold font-mono">
+                            <span className="rounded-full bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-sky-700 dark:text-sky-300">
                               整单运费: ¥{rec.shippingFee}
                               {rec.quantity > 1 && (
                                 <span className="opacity-80 font-normal ml-1">
@@ -551,7 +589,7 @@ export function TransferStockModal({
                             </span>
                           )}
                           {rec.targetCostPrice !== undefined && rec.targetCostPrice !== null && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold font-mono">
+                            <span className="rounded-full bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-amber-700 dark:text-amber-300">
                               到岸采购价: ¥{rec.targetCostPrice}/件
                               {rec.sourceCostPrice !== undefined && rec.sourceCostPrice !== null && (
                                 <span className="text-muted-foreground font-normal ml-1">
@@ -562,12 +600,12 @@ export function TransferStockModal({
                           )}
                         </div>
                       )}
-                      <div className="flex items-center justify-between text-muted-foreground text-[11px] pt-0.5">
-                        <span>{new Date(rec.createdAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                      <div className="flex items-center justify-between pt-0.5 text-[11px] text-muted-foreground">
+                        <span className="font-mono tabular-nums">{new Date(rec.createdAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
                         {rec.user?.name && <span>经办人: {rec.user.name}</span>}
                       </div>
                       {rec.remark && (
-                        <p className="text-[11px] text-muted-foreground bg-black/5 dark:bg-white/5 rounded-xl px-2.5 py-1 mt-1">
+                        <p className="mt-1 rounded-xl bg-black/[0.04] px-2.5 py-1.5 text-[11px] text-muted-foreground dark:bg-white/[0.04]">
                           备注: {rec.remark}
                         </p>
                       )}
@@ -578,26 +616,25 @@ export function TransferStockModal({
             </div>
           ) : isPickerMode ? (
             /* 检索并更换目标商品视图 */
-            <div className="flex flex-col flex-1 min-h-0">
-              <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 overscroll-contain relative z-10">
-                {/* 搜索框 */}
+            <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-4 overscroll-contain custom-scrollbar">
                 <div className="relative">
-                  <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                   <input
                     type="text"
                     placeholder="输入目标店铺中的商品名称、SKU或商品编码搜索..."
                     value={productSearchQuery}
                     onChange={(e) => setProductSearchQuery(e.target.value)}
                     autoFocus
-                    className="h-11 w-full rounded-full border border-border/60 bg-white dark:bg-white/5 pl-10 pr-9 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                    className="h-10 w-full rounded-full border border-black/10 bg-white pl-9.5 pr-9 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-sky-500/50 transition-colors dark:border-white/12 dark:bg-white/[0.04]"
                   />
                   {productSearchQuery && (
                     <button
                       type="button"
                       onClick={() => setProductSearchQuery("")}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 cursor-pointer"
                     >
-                      <X size={14} />
+                      <X size={13} />
                     </button>
                   )}
                 </div>
@@ -609,20 +646,20 @@ export function TransferStockModal({
                     setIsPickerMode(false);
                   }}
                   className={cn(
-                    "flex items-center justify-between p-3.5 rounded-2xl border cursor-pointer transition-all",
+                    "flex cursor-pointer items-center justify-between rounded-2xl border p-3.5 transition-colors",
                     targetProduct === null
-                      ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
-                      : "border-dashed border-border/80 hover:bg-black/2 dark:hover:bg-white/5"
+                      ? "border-sky-500/45 bg-sky-500/[0.06]"
+                      : "border-dashed border-black/15 hover:bg-black/[0.02] dark:border-white/15 dark:hover:bg-white/[0.03]"
                   )}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 shrink-0">
-                      <PlusCircle size={20} />
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                      <PlusCircle size={18} />
                     </div>
                     <div>
-                      <div className="font-bold text-xs text-foreground flex items-center gap-2">
+                      <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                         <span>在【{selectedTargetShop?.name}】作为新商品上架</span>
-                        <span className="text-[10px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold">
+                        <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                           新建条目
                         </span>
                       </div>
@@ -631,23 +668,23 @@ export function TransferStockModal({
                       </p>
                     </div>
                   </div>
-                  {targetProduct === null && <Check size={18} className="text-primary shrink-0 mr-1" />}
+                  {targetProduct === null && <Check size={17} className="text-sky-600 dark:text-sky-400 shrink-0 mr-1" />}
                 </div>
 
                 {/* 选项列表：B 店已存在的商品 */}
                 <div className="space-y-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1.5 px-1">
-                    <Package size={13} className="text-blue-500" />
-                    <span>目标店铺已有商品 ({searchedProducts.length})</span>
+                  <span className="flex items-center gap-1.5 px-1 text-xs font-black tracking-wide text-muted-foreground">
+                    <Package size={13} className="text-sky-600 dark:text-sky-400" />
+                    <span>目标店铺已有商品 (<span className="font-mono tabular-nums">{searchedProducts.length}</span>)</span>
                   </span>
 
                   {isSearchingProducts ? (
                     <div className="flex items-center justify-center py-10 text-muted-foreground gap-2 text-xs">
-                      <Loader2 size={16} className="animate-spin text-primary" />
+                      <Loader2 size={15} className="animate-spin text-sky-500" />
                       <span>正在搜索目标店铺商品...</span>
                     </div>
                   ) : searchedProducts.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-muted-foreground rounded-2xl border border-dashed border-border/60">
+                    <div className="rounded-2xl border border-dashed border-black/12 py-8 text-center text-xs text-muted-foreground dark:border-white/15">
                       没有找到符合条件的商品，您可以直接选择上方的“作为新商品上架”
                     </div>
                   ) : (
@@ -662,31 +699,31 @@ export function TransferStockModal({
                             setIsPickerMode(false);
                           }}
                           className={cn(
-                            "flex items-center justify-between p-3 rounded-2xl border cursor-pointer transition-all",
+                            "flex cursor-pointer items-center justify-between rounded-2xl border p-3 transition-colors",
                             isSelected
-                              ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
-                              : "border-border/50 dark:border-white/5 bg-black/2 dark:bg-white/3 hover:bg-black/4 dark:hover:bg-white/5"
+                              ? "border-sky-500/45 bg-sky-500/[0.06]"
+                              : "border-black/[0.07] bg-black/[0.015] hover:bg-black/[0.03] dark:border-white/[0.07] dark:bg-white/[0.02] dark:hover:bg-white/[0.04]"
                           )}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-secondary/30 border border-border/50">
+                            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-black/[0.08] bg-black/[0.03] dark:border-white/[0.08] dark:bg-white/[0.05]">
                               {pImg ? (
                                 <Image src={pImg} alt={p.name} fill className="object-cover" sizes="40px" unoptimized />
                               ) : (
                                 <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                                  <Package size={16} />
+                                  <Package size={15} />
                                 </div>
                               )}
                             </div>
                             <div className="min-w-0">
                               <div className="font-bold text-xs text-foreground truncate">{p.name}</div>
                               <div className="flex items-center gap-2 mt-0.5 text-[11px] text-muted-foreground">
-                                {p.sku && <span>商品编码: {p.sku}</span>}
-                                <span>当前库存: <strong className="text-foreground font-semibold font-mono">{p.stock}</strong> 件</span>
+                                {p.sku && <span className="font-mono">商品编码: {p.sku}</span>}
+                                <span>当前库存: <strong className="font-mono font-bold tabular-nums text-foreground">{p.stock}</strong> 件</span>
                               </div>
                             </div>
                           </div>
-                          {isSelected && <Check size={18} className="text-primary shrink-0 ml-2 mr-1" />}
+                          {isSelected && <Check size={17} className="text-sky-600 dark:text-sky-400 shrink-0 ml-2 mr-1" />}
                         </div>
                       );
                     })
@@ -695,11 +732,11 @@ export function TransferStockModal({
               </div>
 
               {/* 底部固定返回栏 */}
-              <div className="p-4 sm:p-5 border-t border-border/50 dark:border-white/10 bg-black/2 dark:bg-white/3 shrink-0 flex items-center justify-between gap-3 relative z-10">
+              <div className="flex items-center justify-between gap-3 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsPickerMode(false)}
-                  className="rounded-full px-5 py-2.5 text-xs font-bold border border-border/70 hover:bg-black/5 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5 active:scale-95"
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10"
                 >
                   <ArrowLeft size={14} />
                   <span>返回调拨单</span>
@@ -707,7 +744,7 @@ export function TransferStockModal({
                 <button
                   type="button"
                   onClick={() => setIsPickerMode(false)}
-                  className="rounded-full px-6 py-2.5 text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90 transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-6 text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black"
                 >
                   <Check size={14} />
                   <span>完成选择并返回</span>
@@ -716,328 +753,326 @@ export function TransferStockModal({
             </div>
           ) : (
             /* 标准调拨表单 */
-            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-3.5 sm:space-y-4.5 overscroll-contain relative z-10">
-              
-              {/* 区块一：📦 调出商品与目标门店 */}
-              <div className="rounded-2xl border border-border/50 dark:border-white/5 bg-black/2 dark:bg-white/3 p-4 space-y-3.5">
-                <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground/80 flex items-center justify-between pb-2 border-b border-border/50 dark:border-white/5">
-                  <div className="flex items-center gap-1.5">
-                    <Layers size={13} className="text-primary" />
-                    <span>调拨路由与商品对应</span>
-                  </div>
-                  <span className="text-[11px] text-muted-foreground font-normal">精准跨店对调</span>
-                </h4>
-
-                {/* 源商品信息 */}
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-white dark:bg-white/5 border border-border/50 dark:border-white/10">
-                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-secondary/30 border border-border/50">
-                    {imageUrl ? (
-                      <Image src={imageUrl} alt={item.name} fill className="object-cover" sizes="48px" unoptimized />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                        <Package size={20} />
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/15 text-primary shrink-0">
-                        调出店铺：{item.shopName}
-                      </span>
+            <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-4 overscroll-contain custom-scrollbar">
+                {/* 区块一：调出商品与目标门店 */}
+                <div className="space-y-3.5 rounded-2xl border border-black/[0.07] bg-black/[0.015] p-4 dark:border-white/[0.07] dark:bg-white/[0.02]">
+                  <h4 className="flex items-center justify-between border-b border-black/[0.06] pb-2.5 text-xs font-black tracking-wide text-muted-foreground dark:border-white/[0.06]">
+                    <div className="flex items-center gap-1.5">
+                      <Layers size={13} className="text-sky-600 dark:text-sky-400" />
+                      <span>调拨路由与商品对应</span>
                     </div>
-                    <div className="font-bold text-xs text-foreground truncate mt-1">{item.name}</div>
-                    <div className="text-[11px] text-muted-foreground flex items-center gap-2 mt-0.5">
-                      {item.sku && <span className="font-mono">商品编码: {item.sku}</span>}
-                      <span>
-                        当前可用:{" "}
-                        <strong className={cn("font-bold font-number", maxStock > 0 ? "text-primary" : "text-destructive")}>
-                          {maxStock}
-                        </strong>{" "}
-                        件
-                      </span>
+                    <span className="text-[11px] text-muted-foreground font-normal">精准跨店对调</span>
+                  </h4>
+
+                  {/* 源商品信息 */}
+                  <div className="flex items-center gap-3 rounded-2xl border border-black/[0.08] bg-white p-3 dark:border-white/[0.08] dark:bg-[#111622]">
+                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-black/[0.08] bg-black/[0.03] dark:border-white/[0.08] dark:bg-white/[0.05]">
+                      {imageUrl ? (
+                        <Image src={imageUrl} alt={item.name} fill className="object-cover" sizes="48px" unoptimized />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                          <Package size={18} />
+                        </div>
+                      )}
                     </div>
-                  </div>
-                </div>
-
-                {/* 目标门店选择（统一系统 CustomSelect 药丸风格） */}
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-muted-foreground/80 flex items-center gap-1.5 px-1 uppercase tracking-wider">
-                      <Store size={13} className="text-emerald-500" /> 调入目标门店
-                    </label>
-                    {isCrossLibrary && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-400">
-                        跨商品库调货
-                      </span>
-                    )}
-                  </div>
-                  {candidateShops.length === 0 ? (
-                    <div className="text-xs text-destructive font-medium p-3 rounded-full border border-destructive/20 bg-destructive/10">
-                      暂无可调入的其他门店
-                    </div>
-                  ) : (
-                    <CustomSelect
-                      value={targetShopId}
-                      onChange={(val) => {
-                        setTargetShopId(val);
-                        setTargetProduct(null);
-                      }}
-                      options={candidateShops.map((s) => ({
-                        value: s.id,
-                        label: s.library?.name ? `${s.name} (${s.library.name})` : s.name,
-                      }))}
-                      placeholder="请选择接收门店"
-                      triggerClassName="w-full rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 h-11 px-4 text-xs dark:hover:bg-white/10"
-                    />
-                  )}
-                </div>
-
-                {/* 目标商品对齐条目 */}
-                <div className="p-3 rounded-xl bg-white dark:bg-white/5 border border-border/50 dark:border-white/10 flex items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    {isMatchingTarget ? (
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground py-0.5">
-                        <Loader2 size={13} className="animate-spin text-primary" />
-                        <span>正在匹配【{selectedTargetShop?.name}】同款商品...</span>
-                      </div>
-                    ) : targetProduct ? (
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0">
-                            已对齐目标商品
-                          </span>
-                          <span className="font-bold text-xs text-foreground truncate">{targetProduct.name}</span>
-                        </div>
-                        <div className="text-[11px] text-muted-foreground flex items-center gap-2">
-                          {targetProduct.sku && <span className="font-mono">商品编码: {targetProduct.sku}</span>}
-                          <span>
-                            当前库存: <strong className="font-mono font-bold text-foreground">{targetProduct.stock}</strong> 件 → 预计增至:{" "}
-                            <strong className="text-emerald-600 dark:text-emerald-400 font-bold font-mono">
-                              {targetProduct.stock + numQuantity}
-                            </strong>{" "}
-                            件
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
-                            新商品
-                          </span>
-                          <span>将在目标店新建条目上架</span>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          初始库存设为: <strong className="text-emerald-600 dark:text-emerald-400 font-bold font-mono">{numQuantity}</strong> 件
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsPickerMode(true);
-                      setProductSearchQuery("");
-                    }}
-                    className="rounded-full px-3 py-1.5 text-xs font-bold bg-primary/10 text-primary hover:bg-primary/20 transition-all active:scale-95 shrink-0 whitespace-nowrap"
-                  >
-                    {targetProduct ? "更换商品" : "指定已有商品"}
-                  </button>
-                </div>
-              </div>
-
-              {/* 零库存提示 */}
-              {maxStock <= 0 && (
-                <div className="flex items-center gap-2 p-3 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive text-xs">
-                  <AlertCircle size={16} className="shrink-0" />
-                  <span>当前源店铺该商品可用库存为 0，暂无法发起调拨。</span>
-                </div>
-              )}
-
-              {/* 区块二：💰 调拨数量与成本核算 */}
-              <div className="rounded-2xl border border-border/50 dark:border-white/5 bg-black/2 dark:bg-white/3 p-4 space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-border/50 dark:border-white/5">
-                  <span className="text-xs font-black uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1.5">
-                    <Coins size={13} className="text-amber-500" />
-                    <span>调拨数量与成本核算</span>
-                  </span>
-                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span>原店进价:</span>
-                    <strong className="font-mono font-bold text-foreground">¥{sourceCost.toFixed(2)}</strong>
-                    <span>/件</span>
-                  </div>
-                </div>
-
-                {/* 调拨件数与单件运费并排双列 */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* 调拨件数 */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <label className="font-bold text-muted-foreground/80 flex items-center gap-1.5">
-                        <SlidersHorizontal size={12} className="text-indigo-500" />
-                        <span>调拨件数</span>
-                      </label>
-                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                        <span>
-                          最多可调: <strong className="text-foreground font-mono font-bold">{maxStock}</strong> 件
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="shrink-0 rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                          调出店铺：{item.shopName}
                         </span>
-                        {maxStock > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setQuantity(String(maxStock))}
-                            className="px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-bold hover:bg-primary/20 transition-all active:scale-95 cursor-pointer"
-                            title="一键调拨全部库存"
-                          >
-                            全部
-                          </button>
-                        )}
+                      </div>
+                      <div className="font-bold text-xs text-foreground truncate mt-1">{item.name}</div>
+                      <div className="text-[11px] text-muted-foreground flex items-center gap-2 mt-0.5">
+                        {item.sku && <span className="font-mono">商品编码: {item.sku}</span>}
+                        <span>
+                          当前可用:{" "}
+                          <strong className={cn("font-mono font-bold tabular-nums", maxStock > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
+                            {maxStock}
+                          </strong>{" "}
+                          件
+                        </span>
                       </div>
                     </div>
-                    <div className="relative flex items-center">
-                      <button
-                        type="button"
-                        disabled={maxStock <= 0 || numQuantity <= 1}
-                        onClick={() => setQuantity(String(Math.max(1, numQuantity - 1)))}
-                        className="absolute left-1.5 z-10 h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-90"
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={quantity}
-                        onChange={(e) => {
-                          const raw = e.target.value.replace(/\D/g, "");
-                          if (raw === "") {
-                            setQuantity("");
-                            return;
-                          }
-                          const val = parseInt(raw, 10);
-                          if (val > maxStock) {
-                            setQuantity(String(maxStock));
-                          } else {
-                            setQuantity(String(val));
-                          }
-                        }}
-                        onBlur={() => {
-                          const val = parseInt(quantity, 10);
-                          if (isNaN(val) || val < 1) {
-                            setQuantity(maxStock > 0 ? "1" : "0");
-                          } else if (val > maxStock) {
-                            setQuantity(String(maxStock));
-                          }
-                        }}
-                        disabled={maxStock <= 0}
-                        placeholder="请输入调拨件数"
-                        className="h-11 w-full rounded-full border border-border/60 bg-white dark:bg-white/5 px-10 text-center text-xs font-bold font-number text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:opacity-50 transition-all shadow-xs"
-                      />
-                      <button
-                        type="button"
-                        disabled={maxStock <= 0 || numQuantity >= maxStock}
-                        onClick={() => setQuantity(String(Math.min(maxStock, numQuantity + 1)))}
-                        className="absolute right-1.5 z-10 h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-90"
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
                   </div>
 
-                  {/* 整单调拨总运费 */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <label className="font-bold text-muted-foreground/80 flex items-center gap-1">
-                        <span>调拨总运费 (元)</span>
+                  {/* 目标门店选择 */}
+                  <div className="space-y-1.5 pt-0.5">
+                    <div className="flex items-center justify-between">
+                      <label className="flex items-center gap-1.5 px-1 text-xs font-bold text-muted-foreground">
+                        <Store size={13} className="text-emerald-600 dark:text-emerald-400" /> 调入目标门店
                       </label>
-                      <span className="text-[11px] text-muted-foreground">
-                        {numQuantity > 1 && numShippingFee > 0 ? (
-                          <>
-                            单件均摊: <strong className="font-mono text-primary font-bold">¥{unitShippingFee.toFixed(2)}</strong>/件
-                          </>
-                        ) : (
-                          <span>本次整单配送运费</span>
-                        )}
-                      </span>
+                      {isCrossLibrary && (
+                        <span className="rounded-full border border-teal-500/20 bg-teal-500/12 px-2 py-0.5 text-[10px] font-bold text-teal-700 dark:text-teal-300">
+                          跨商品库调货
+                        </span>
+                      )}
                     </div>
-                    <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
-                        ¥
-                      </span>
-                      <input
-                        type="number"
-                        min={0}
-                        step={0.01}
-                        placeholder="0.00 (整单运费)"
-                        value={shippingFee}
-                        onChange={(e) => setShippingFee(e.target.value)}
-                        className="h-11 w-full rounded-full border border-border/60 bg-white dark:bg-white/5 pl-8 pr-4 text-xs font-bold font-number text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs"
+                    {candidateShops.length === 0 ? (
+                      <div className="rounded-full border border-rose-500/20 bg-rose-500/10 p-3 text-xs font-bold text-rose-600 dark:text-rose-400">
+                        暂无可调入的其他门店
+                      </div>
+                    ) : (
+                      <CustomSelect
+                        value={targetShopId}
+                        onChange={(val) => {
+                          setTargetShopId(val);
+                          setTargetProduct(null);
+                        }}
+                        options={candidateShops.map((s) => ({
+                          value: s.id,
+                          label: s.library?.name ? `${s.name} (${s.library.name})` : s.name,
+                        }))}
+                        placeholder="请选择接收门店"
+                        triggerClassName="w-full rounded-full bg-white dark:bg-white/[0.04] border border-black/10 dark:border-white/12 h-10 px-4 text-xs font-bold"
                       />
-                    </div>
-                  </div>
-                </div>
-
-                {/* 调入采购进价（到岸成本）自动核算 */}
-                <div className="p-3.5 rounded-xl bg-white dark:bg-white/5 border border-border/50 dark:border-white/10 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <span>调入入库采购单价:</span>
-                      <strong className="text-sm font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        ¥{inboundUnitCost.toFixed(2)}
-                      </strong>
-                      <span className="text-[10px] text-muted-foreground font-normal">/件</span>
-                    </div>
-                    {numQuantity > 0 && (
-                      <span className="text-[11px] text-muted-foreground font-mono">
-                        入库总额: <strong className="text-foreground font-bold font-number">¥{totalInboundAmount.toFixed(2)}</strong>
-                      </span>
                     )}
                   </div>
 
-                  {/* 成本计算分解公式 */}
-                  <div className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-1.5 bg-black/2 dark:bg-white/3 p-2.5 rounded-lg font-mono">
-                    <span>原进价 ¥{sourceCost.toFixed(2)}</span>
-                    {numShippingFee > 0 ? (
-                      <>
-                        <span>+</span>
-                        <span>
-                          均摊运费 ¥{unitShippingFee.toFixed(2)}
-                          {numQuantity > 1 && (
-                            <span className="text-[10px] opacity-75 font-normal"> (总运费¥{numShippingFee.toFixed(2)} ÷ {numQuantity}件)</span>
+                  {/* 目标商品对齐条目 */}
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-black/[0.08] bg-white p-3 dark:border-white/[0.08] dark:bg-[#111622]">
+                    <div className="min-w-0 flex-1">
+                      {isMatchingTarget ? (
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground py-0.5">
+                          <Loader2 size={13} className="animate-spin text-sky-500" />
+                          <span>正在匹配【{selectedTargetShop?.name}】同款商品...</span>
+                        </div>
+                      ) : targetProduct ? (
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="shrink-0 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                              已对齐目标商品
+                            </span>
+                            <span className="font-bold text-xs text-foreground truncate">{targetProduct.name}</span>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground flex items-center gap-2">
+                            {targetProduct.sku && <span className="font-mono">商品编码: {targetProduct.sku}</span>}
+                            <span>
+                              当前库存: <strong className="font-mono font-bold tabular-nums text-foreground">{targetProduct.stock}</strong> 件 → 预计增至:{" "}
+                              <strong className="font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                                {targetProduct.stock + numQuantity}
+                              </strong>{" "}
+                              件
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                            <span className="shrink-0 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                              新商品
+                            </span>
+                            <span>将在目标店新建条目上架</span>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">
+                            初始库存设为: <strong className="font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{numQuantity}</strong> 件
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsPickerMode(true);
+                        setProductSearchQuery("");
+                      }}
+                      className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-sky-500/25 bg-sky-500/10 px-3 py-1.5 text-xs font-bold text-sky-700 transition-colors hover:bg-sky-500/18 dark:text-sky-300"
+                    >
+                      {targetProduct ? "更换商品" : "指定已有商品"}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 零库存提示 */}
+                {maxStock <= 0 && (
+                  <div className="flex items-center gap-2 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs font-medium text-rose-600 dark:text-rose-400">
+                    <AlertCircle size={15} className="shrink-0" />
+                    <span>当前源店铺该商品可用库存为 0，暂无法发起调拨。</span>
+                  </div>
+                )}
+
+                {/* 区块二：调拨数量与成本核算 */}
+                <div className="space-y-3.5 rounded-2xl border border-black/[0.07] bg-black/[0.015] p-4 dark:border-white/[0.07] dark:bg-white/[0.02]">
+                  <div className="flex items-center justify-between border-b border-black/[0.06] pb-2.5 dark:border-white/[0.06]">
+                    <span className="flex items-center gap-1.5 text-xs font-black tracking-wide text-muted-foreground">
+                      <Coins size={13} className="text-amber-500" />
+                      <span>调拨数量与成本核算</span>
+                    </span>
+                    <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <span>原店进价:</span>
+                      <strong className="font-mono font-bold tabular-nums text-foreground">¥{sourceCost.toFixed(2)}</strong>
+                      <span>/件</span>
+                    </div>
+                  </div>
+
+                  {/* 调拨件数与运费并排双列 */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    {/* 调拨件数 */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <label className="flex items-center gap-1.5 font-bold text-muted-foreground">
+                          <SlidersHorizontal size={12} className="text-sky-600 dark:text-sky-400" />
+                          <span>调拨件数</span>
+                        </label>
+                        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <span>
+                            最多可调: <strong className="font-mono font-bold tabular-nums text-foreground">{maxStock}</strong> 件
+                          </span>
+                          {maxStock > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setQuantity(String(maxStock))}
+                              className="cursor-pointer rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 transition-colors hover:bg-sky-500/18 dark:text-sky-300"
+                              title="一键调拨全部库存"
+                            >
+                              全部
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="relative flex items-center">
+                        <button
+                          type="button"
+                          disabled={maxStock <= 0 || numQuantity <= 1}
+                          onClick={() => setQuantity(String(Math.max(1, numQuantity - 1)))}
+                          className="absolute left-1.5 z-10 flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:pointer-events-none disabled:opacity-30 dark:hover:bg-white/10"
+                        >
+                          <Minus size={14} />
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={quantity}
+                          onChange={(e) => {
+                            const raw = e.target.value.replace(/\D/g, "");
+                            if (raw === "") {
+                              setQuantity("");
+                              return;
+                            }
+                            const val = parseInt(raw, 10);
+                            if (val > maxStock) {
+                              setQuantity(String(maxStock));
+                            } else {
+                              setQuantity(String(val));
+                            }
+                          }}
+                          onBlur={() => {
+                            const val = parseInt(quantity, 10);
+                            if (isNaN(val) || val < 1) {
+                              setQuantity(maxStock > 0 ? "1" : "0");
+                            } else if (val > maxStock) {
+                              setQuantity(String(maxStock));
+                            }
+                          }}
+                          disabled={maxStock <= 0}
+                          placeholder="请输入调拨件数"
+                          className="h-10 w-full rounded-full border border-black/10 bg-white px-10 text-center font-mono text-xs font-bold tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-sky-500/50 disabled:opacity-50 transition-colors dark:border-white/12 dark:bg-white/[0.04]"
+                        />
+                        <button
+                          type="button"
+                          disabled={maxStock <= 0 || numQuantity >= maxStock}
+                          onClick={() => setQuantity(String(Math.min(maxStock, numQuantity + 1)))}
+                          className="absolute right-1.5 z-10 flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:pointer-events-none disabled:opacity-30 dark:hover:bg-white/10"
+                        >
+                          <Plus size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 整单调拨总运费 */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <label className="font-bold text-muted-foreground">调拨总运费 (元)</label>
+                        <span className="text-[11px] text-muted-foreground">
+                          {numQuantity > 1 && numShippingFee > 0 ? (
+                            <>
+                              均摊: <strong className="font-mono font-bold tabular-nums text-sky-600 dark:text-sky-400">¥{unitShippingFee.toFixed(2)}</strong>/件
+                            </>
+                          ) : (
+                            <span>本次整单配送运费</span>
                           )}
                         </span>
-                      </>
-                    ) : null}
-                    <span>=</span>
-                    <span className="font-bold text-foreground">
-                      ¥{inboundUnitCost.toFixed(2)} / 件
+                      </div>
+                      <div className="relative">
+                        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-muted-foreground">
+                          ¥
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={0.01}
+                          placeholder="0.00 (整单运费)"
+                          value={shippingFee}
+                          onChange={(e) => setShippingFee(e.target.value)}
+                          className="h-10 w-full rounded-full border border-black/10 bg-white pl-8 pr-4 font-mono text-xs font-bold tabular-nums text-foreground placeholder:font-sans placeholder:font-normal placeholder:text-muted-foreground focus:outline-none focus:border-sky-500/50 transition-colors dark:border-white/12 dark:bg-white/[0.04]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 到岸成本自动核算 */}
+                  <div className="space-y-2 rounded-2xl border border-black/[0.08] bg-white p-3.5 dark:border-white/[0.08] dark:bg-[#111622]">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                        <span>调入入库采购单价:</span>
+                        <strong className="font-mono text-sm font-black tabular-nums text-emerald-600 dark:text-emerald-400">
+                          ¥{inboundUnitCost.toFixed(2)}
+                        </strong>
+                        <span className="text-[10px] text-muted-foreground font-normal">/件</span>
+                      </div>
+                      {numQuantity > 0 && (
+                        <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                          入库总额: <strong className="font-bold text-foreground">¥{totalInboundAmount.toFixed(2)}</strong>
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-black/[0.025] p-2.5 font-mono text-[11px] tabular-nums text-muted-foreground dark:bg-white/[0.03]">
+                      <span>原进价 ¥{sourceCost.toFixed(2)}</span>
+                      {numShippingFee > 0 ? (
+                        <>
+                          <span>+</span>
+                          <span>
+                            均摊运费 ¥{unitShippingFee.toFixed(2)}
+                            {numQuantity > 1 && (
+                              <span className="text-[10px] opacity-75 font-normal"> (总运费¥{numShippingFee.toFixed(2)} ÷ {numQuantity}件)</span>
+                            )}
+                          </span>
+                        </>
+                      ) : null}
+                      <span>=</span>
+                      <span className="font-bold text-foreground">
+                        ¥{inboundUnitCost.toFixed(2)} / 件
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 批次说明 */}
+                  <div className="flex items-start gap-1.5 rounded-xl bg-black/[0.025] p-2.5 text-[11px] text-muted-foreground dark:bg-white/[0.03]">
+                    <Info size={13} className="mt-0.5 shrink-0 text-sky-600 dark:text-sky-400" />
+                    <span className="leading-relaxed">
+                      调入后将自动为【{selectedTargetShop?.name || "目标门店"}】生成一笔入库采购批次（单价:{" "}
+                      <strong className="font-mono font-bold tabular-nums text-foreground">
+                        ¥{inboundUnitCost.toFixed(2)}
+                      </strong>{" "}
+                      元/件，总额:{" "}
+                      <strong className="font-mono font-bold tabular-nums text-foreground">
+                        ¥{totalInboundAmount.toFixed(2)}
+                      </strong>{" "}
+                      元），按系统采购批次独立核算库存与成本。
                     </span>
                   </div>
                 </div>
-
-                {/* 调拨入库采购批次说明（按系统采购批次独立核算） */}
-                <div className="text-[11px] text-muted-foreground bg-black/2 dark:bg-white/3 p-2.5 rounded-xl flex items-center gap-1.5">
-                  <Info size={13} className="text-primary shrink-0" />
-                  <span>
-                    调入后将自动为【{selectedTargetShop?.name || "目标门店"}】生成一笔入库采购批次（单价:{" "}
-                    <strong className="text-foreground font-mono font-bold">
-                      ¥{inboundUnitCost.toFixed(2)}
-                    </strong>{" "}
-                    元/件，总额:{" "}
-                    <strong className="text-foreground font-mono font-bold">
-                      ¥{totalInboundAmount.toFixed(2)}
-                    </strong>{" "}
-                    元），按系统采购批次独立核算库存与成本。
-                  </span>
-                </div>
               </div>
 
-              {/* 底部动作按钮组 - 完美对齐系统 rounded-full 胶囊样式 */}
-              <div className="pt-2 flex flex-col-reverse sm:flex-row gap-3 shrink-0">
+              {/* 固定分区底栏 */}
+              <div className="flex flex-row items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6 shrink-0">
                 <button
                   type="button"
                   onClick={onClose}
                   disabled={isSubmitting}
-                  className="flex-1 rounded-full border border-border/70 hover:text-foreground hover:bg-secondary/50 py-3 text-xs font-bold text-muted-foreground transition-all active:scale-[0.96] flex items-center justify-center"
+                  className="flex-1 sm:flex-none h-10 cursor-pointer rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-45 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10"
                 >
                   取消
                 </button>
@@ -1050,16 +1085,16 @@ export function TransferStockModal({
                     !targetShopId ||
                     candidateShops.length === 0
                   }
-                  className="flex-2 rounded-full bg-primary text-primary-foreground py-3 text-xs font-bold shadow-[0_8px_20px_-4px_rgba(var(--primary-rgb),0.3)] hover:bg-primary/90 hover:shadow-[0_12px_24px_-4px_rgba(var(--primary-rgb),0.45)] hover:-translate-y-0.5 disabled:translate-y-0 active:scale-[0.95] disabled:opacity-50 disabled:shadow-none transition-all duration-200 flex items-center justify-center gap-2"
+                  className="flex-1 sm:flex-none inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-6 text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-white dark:text-black"
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 size={16} className="animate-spin" />
+                      <Loader2 size={15} className="animate-spin" />
                       <span>正在划拨...</span>
                     </>
                   ) : (
                     <>
-                      <CheckCircle size={16} />
+                      <CheckCircle size={15} />
                       <span>确认调拨 ({numQuantity}件)</span>
                     </>
                   )}

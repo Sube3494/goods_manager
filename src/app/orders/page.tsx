@@ -291,7 +291,7 @@ function MappingSelect({
           data-mapping-select-menu="true"
           onMouseDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
-          className="fixed z-100200 overflow-hidden rounded-xl border border-black/8 bg-white/95 shadow-[0_18px_40px_rgba(15,23,42,0.16)] backdrop-blur dark:border-white/10 dark:bg-[#111827]/96"
+          className="fixed z-100200 overflow-hidden rounded-2xl border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]"
           style={{ top: menuRect.top, left: menuRect.left, width: menuRect.width }}
         >
           <div className="custom-scrollbar max-h-64 overflow-y-auto p-1.5">
@@ -583,7 +583,7 @@ function IntegrationModal({
   return (
     <div className="fixed inset-0 z-100000 flex items-center justify-center p-3 sm:p-5">
       <div
-        className="absolute inset-0 bg-slate-950/42 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/55 animate-modal-overlay"
         onMouseDown={(event) => {
           const target = event.target as HTMLElement | null;
           if (target?.closest("[data-mapping-select-menu='true']")) return;
@@ -592,27 +592,32 @@ function IntegrationModal({
       />
       <div
         ref={modalRef}
-        className="relative flex max-h-[calc(100vh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-black/8 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.22)] dark:border-white/10 dark:bg-[#0b111e]/98 sm:rounded-4xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label="订单对接配置"
+        className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content"
       >
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-4 top-4 z-10 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/8 bg-white/80 text-muted-foreground transition-all hover:text-foreground dark:border-white/10 dark:bg-white/4 sm:right-6 sm:top-6 sm:h-10 sm:w-10"
-        >
-          <X size={18} />
-        </button>
-
-        <div className="flex items-start justify-between gap-3 px-5 pb-0 pt-5 pr-14 sm:px-7 sm:pt-7 sm:pr-16">
-          <div className="min-w-0">
-            <div className="inline-flex items-center rounded-full border border-black/8 bg-black/3 px-3 py-1 text-[10px] uppercase tracking-[0.18em] text-muted-foreground dark:border-white/10 dark:bg-white/4">
-              Auto Pick
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+              <Settings2 size={17} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-black tracking-tight text-foreground sm:text-lg">订单对接配置</h2>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">脚本负责监听订单和执行动作，主系统管理回调配置与门店映射</p>
             </div>
-            <h2 className="mt-2.5 text-xl tracking-tight text-foreground sm:text-2xl">订单对接配置</h2>
-            <p className="mt-1 text-xs text-muted-foreground sm:mt-1.5 sm:text-sm">脚本负责监听订单和执行动作，主系统这里只保留回调配置和门店映射。</p>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭弹窗"
+            className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
+          >
+            <X size={16} />
+          </button>
         </div>
 
-        <div className="mt-5 flex-1 overflow-y-auto px-5 pb-5 sm:mt-6 sm:px-7 sm:pb-7">
+        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
           <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
             <div className="rounded-[20px] border border-black/8 bg-black/2 p-4 dark:border-white/10 dark:bg-white/3 sm:p-5">
               <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground font-bold">连接信息</div>
@@ -1476,30 +1481,38 @@ function BrushSyncPickerModal({
 
   return (
     <div className="fixed inset-0 z-100000 flex items-center justify-center px-3 py-3 sm:p-4">
-      <div className="absolute inset-0 bg-slate-950/42 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={onClose} />
       <div
         ref={modalRef}
-        className="relative flex h-[88dvh] w-full max-w-220 flex-col overflow-hidden rounded-[28px] border border-black/8 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.22)] dark:border-white/10 dark:bg-[#0b111e]/98 sm:h-auto sm:max-h-[calc(100vh-2rem)] sm:rounded-[36px]"
+        role="dialog"
+        aria-modal="true"
+        aria-label="选择要纳入刷单的订单"
+        className="relative flex h-[88dvh] w-full max-w-220 flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] sm:h-auto sm:max-h-[min(88dvh,820px)] animate-modal-content"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-black/6 px-4 py-4 dark:border-white/6 sm:px-6 sm:py-5">
-          <div className="min-w-0">
-            <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">同步刷单</div>
-            <h2 className="mt-1.5 text-xl tracking-tight text-foreground sm:mt-2 sm:text-2xl">选择要纳入刷单的订单</h2>
-            <p className="mt-1.5 text-xs leading-5 text-muted-foreground sm:mt-2 sm:text-sm">优先按流水号挑单，也可以搜订单号、店铺、地址或商品名。</p>
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
+              <Paintbrush size={17} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-black tracking-tight text-foreground sm:text-lg">同步刷单订单</h2>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">优先按流水号挑单，也支持搜订单号、店铺、地址或商品名</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/8 bg-white/80 text-muted-foreground transition-all hover:text-foreground dark:border-white/10 dark:bg-white/4 sm:h-10 sm:w-10"
+            aria-label="关闭弹窗"
+            className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 py-3 sm:px-6 sm:py-4">
+        <div className="flex-1 overflow-y-auto px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="w-full">
-            <label className="flex h-11 w-full items-center gap-2.5 rounded-full border border-black/8 bg-white px-4 focus-within:ring-2 focus-within:ring-primary/10 dark:border-white/10 dark:bg-white/3">
-              <Search size={16} className="text-muted-foreground shrink-0" />
+            <label className="flex h-10 w-full items-center gap-2.5 rounded-full border border-black/10 bg-black/[0.02] px-4 focus-within:border-foreground/30 focus-within:bg-white dark:border-white/12 dark:bg-white/[0.04] dark:focus-within:border-white/25 dark:focus-within:bg-[#0d121c]">
+              <Search size={15} className="shrink-0 text-muted-foreground" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -1519,8 +1532,8 @@ function BrushSyncPickerModal({
               options={platformOptions}
               align="center"
               matchTriggerWidth
-              className="h-11 w-full"
-              triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs sm:text-sm shadow-none dark:border-white/10 dark:bg-white/3 whitespace-nowrap text-center justify-center"
+              className="h-10 w-full"
+              triggerClassName="h-full rounded-full border border-black/10 bg-black/[0.02] px-3.5 text-xs font-semibold sm:text-sm shadow-none dark:border-white/12 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
             />
             <CustomSelect
               value={selectedShop}
@@ -1528,8 +1541,8 @@ function BrushSyncPickerModal({
               options={shopOptions}
               align="center"
               matchTriggerWidth
-              className="h-11 w-full"
-              triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs sm:text-sm shadow-none dark:border-white/10 dark:bg-white/3 whitespace-nowrap text-center justify-center"
+              className="h-10 w-full"
+              triggerClassName="h-full rounded-full border border-black/10 bg-black/[0.02] px-3.5 text-xs font-semibold sm:text-sm shadow-none dark:border-white/12 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
             />
             {scope === "all" ? (
               <>
@@ -1538,8 +1551,8 @@ function BrushSyncPickerModal({
                   onChange={setStartDate}
                   placeholder="开始日期"
                   maxDate={endDate || todayDate}
-                  className="h-11 w-full"
-                  triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs sm:text-sm shadow-none dark:border-white/10 dark:bg-white/3 whitespace-nowrap text-center justify-center"
+                  className="h-10 w-full"
+                  triggerClassName="h-full rounded-full border border-black/10 bg-black/[0.02] px-3.5 text-xs font-semibold sm:text-sm shadow-none dark:border-white/12 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
                 />
                 <DatePicker
                   value={endDate}
@@ -1547,22 +1560,22 @@ function BrushSyncPickerModal({
                   placeholder="结束日期"
                   minDate={startDate || undefined}
                   maxDate={todayDate}
-                  className="h-11 w-full"
-                  triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs sm:text-sm shadow-none dark:border-white/10 dark:bg-white/3 whitespace-nowrap text-center justify-center"
+                  className="h-10 w-full"
+                  triggerClassName="h-full rounded-full border border-black/10 bg-black/[0.02] px-3.5 text-xs font-semibold sm:text-sm shadow-none dark:border-white/12 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
                 />
               </>
             ) : null}
           </div>
 
-          <div className="mt-3 rounded-2xl border border-black/8 bg-black/2 px-3.5 py-2.5 text-sm dark:border-white/10 dark:bg-white/3 sm:px-4">
-            <div className="flex items-center gap-x-3 gap-y-1 text-xs sm:text-sm">
-              <span className="text-muted-foreground">当前可选 <span className="font-bold text-foreground">{filteredOrders.length}</span> 单</span>
-              <span className="text-foreground">已选 <span className="font-bold">{selectedCount}</span> 单</span>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-black/[0.06] bg-black/[0.02] px-3.5 py-2.5 text-xs dark:border-white/[0.07] dark:bg-white/[0.03] sm:px-4">
+            <div className="flex items-center gap-x-3 font-mono tabular-nums">
+              <span className="text-muted-foreground">当前可选 <strong className="font-bold text-foreground">{filteredOrders.length}</strong> 单</span>
+              <span className="text-foreground">已选 <strong className="font-bold">{selectedCount}</strong> 单</span>
             </div>
-            <div className="mt-1 text-[11px] leading-4 text-muted-foreground">只显示已完成且符合刷单同步条件的订单</div>
+            <div className="text-[11px] text-muted-foreground">仅显示已完成且符合刷单同步条件的订单</div>
           </div>
 
-          <div className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-2">
+          <div className="mt-3 space-y-2">
             {filteredOrders.length > 0 ? filteredOrders.map((order) => {
               const selected = selectedIds.includes(order.id);
               const platformMeta = getPlatformBadgeMeta(order.platform);
@@ -1576,23 +1589,23 @@ function BrushSyncPickerModal({
                   type="button"
                   onClick={() => onToggle(order.id)}
                   className={cn(
-                    "flex w-full items-start gap-3 rounded-[20px] border px-3.5 py-3 text-left transition-all sm:rounded-[22px] sm:px-4",
+                    "flex w-full cursor-pointer items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors sm:px-4",
                     selected
-                      ? "border-primary/25 bg-primary/8 shadow-2xs"
-                      : "border-black/8 bg-white/80 hover:border-black/12 dark:border-white/10 dark:bg-white/4"
+                      ? "border-foreground bg-black/[0.03] ring-1 ring-inset ring-foreground/15 dark:border-white/80 dark:bg-[#1b2234] dark:ring-white/20"
+                      : "border-black/[0.07] bg-white hover:border-black/20 dark:border-white/[0.08] dark:bg-[#161c2a] dark:hover:border-white/20"
                   )}
                 >
                   <span className={cn(
-                    "mt-2 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all",
+                    "mt-2 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
                     selected
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-black/12 bg-white dark:border-white/12 dark:bg-white/4"
+                      ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                      : "border-black/20 bg-white dark:border-white/25 dark:bg-white/[0.04]"
                   )}>
-                    {selected ? <Check size={12} /> : null}
+                    {selected ? <Check size={11} strokeWidth={3.5} /> : null}
                   </span>
 
                   {/* 商品图片缩略图 */}
-                  <div className="relative h-14 w-14 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-xl border border-black/8 bg-black/3 dark:border-white/10 dark:bg-white/4">
+                  <div className="relative h-14 w-14 sm:h-15 sm:w-15 shrink-0 overflow-hidden rounded-xl border border-black/[0.07] bg-black/[0.03] dark:border-white/[0.08] dark:bg-white/[0.04]">
                     {primaryThumb ? (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img
@@ -1607,10 +1620,10 @@ function BrushSyncPickerModal({
                       />
                     ) : null}
                     <div className={cn("thumb-fallback flex h-full w-full items-center justify-center text-muted-foreground/35", primaryThumb ? "hidden" : "")}>
-                      <Package2 size={22} />
+                      <Package2 size={20} />
                     </div>
                     {totalCount > 1 ? (
-                      <span className="absolute bottom-0 right-0 rounded-tl-md bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur-xs">
+                      <span className="absolute bottom-0 right-0 rounded-tl-md bg-black/75 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tabular-nums text-white">
                         x{totalCount}
                       </span>
                     ) : null}
@@ -1619,32 +1632,32 @@ function BrushSyncPickerModal({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                       <span
-                        className="inline-flex h-6 items-center gap-1.5 rounded-full border border-black/8 bg-black/3 px-2 text-[12px] font-bold text-foreground dark:border-white/10 dark:bg-white/4 sm:h-7 sm:px-2.5 sm:text-sm"
+                        className="inline-flex h-6 items-center gap-1.5 rounded-full border border-black/8 bg-black/[0.03] px-2 font-mono text-[12px] font-bold tabular-nums text-foreground dark:border-white/10 dark:bg-white/[0.05] sm:h-6.5 sm:px-2.5 sm:text-xs"
                         title={`${platformLabel} 流水号 #${order.dailyPlatformSequence || 0}`}
                       >
                         <Image
                           src={platformMeta.iconSrc}
                           alt={platformMeta.iconAlt}
-                          width={16}
-                          height={16}
-                          className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 object-contain"
+                          width={15}
+                          height={15}
+                          className="h-3.5 w-3.5 shrink-0 object-contain"
                           unoptimized
                         />
                         <span>#{order.dailyPlatformSequence || 0}</span>
                       </span>
                       {order.matchedShopName ? (
-                        <span className="inline-flex h-6 max-w-full items-center rounded-full border border-sky-500/15 bg-sky-500/10 px-2 text-[11px] text-sky-700 dark:text-sky-400 sm:h-7 sm:px-2.5 sm:text-xs">
+                        <span className="inline-flex h-6 max-w-full items-center rounded-full border border-sky-500/20 bg-sky-500/10 px-2 text-[11px] font-semibold text-sky-700 dark:text-sky-300 sm:h-6.5 sm:px-2.5">
                           {order.matchedShopName}
                         </span>
                       ) : null}
                       {order.isMainSystemSelfDelivery ? (
-                        <span className="inline-flex h-6 items-center rounded-full border border-rose-500/15 bg-rose-500/10 px-2 text-[11px] text-rose-600 dark:text-rose-400 sm:h-7 sm:px-2.5 sm:text-xs">
+                        <span className="inline-flex h-6 items-center rounded-full border border-rose-500/20 bg-rose-500/10 px-2 text-[11px] font-semibold text-rose-600 dark:text-rose-400 sm:h-6.5 sm:px-2.5">
                           已标记刷单
                         </span>
                       ) : null}
                     </div>
 
-                    <div className="mt-1 line-clamp-2 text-[12px] font-medium leading-4.5 text-foreground/85 sm:text-[13px] sm:leading-5">
+                    <div className="mt-1 line-clamp-2 text-[12.5px] font-semibold leading-snug text-foreground/90">
                       {order.items.slice(0, 2).map((item) => getOrderItemDisplayName(item, order)).join(" / ") || "暂无商品"}
                     </div>
 
@@ -1657,14 +1670,14 @@ function BrushSyncPickerModal({
                             key={idx}
                             src={img}
                             alt=""
-                            className="h-7 w-7 rounded-md border border-black/6 object-cover dark:border-white/8"
+                            className="h-7 w-7 rounded-lg border border-black/6 object-cover dark:border-white/8"
                             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
                           />
                         ))}
                       </div>
                     ) : null}
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] tabular-nums text-muted-foreground">
                       <span>共 {totalCount} 件</span>
                       <span>{formatLocalDateTime(order.orderTime)}</span>
                     </div>
@@ -1672,14 +1685,14 @@ function BrushSyncPickerModal({
                 </button>
               );
             }) : (
-              <div className="rounded-[22px] border border-dashed border-black/8 bg-white/65 px-4 py-8 text-center text-sm text-muted-foreground dark:border-white/10 dark:bg-white/3">
+              <div className="rounded-2xl border border-dashed border-black/12 bg-black/[0.015] px-4 py-8 text-center text-sm text-muted-foreground dark:border-white/12 dark:bg-white/[0.02]">
                 没有找到匹配的可刷单订单。
               </div>
             )}
           </div>
         </div>
 
-        <div className="border-t border-black/6 px-4 py-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0))] dark:border-white/6 sm:px-6 sm:py-3.5 sm:pb-3.5 bg-white/95 dark:bg-[#0c1220]/95 backdrop-blur-md">
+        <div className="shrink-0 border-t border-black/[0.06] bg-black/[0.015] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0))] dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6 sm:py-3.5 sm:pb-3.5">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             {/* 第一行（桌面端左侧）：全选控制与佣金设置左右对齐，同行呈现 */}
             <div className="flex items-center justify-between sm:justify-start gap-2">
@@ -1687,7 +1700,7 @@ function BrushSyncPickerModal({
                 <button
                   type="button"
                   onClick={toggleVisibleSelection}
-                  className="inline-flex h-8 items-center justify-center rounded-full border border-black/8 bg-black/3 px-3 text-xs font-semibold text-foreground transition-all hover:bg-black/6 active:scale-95 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 cursor-pointer"
+                  className="inline-flex h-8.5 items-center justify-center rounded-full border border-black/10 bg-black/[0.02] px-3 text-xs font-semibold text-foreground transition-colors hover:bg-black/[0.06] dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
                 >
                   {allVisibleSelected ? "取消全选" : "全选当前"}
                 </button>
@@ -1695,22 +1708,22 @@ function BrushSyncPickerModal({
                   <button
                     type="button"
                     onClick={() => onSetSelected([])}
-                    className="inline-flex h-8 items-center justify-center rounded-full border border-black/8 bg-black/3 px-2.5 text-xs text-muted-foreground transition-all hover:text-foreground active:scale-95 dark:border-white/10 dark:bg-white/5 cursor-pointer"
+                    className="inline-flex h-8.5 items-center justify-center rounded-full border border-black/10 bg-transparent px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/12 dark:hover:bg-white/[0.06] cursor-pointer"
                   >
                     清空
                   </button>
                 ) : null}
               </div>
 
-              <div className="flex items-center gap-1.5 rounded-full border border-black/8 bg-black/3 px-2.5 py-1 dark:border-white/10 dark:bg-white/5 shrink-0">
-                <span className="text-xs text-muted-foreground shrink-0">佣金</span>
+              <div className="flex items-center gap-1.5 rounded-full border border-black/10 bg-black/[0.02] px-3 py-1 dark:border-white/12 dark:bg-white/[0.04] shrink-0">
+                <span className="text-xs font-medium text-muted-foreground shrink-0">佣金</span>
                 <input
                   type="number"
                   step="0.1"
                   min="0"
                   value={commission}
                   onChange={(e) => setCommission(e.target.value)}
-                  className="h-6 w-12 bg-transparent text-xs sm:text-sm font-semibold outline-none text-center tabular-nums"
+                  className="h-6 w-12 bg-transparent font-mono text-xs sm:text-sm font-bold outline-none text-center tabular-nums text-foreground"
                   placeholder="0"
                 />
                 <span className="text-xs text-muted-foreground shrink-0">元/单</span>
@@ -1718,11 +1731,11 @@ function BrushSyncPickerModal({
             </div>
 
             {/* 第二行（桌面端右侧）：取消与同步主按钮 */}
-            <div className="grid grid-cols-[1fr_2fr] sm:flex sm:items-center gap-2 shrink-0">
+            <div className="grid grid-cols-[1fr_2fr] sm:flex sm:items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-10 sm:h-11 items-center justify-center rounded-full border border-black/8 bg-white/85 px-4 text-sm text-foreground transition-all hover:bg-white active:scale-95 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8 cursor-pointer"
+                className="inline-flex h-10 items-center justify-center rounded-full border border-black/10 bg-transparent px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/12 dark:hover:bg-white/[0.06] cursor-pointer"
               >
                 取消
               </button>
@@ -1730,9 +1743,9 @@ function BrushSyncPickerModal({
                 type="button"
                 onClick={() => onConfirm(parseFloat(commission) || 0)}
                 disabled={selectedCount === 0 || isSubmitting}
-                className="inline-flex h-10 sm:h-11 items-center justify-center gap-2 rounded-full bg-foreground px-5 text-sm font-medium text-background transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer shadow-xs"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer"
               >
-                {isSubmitting ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+                {isSubmitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                 <span>同步所选{selectedCount > 0 ? ` (${selectedCount}单)` : ""}</span>
               </button>
             </div>
@@ -1753,10 +1766,12 @@ function MetricCard({
   hint: string;
 }) {
   return (
-    <div className="rounded-[20px] border border-black/8 bg-white/76 px-4 py-3.5 shadow-xs dark:border-white/10 dark:bg-white/5">
-      <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{label}</div>
-      <div className="mt-2 text-[30px] font-bold leading-none tracking-tight text-foreground">{value}</div>
-      <p className="mt-2 text-xs text-muted-foreground">{hint}</p>
+    <div className="flex flex-col justify-between rounded-[28px] border border-black/8 bg-white/80 px-4 py-3.5 shadow-xs dark:border-white/10 dark:bg-white/[0.035] sm:px-5 sm:py-4">
+      <div className="text-[11px] font-bold text-muted-foreground">{label}</div>
+      <div className="mt-2 font-mono text-[24px] font-black leading-none tracking-tight tabular-nums text-foreground sm:text-[28px]">
+        {value}
+      </div>
+      <p className="mt-2 truncate text-[11.5px] text-muted-foreground">{hint}</p>
     </div>
   );
 }
@@ -1790,26 +1805,25 @@ function PromotionMetricCard({
 
   return (
     <>
-      <div className="group relative rounded-[20px] border border-black/8 bg-white/76 px-4 py-3.5 shadow-xs dark:border-white/10 dark:bg-white/5 transition-all duration-300">
-        <div className="flex items-center justify-between gap-3">
-          <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">推广费</div>
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-primary hover:underline cursor-pointer"
-          >
-            录入/编辑
-          </button>
+      <button
+        type="button"
+        onClick={() => setIsModalOpen(true)}
+        className="group flex w-full cursor-pointer flex-col justify-between rounded-[28px] border border-black/8 bg-white/80 px-4 py-3.5 text-left shadow-xs transition-colors hover:border-black/18 dark:border-white/10 dark:bg-white/[0.035] dark:hover:border-white/20 sm:px-5 sm:py-4"
+      >
+        <div className="flex w-full items-center justify-between gap-2">
+          <span className="text-[11px] font-bold text-muted-foreground">推广费</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+            <Pencil size={10} />
+            <span>录入</span>
+          </span>
         </div>
-        <div
-          onClick={() => setIsModalOpen(true)}
-          className="mt-2 text-[30px] font-bold leading-none tracking-tight text-foreground cursor-pointer hover:opacity-85 transition-opacity duration-200"
-        >
-          ¥{amount.toFixed(2)}
+        <div className="mt-2 font-mono text-[24px] font-black leading-none tracking-tight tabular-nums text-amber-600 dark:text-amber-400 sm:text-[28px]">
+          {toCurrency(amount)}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {isToday ? "今日推广费录入" : `${date} 推广费录入`}
+        <p className="mt-2 truncate text-[11.5px] text-muted-foreground">
+          {isToday ? "点击录入或编辑今日推广费" : `${date} 推广费录入`}
         </p>
-      </div>
+      </button>
 
       {isMounted && isModalOpen && (
         <PromotionCalendarModal
@@ -2395,9 +2409,18 @@ export default function OrdersPage() {
     body.style.overflow = "hidden";
     documentElement.style.overflow = "hidden";
 
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (isShopProfitOpen) setIsShopProfitOpen(false);
+      else if (isBrushSyncPickerOpen) setIsBrushSyncPickerOpen(false);
+      else if (isIntegrationOpen) setIsIntegrationOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
     return () => {
       body.style.overflow = previousBodyOverflow;
       documentElement.style.overflow = previousHtmlOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isBrushSyncPickerOpen, isIntegrationOpen, isShopProfitOpen]);
 
@@ -3071,23 +3094,25 @@ export default function OrdersPage() {
         <section className="space-y-5">
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2.5 min-w-0 lg:w-auto lg:justify-start">
-                <div className="min-w-0">
-                  <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">订单管理</h1>
-                  <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground">
+              <div className="flex w-full items-center justify-between gap-2.5 min-w-0 sm:gap-4 lg:w-auto lg:justify-start">
+                <div className="min-w-0 flex-1 sm:flex-none sm:min-w-[204px]">
+                  <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-[30px]">
+                    订单管理
+                  </h1>
+                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-[13px]">
                     {activeTab === "today"
-                      ? "聚焦今天处理中订单"
+                      ? "聚焦今日处理中订单与实时履约"
                       : activeTab === "appointments"
                         ? "集中处理尚未完成的预约订单"
-                        : "按时间和状态回看订单"}
+                        : "按时间与状态回看全量订单"}
                   </p>
                 </div>
 
-                {/* 紧凑型一级视图胶囊切换，与标题同行，避免与下方状态栏双通栏撞脸 */}
-                <div className="relative inline-flex rounded-full border border-black/8 bg-black/4 p-1 dark:border-white/10 dark:bg-white/5 shrink-0">
+                {/* 紧凑型一级视图胶囊切换 */}
+                <div className="relative inline-flex shrink-0 rounded-full border border-black/8 bg-black/[0.03] p-1 dark:border-white/10 dark:bg-white/[0.04]">
                   <div
                     className={cn(
-                      "absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-foreground dark:bg-white shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none",
+                      "pointer-events-none absolute bottom-1 left-1 top-1 w-[calc(50%-4px)] rounded-full bg-foreground shadow-xs transition-transform duration-200 ease-out dark:bg-white",
                       activeTab === "all" ? "translate-x-full" : "translate-x-0"
                     )}
                   />
@@ -3095,9 +3120,9 @@ export default function OrdersPage() {
                     type="button"
                     onClick={() => setActiveTab("today")}
                     className={cn(
-                      "relative z-10 min-w-[84px] rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer text-center select-none whitespace-nowrap",
+                      "relative z-10 min-w-[70px] cursor-pointer select-none whitespace-nowrap rounded-full px-2.5 py-1.5 text-center text-[11.5px] font-bold transition-colors sm:min-w-[84px] sm:px-3.5 sm:text-xs",
                       activeTab === "today"
-                        ? "text-background dark:text-black font-semibold"
+                        ? "text-background dark:text-black"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -3108,9 +3133,9 @@ export default function OrdersPage() {
                       type="button"
                       onClick={() => setActiveTab("appointments")}
                       className={cn(
-                        "relative z-10 min-w-[84px] rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer text-center select-none whitespace-nowrap",
+                        "relative z-10 min-w-[70px] cursor-pointer select-none whitespace-nowrap rounded-full px-2.5 py-1.5 text-center text-[11.5px] font-bold transition-colors sm:min-w-[84px] sm:px-3.5 sm:text-xs",
                         activeTab === "appointments"
-                          ? "text-background dark:text-black font-semibold"
+                          ? "text-background dark:text-black"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -3121,9 +3146,9 @@ export default function OrdersPage() {
                     type="button"
                     onClick={() => setActiveTab("all")}
                     className={cn(
-                      "relative z-10 min-w-[84px] rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer text-center select-none whitespace-nowrap",
+                      "relative z-10 min-w-[70px] cursor-pointer select-none whitespace-nowrap rounded-full px-2.5 py-1.5 text-center text-[11.5px] font-bold transition-colors sm:min-w-[84px] sm:px-3.5 sm:text-xs",
                       activeTab === "all"
-                        ? "text-background dark:text-black font-semibold"
+                        ? "text-background dark:text-black"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -3132,121 +3157,128 @@ export default function OrdersPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 sm:flex-wrap">
-                <button
-                  type="button"
-                  onClick={syncOrders}
-                  disabled={isBulkSyncing || isSubComponentLoading}
-                  className="relative inline-flex h-9 sm:h-10 flex-1 items-center justify-center gap-2 rounded-full border border-black/8 bg-white/80 px-3.5 text-xs sm:text-sm font-medium text-foreground transition-all hover:bg-white active:scale-95 disabled:opacity-50 sm:w-auto sm:flex-none sm:px-4 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8 cursor-pointer shadow-xs"
-                  title="一键同步"
-                  aria-label="一键同步"
-                >
-                  {isBulkSyncing ? <Loader2 size={15} className="animate-spin shrink-0" /> : <RefreshCw size={15} className="shrink-0" />}
-                  <span className="hidden sm:inline">一键同步</span>
-                </button>
-
+              <div className="flex items-center gap-1.5 sm:flex-wrap sm:gap-2">
                 <button
                   type="button"
                   onClick={openBrushSyncPicker}
                   disabled={isBulkBrushSyncing || isSubComponentLoading}
-                  className="relative inline-flex h-9 sm:h-10 flex-1 items-center justify-center gap-2 rounded-full border border-black/8 bg-white/80 px-3.5 text-xs sm:text-sm font-medium text-foreground transition-all hover:bg-white active:scale-95 disabled:opacity-50 sm:w-auto sm:flex-none sm:px-4 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8 cursor-pointer shadow-xs"
+                  className="relative inline-flex h-9.5 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/8 bg-white/80 px-3 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] disabled:opacity-50 sm:w-auto sm:flex-none sm:px-3.5 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                   title="同步刷单"
                   aria-label="同步刷单"
                 >
-                  {isBulkBrushSyncing ? <Loader2 size={15} className="animate-spin shrink-0" /> : <Paintbrush size={15} className="shrink-0" />}
+                  {isBulkBrushSyncing ? <Loader2 size={14} className="shrink-0 animate-spin" /> : <Paintbrush size={14} className="shrink-0 text-rose-500 dark:text-rose-400" />}
                   <span className="hidden sm:inline">同步刷单</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setIsCreateOfflineOpen(true)}
-                  className="relative inline-flex h-9 sm:h-10 flex-1 items-center justify-center gap-2 rounded-full border border-black/8 bg-white/80 px-3.5 text-xs sm:text-sm font-medium text-foreground transition-all hover:bg-white active:scale-95 sm:w-auto sm:flex-none sm:px-4 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8 cursor-pointer shadow-xs"
-                  title="录入线下"
-                  aria-label="录入线下"
-                >
-                  <Plus size={15} className="shrink-0" />
-                  <span className="hidden sm:inline">录入线下</span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => setIsDistributionModalOpen(true)}
-                  className="relative inline-flex h-9 sm:h-10 flex-1 items-center justify-center gap-2 rounded-full border border-black/8 bg-white/80 px-3.5 text-xs sm:text-sm font-medium text-foreground transition-all hover:bg-white active:scale-95 sm:w-auto sm:flex-none sm:px-4 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8 cursor-pointer shadow-xs"
+                  className="relative inline-flex h-9.5 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/8 bg-white/80 px-3 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] sm:w-auto sm:flex-none sm:px-3.5 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                   title="订单分布"
                   aria-label="订单分布"
                 >
-                  <MapPin size={15} className="shrink-0" />
+                  <MapPin size={14} className="shrink-0 text-sky-600 dark:text-sky-400" />
                   <span className="hidden sm:inline">订单分布</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setIsIntegrationOpen(true)}
-                  className="relative inline-flex h-9 sm:h-10 flex-1 items-center justify-center gap-2 rounded-full border border-black/8 bg-white/80 px-3.5 text-xs sm:text-sm font-medium text-foreground transition-all hover:bg-white active:scale-95 sm:w-auto sm:flex-none sm:px-4 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/8 cursor-pointer shadow-xs"
+                  className="relative inline-flex h-9.5 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/8 bg-white/80 px-3 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] sm:w-auto sm:flex-none sm:px-3.5 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                   title="对接配置"
                   aria-label="对接配置"
                 >
-                  <Settings2 size={15} className="shrink-0" />
+                  <Settings2 size={14} className="shrink-0 text-muted-foreground" />
                   <span className="hidden sm:inline">对接配置</span>
                   {hasUnresolvedShops && (
-                    <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.5)]"></span>
-                    </span>
+                    <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-background" />
                   )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsCreateOfflineOpen(true)}
+                  className="relative inline-flex h-9.5 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/10 bg-white px-3 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] sm:w-auto sm:flex-none sm:px-3.5 dark:border-white/12 dark:bg-white/[0.06] dark:hover:bg-white/[0.1]"
+                  title="录入线下"
+                  aria-label="录入线下"
+                >
+                  <Plus size={14} className="shrink-0" />
+                  <span className="hidden sm:inline">录入线下</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={syncOrders}
+                  disabled={isBulkSyncing || isSubComponentLoading}
+                  className="relative inline-flex h-9.5 flex-[1.3] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-black text-background transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-50 sm:w-auto sm:flex-none sm:px-4 dark:bg-white dark:text-black"
+                  title="一键同步"
+                  aria-label="一键同步"
+                >
+                  {isBulkSyncing ? <Loader2 size={14} className="shrink-0 animate-spin" /> : <RefreshCw size={14} className="shrink-0" />}
+                  <span className="hidden sm:inline">一键同步</span>
                 </button>
               </div>
             </div>
 
             <div className="grid items-stretch gap-3 md:grid-cols-2 lg:grid-cols-4">
-              {/* 总订单 / 商家实收 合并卡片 */}
-              <div className="min-w-0 rounded-[20px] border border-black/8 bg-white/76 px-4 py-3.5 shadow-xs dark:border-white/10 dark:bg-white/5 md:col-span-2 lg:col-span-2">
-                <div className="flex flex-col gap-2.5">
+              {/* 总订单 / 商家实收 旗舰合并卡片 */}
+              <div className="relative min-w-0 rounded-[28px] border border-black/8 bg-white/80 px-4 py-4 shadow-xs dark:border-white/10 dark:bg-white/[0.035] sm:px-5 sm:py-4.5 md:col-span-2 lg:col-span-2">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 overflow-hidden rounded-[28px] opacity-70 dark:opacity-100"
+                  style={{
+                    background:
+                      "radial-gradient(360px 150px at 0% 0%, rgba(14,165,233,0.07), transparent 72%), radial-gradient(340px 150px at 100% 0%, rgba(16,185,129,0.07), transparent 72%)",
+                  }}
+                />
+                <div className="relative z-10 flex flex-col gap-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <div className="shrink-0">
-                      <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground whitespace-nowrap">总订单</div>
-                      <div className="mt-2 text-2xl sm:text-[30px] font-black leading-none tracking-tight text-foreground">{activeOverview.totalCount}</div>
+                      <div className="whitespace-nowrap text-[11px] font-bold text-muted-foreground">总订单</div>
+                      <div className="mt-1.5 flex items-baseline gap-1 font-mono tabular-nums">
+                        <span className="text-[28px] font-black leading-none tracking-[-0.03em] text-foreground sm:text-[34px]">
+                          {activeOverview.totalCount.toLocaleString("zh-CN")}
+                        </span>
+                        <span className="font-sans text-xs font-bold text-muted-foreground">单</span>
+                      </div>
                     </div>
                     <div
                       ref={incomeContainerRef}
                       onClick={() => setIsIncomeDetailsOpen((prev) => !prev)}
-                      className="relative group/income min-w-0 text-right cursor-pointer select-none"
+                      className="group/income relative min-w-0 cursor-pointer select-none text-right"
                     >
-                      <div className="flex items-center justify-end gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                      <div className="flex items-center justify-end gap-1.5 text-[11px] font-bold text-muted-foreground">
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                         <span className="leading-none">商家实收</span>
-                        <span className="relative flex h-1.5 w-1.5 shrink-0 items-center justify-center -translate-y-px">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 duration-1000" />
-                          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)] transition-transform duration-200 group-hover/income:scale-125" />
-                        </span>
                       </div>
-                      <div className="mt-2 text-2xl sm:text-[30px] font-black leading-none tracking-tight text-emerald-600 dark:text-emerald-400 decoration-dotted underline-offset-4 group-hover/income:underline">
+                      <div className="mt-1.5 font-mono text-[26px] font-black leading-none tracking-[-0.03em] tabular-nums text-emerald-600 decoration-dotted underline-offset-4 group-hover/income:underline dark:text-emerald-400 sm:text-[34px]">
                         {toCurrency(activeSummary.receivedAmount - (activeTab === "today" ? promotionAmount : 0))}
                       </div>
 
-                      {/* 桌面端：收入明细气泡浮窗（仅 sm: 显示，支持悬停与点击） */}
+                      {/* 桌面端：实底收入明细气泡浮窗（零 backdrop-blur 卡顿） */}
                       <div
                         onClick={(e) => e.stopPropagation()}
                         className={cn(
-                          "hidden sm:block absolute right-0 top-full z-50 mt-2 w-90 transition-all duration-200 ease-out",
+                          "absolute right-0 top-full z-50 mt-2 hidden w-92 transition-opacity duration-150 sm:block",
                           isIncomeDetailsOpen
-                            ? "pointer-events-auto opacity-100 translate-y-0 scale-100"
-                            : "pointer-events-none opacity-0 translate-y-1 scale-95 group-hover/income:pointer-events-auto group-hover/income:opacity-100 group-hover/income:translate-y-0 group-hover/income:scale-100"
+                            ? "pointer-events-auto opacity-100"
+                            : "pointer-events-none opacity-0 group-hover/income:pointer-events-auto group-hover/income:opacity-100"
                         )}
                       >
-                        <div className="flex flex-col gap-2.5 rounded-2xl border border-black/8 bg-white/94 p-3 text-left shadow-[0_16px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl dark:border-white/12 dark:bg-[#0b111e]/95 dark:shadow-[0_20px_48px_rgba(0,0,0,0.7),0_0_0_1px_rgba(255,255,255,0.06)]">
+                        <div className="flex flex-col gap-2.5 rounded-[24px] border border-black/10 bg-white p-3.5 text-left shadow-2xl dark:border-white/12 dark:bg-[#111622]">
                           {/* 标题栏 */}
-                          <div className="flex items-center justify-between border-b border-black/6 pb-2 text-xs text-muted-foreground dark:border-white/8">
-                            <span className="flex items-center gap-1.5 font-medium text-foreground dark:text-white">
-                              <Store size={14} className="text-emerald-500 shrink-0" />
+                          <div className="flex items-center justify-between border-b border-black/[0.06] pb-2 text-xs text-muted-foreground dark:border-white/[0.07]">
+                            <span className="flex items-center gap-1.5 font-bold text-foreground dark:text-white">
+                              <Store size={14} className="shrink-0 text-emerald-500" />
                               <span>各店铺实收明细</span>
                             </span>
-                            <span className="text-xs text-muted-foreground">
+                            <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
                               共 {shopReceivedEntries.length} 店
                             </span>
                           </div>
 
                           {/* 分店铺列表区域 */}
-                          <div className="flex max-h-57.5 flex-col gap-1.5 overflow-y-auto pr-1">
+                          <div className="flex max-h-57.5 flex-col gap-1.5 overflow-y-auto pr-0.5">
                             {shopReceivedEntries.length > 0 ? (
                               shopReceivedEntries.map((shop, idx) => {
                                 const displayShopName = shop.name === "未匹配店铺" ? shop.name : simplifyShopName(shop.name) || shop.name;
@@ -3257,36 +3289,36 @@ export default function OrdersPage() {
                                 return (
                                   <div
                                     key={shop.key || idx}
-                                    className="flex items-center justify-between gap-3 rounded-xl bg-black/2.5 border border-black/4 px-3 py-2 text-xs dark:bg-white/[0.035] dark:border-white/6 hover:bg-black/4 dark:hover:bg-white/6 transition-colors"
+                                    className="flex items-center justify-between gap-3 rounded-2xl border border-black/[0.05] bg-black/[0.02] px-3 py-2 text-xs dark:border-white/[0.06] dark:bg-white/[0.03]"
                                   >
                                     <div className="min-w-0 flex-1">
                                       <div className="flex items-center gap-1.5">
-                                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500/70" />
-                                        <span className="truncate text-sm font-semibold text-foreground dark:text-white" title={shop.name}>
+                                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                                        <span className="truncate text-[13px] font-bold text-foreground dark:text-white" title={shop.name}>
                                           {displayShopName}
                                         </span>
                                       </div>
-                                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5 pl-3">
+                                      <div className="mt-0.5 flex items-center gap-1.5 pl-3 font-mono text-[11px] tabular-nums text-muted-foreground">
                                         <span>{totalShopOrders}单</span>
                                         {hasBrush ? (
                                           <>
                                             <span className="opacity-40">·</span>
-                                            <span className="text-sky-600 dark:text-sky-400 font-medium">真{shop.realOrderCount || 0}</span>
+                                            <span className="font-semibold text-sky-600 dark:text-sky-400">真{shop.realOrderCount || 0}</span>
                                             <span className="opacity-40">·</span>
-                                            <span className="text-rose-500 dark:text-rose-400 font-medium">刷{shop.brushOrderCount || 0}</span>
+                                            <span className="font-semibold text-rose-500 dark:text-rose-400">刷{shop.brushOrderCount || 0}</span>
                                           </>
                                         ) : null}
                                       </div>
                                     </div>
 
-                                    <div className="text-right shrink-0">
-                                      <div className="text-sm font-semibold text-foreground dark:text-white tabular-nums">
+                                    <div className="shrink-0 text-right font-mono tabular-nums">
+                                      <div className="text-[13px] font-bold text-foreground dark:text-white">
                                         {toCurrency(shopReceived)}
                                       </div>
                                       {hasBrush ? (
-                                        <div className="flex items-center justify-end gap-1.5 text-[11px] mt-0.5 tabular-nums">
+                                        <div className="mt-0.5 flex items-center justify-end gap-1.5 text-[10.5px]">
                                           {(shop.brushReceivedAmount || 0) > 0 && (
-                                            <span className="text-rose-500 dark:text-rose-400 font-medium">
+                                            <span className="font-semibold text-rose-500 dark:text-rose-400">
                                               刷收 {toCurrency(shop.brushReceivedAmount || 0)}
                                             </span>
                                           )}
@@ -3309,53 +3341,53 @@ export default function OrdersPage() {
                           </div>
 
                           {/* 底部汇总 */}
-                          <div className="border-t border-black/6 pt-2.5 dark:border-white/8 flex flex-col gap-2">
+                          <div className="flex flex-col gap-2 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.07]">
                             <div className="flex items-baseline justify-between px-0.5">
-                              <span className="text-xs font-semibold text-foreground dark:text-white">实收总计</span>
-                              <span className="text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                              <span className="text-xs font-bold text-foreground dark:text-white">实收总计</span>
+                              <span className="font-mono text-base font-black tabular-nums text-emerald-600 dark:text-emerald-400">
                                 {toCurrency(activeSummary.receivedAmount - (activeTab === "today" ? promotionAmount : 0))}
                               </span>
                             </div>
 
                             <div className="grid grid-cols-2 gap-2 pt-0.5">
                               {/* 真单实收卡片 */}
-                              <div className="flex flex-col justify-between rounded-xl bg-sky-500/8 border border-sky-500/12 px-3 py-2 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">
+                              <div className="flex flex-col justify-between rounded-xl border border-sky-500/15 bg-sky-500/[0.07] px-3 py-2 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">
                                 <div className="flex items-center justify-between text-xs">
-                                  <span className="font-medium">真单实收</span>
-                                  <span className="font-bold tabular-nums">{toCurrency(activeSummary.realReceivedAmount || 0)}</span>
+                                  <span className="font-semibold">真单实收</span>
+                                  <span className="font-mono font-bold tabular-nums">{toCurrency(activeSummary.realReceivedAmount || 0)}</span>
                                 </div>
-                                <div className="text-[11px] text-muted-foreground mt-0.5">
+                                <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
                                   {activeOverview.trueOrderCount} 笔真单
                                 </div>
                               </div>
 
                               {/* 刷单实收与实付卡片 */}
-                              <div className="flex flex-col justify-between rounded-xl bg-rose-500/8 border border-rose-500/12 px-3 py-2 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+                              <div className="flex flex-col justify-between rounded-xl border border-rose-500/15 bg-rose-500/[0.07] px-3 py-2 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
                                 <div className="flex items-center justify-between text-xs">
-                                  <span className="font-medium">刷单实收</span>
-                                  <span className="font-bold tabular-nums">{toCurrency(activeSummary.brushReceivedAmount || 0)}</span>
+                                  <span className="font-semibold">刷单实收</span>
+                                  <span className="font-mono font-bold tabular-nums">{toCurrency(activeSummary.brushReceivedAmount || 0)}</span>
                                 </div>
-                                <div className="flex items-center justify-between text-[11px] text-rose-600/80 dark:text-rose-300/80 mt-0.5 font-medium">
+                                <div className="mt-0.5 flex items-center justify-between text-[11px] font-medium text-rose-600/80 dark:text-rose-300/80">
                                   <span>实付支出</span>
-                                  <span className="tabular-nums">{toCurrency(activeSummary.brushPaidAmount || 0)}</span>
+                                  <span className="font-mono tabular-nums">{toCurrency(activeSummary.brushPaidAmount || 0)}</span>
                                 </div>
                               </div>
                             </div>
 
                             {activeTab === "today" && promotionAmount > 0 && (
-                              <div className="flex items-center justify-between rounded-lg bg-amber-500/8 border border-amber-500/12 px-3 py-1.5 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
-                                <span>已扣推广费</span>
-                                <span className="font-semibold tabular-nums">-{toCurrency(promotionAmount)}</span>
+                              <div className="flex items-center justify-between rounded-xl border border-amber-500/15 bg-amber-500/[0.08] px-3 py-1.5 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                                <span className="font-semibold">已扣推广费</span>
+                                <span className="font-mono font-bold tabular-nums">-{toCurrency(promotionAmount)}</span>
                               </div>
                             )}
                           </div>
                         </div>
                       </div>
 
-                      {/* 移动端：真正的全屏居中弹窗（Portal 挂载，带遮罩与右上角关闭按钮） */}
+                      {/* 移动端：极净实底居中弹窗 */}
                       {typeof document !== "undefined" && isIncomeDetailsOpen && createPortal(
                         <div
-                          className="fixed inset-0 z-100 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 sm:hidden animate-in fade-in duration-200"
+                          className="fixed inset-0 z-100 flex items-center justify-center bg-black/55 p-4 sm:hidden animate-modal-overlay"
                           onClick={(e) => {
                             e.stopPropagation();
                             setIsIncomeDetailsOpen(false);
@@ -3363,18 +3395,21 @@ export default function OrdersPage() {
                         >
                           <div
                             ref={incomeModalRef}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="各店铺实收明细"
                             onClick={(e) => e.stopPropagation()}
-                            className="relative flex w-full max-w-85 max-h-[85vh] flex-col rounded-3xl border border-black/10 bg-white text-left shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-[#0c1220] animate-in zoom-in-95 duration-200 overflow-hidden"
+                            className="relative flex max-h-[85dvh] w-full max-w-88 flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white text-left shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content"
                           >
-                            {/* 弹窗顶部栏：标题 + 右上角关闭按钮 */}
-                            <div className="flex items-center justify-between border-b border-black/6 px-4 py-3 dark:border-white/8">
-                              <div className="flex items-center gap-2 font-semibold text-foreground dark:text-white">
-                                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
+                            {/* 弹窗顶部栏 */}
+                            <div className="flex items-center justify-between border-b border-black/[0.06] px-4 py-3.5 dark:border-white/[0.07]">
+                              <div className="flex items-center gap-2 font-bold text-foreground dark:text-white">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
                                   <Store size={15} />
                                 </div>
-                                <span className="text-sm font-bold">各店铺实收明细</span>
-                                <span className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-medium text-muted-foreground dark:bg-white/10 dark:text-white/70">
-                                  共 {shopReceivedEntries.length} 店
+                                <span className="text-sm font-black">各店铺实收明细</span>
+                                <span className="rounded-full bg-black/[0.05] px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums text-muted-foreground dark:bg-white/[0.08]">
+                                  {shopReceivedEntries.length} 店
                                 </span>
                               </div>
                               <button
@@ -3383,7 +3418,7 @@ export default function OrdersPage() {
                                   e.stopPropagation();
                                   setIsIncomeDetailsOpen(false);
                                 }}
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/5 text-muted-foreground transition-all hover:bg-black/10 hover:text-foreground active:scale-95 dark:bg-white/10 dark:text-white/80 dark:hover:bg-white/20 dark:hover:text-white"
+                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
                                 aria-label="关闭"
                               >
                                 <X size={15} />
@@ -3391,7 +3426,7 @@ export default function OrdersPage() {
                             </div>
 
                             {/* 弹窗主体：分店铺列表 */}
-                            <div className="flex-1 flex flex-col gap-1.5 p-3.5 max-h-[42vh] overflow-y-auto">
+                            <div className="flex max-h-[42vh] flex-1 flex-col gap-1.5 overflow-y-auto p-3.5">
                               {shopReceivedEntries.length > 0 ? (
                                 shopReceivedEntries.map((shop, idx) => {
                                   const displayShopName = shop.name === "未匹配店铺" ? shop.name : simplifyShopName(shop.name) || shop.name;
@@ -3402,36 +3437,36 @@ export default function OrdersPage() {
                                   return (
                                     <div
                                       key={shop.key || idx}
-                                      className="flex items-center justify-between gap-3 rounded-2xl bg-black/2.5 border border-black/4 px-3 py-2 text-xs dark:bg-white/[0.035] dark:border-white/6"
+                                      className="flex items-center justify-between gap-3 rounded-2xl border border-black/[0.05] bg-black/[0.02] px-3 py-2 text-xs dark:border-white/[0.06] dark:bg-white/[0.03]"
                                     >
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-1.5">
-                                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500/70" />
-                                          <span className="truncate text-sm font-semibold text-foreground dark:text-white" title={shop.name}>
+                                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                                          <span className="truncate text-[13px] font-bold text-foreground dark:text-white" title={shop.name}>
                                             {displayShopName}
                                           </span>
                                         </div>
-                                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5 pl-3">
+                                        <div className="mt-0.5 flex items-center gap-1.5 pl-3 font-mono text-[11px] tabular-nums text-muted-foreground">
                                           <span>{totalShopOrders}单</span>
                                           {hasBrush ? (
                                             <>
                                               <span className="opacity-40">·</span>
-                                              <span className="text-sky-600 dark:text-sky-400 font-medium">真{shop.realOrderCount || 0}</span>
+                                              <span className="font-semibold text-sky-600 dark:text-sky-400">真{shop.realOrderCount || 0}</span>
                                               <span className="opacity-40">·</span>
-                                              <span className="text-rose-500 dark:text-rose-400 font-medium">刷{shop.brushOrderCount || 0}</span>
+                                              <span className="font-semibold text-rose-500 dark:text-rose-400">刷{shop.brushOrderCount || 0}</span>
                                             </>
                                           ) : null}
                                         </div>
                                       </div>
 
-                                      <div className="text-right shrink-0">
-                                        <div className="text-sm font-semibold text-foreground dark:text-white tabular-nums">
+                                      <div className="shrink-0 text-right font-mono tabular-nums">
+                                        <div className="text-[13px] font-bold text-foreground dark:text-white">
                                           {toCurrency(shopReceived)}
                                         </div>
                                         {hasBrush ? (
-                                          <div className="flex items-center justify-end gap-1.5 text-[11px] mt-0.5 tabular-nums">
+                                          <div className="mt-0.5 flex items-center justify-end gap-1.5 text-[10.5px]">
                                             {(shop.brushReceivedAmount || 0) > 0 && (
-                                              <span className="text-rose-500 dark:text-rose-400 font-medium">
+                                              <span className="font-semibold text-rose-500 dark:text-rose-400">
                                                 刷收 {toCurrency(shop.brushReceivedAmount || 0)}
                                               </span>
                                             )}
@@ -3454,43 +3489,41 @@ export default function OrdersPage() {
                             </div>
 
                             {/* 弹窗底部汇总 */}
-                            <div className="border-t border-black/6 bg-black/1.5 p-3.5 dark:border-white/8 dark:bg-white/2 flex flex-col gap-2.5">
+                            <div className="flex flex-col gap-2.5 border-t border-black/[0.06] bg-black/[0.015] p-3.5 dark:border-white/[0.07] dark:bg-white/[0.02]">
                               <div className="flex items-baseline justify-between px-0.5">
-                                <span className="text-xs font-semibold text-foreground dark:text-white">实收总计</span>
-                                <span className="text-base font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                <span className="text-xs font-bold text-foreground dark:text-white">实收总计</span>
+                                <span className="font-mono text-base font-black tabular-nums text-emerald-600 dark:text-emerald-400">
                                   {toCurrency(activeSummary.receivedAmount - (activeTab === "today" ? promotionAmount : 0))}
                                 </span>
                               </div>
 
                               <div className="grid grid-cols-2 gap-2 pt-0.5">
-                                {/* 真单实收卡片 */}
-                                <div className="flex flex-col justify-between rounded-xl bg-sky-500/8 border border-sky-500/12 px-3 py-2 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">
+                                <div className="flex flex-col justify-between rounded-xl border border-sky-500/15 bg-sky-500/[0.07] px-3 py-2 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">
                                   <div className="flex items-center justify-between text-xs">
-                                    <span className="font-medium">真单实收</span>
-                                    <span className="font-bold tabular-nums">{toCurrency(activeSummary.realReceivedAmount || 0)}</span>
+                                    <span className="font-semibold">真单实收</span>
+                                    <span className="font-mono font-bold tabular-nums">{toCurrency(activeSummary.realReceivedAmount || 0)}</span>
                                   </div>
-                                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
                                     {activeOverview.trueOrderCount} 笔真单
                                   </div>
                                 </div>
 
-                                {/* 刷单实收与实付卡片 */}
-                                <div className="flex flex-col justify-between rounded-xl bg-rose-500/8 border border-rose-500/12 px-3 py-2 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+                                <div className="flex flex-col justify-between rounded-xl border border-rose-500/15 bg-rose-500/[0.07] px-3 py-2 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
                                   <div className="flex items-center justify-between text-xs">
-                                    <span className="font-medium">刷单实收</span>
-                                    <span className="font-bold tabular-nums">{toCurrency(activeSummary.brushReceivedAmount || 0)}</span>
+                                    <span className="font-semibold">刷单实收</span>
+                                    <span className="font-mono font-bold tabular-nums">{toCurrency(activeSummary.brushReceivedAmount || 0)}</span>
                                   </div>
-                                  <div className="flex items-center justify-between text-[11px] text-rose-600/80 dark:text-rose-300/80 mt-0.5 font-medium">
+                                  <div className="mt-0.5 flex items-center justify-between text-[11px] font-medium text-rose-600/80 dark:text-rose-300/80">
                                     <span>实付支出</span>
-                                    <span className="tabular-nums">{toCurrency(activeSummary.brushPaidAmount || 0)}</span>
+                                    <span className="font-mono tabular-nums">{toCurrency(activeSummary.brushPaidAmount || 0)}</span>
                                   </div>
                                 </div>
                               </div>
 
                               {activeTab === "today" && promotionAmount > 0 && (
-                                <div className="flex items-center justify-between rounded-xl bg-amber-500/8 border border-amber-500/12 px-3 py-1.5 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
-                                  <span>已扣推广费</span>
-                                  <span className="font-semibold tabular-nums">-{toCurrency(promotionAmount)}</span>
+                                <div className="flex items-center justify-between rounded-xl border border-amber-500/15 bg-amber-500/[0.08] px-3 py-1.5 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                                  <span className="font-semibold">已扣推广费</span>
+                                  <span className="font-mono font-bold tabular-nums">-{toCurrency(promotionAmount)}</span>
                                 </div>
                               )}
                             </div>
@@ -3501,242 +3534,162 @@ export default function OrdersPage() {
                     </div>
                   </div>
 
-                  {/* 看板网格（移动端自适应为流式横条卡片，零截断无空白；桌面端保持三竖列大看板） */}
-                  <div className="flex flex-col sm:grid sm:grid-cols-3 gap-2 sm:gap-4 mt-1 border-t border-black/4 pt-3 dark:border-white/5 text-[10px]">
+                  {/* 通透渐变三栏拆解面板（告别框套框） */}
+                  <div className="flex flex-col gap-2.5 rounded-2xl border border-black/6 bg-gradient-to-b from-black/[0.015] to-black/[0.03] p-3 dark:border-white/8 dark:from-white/[0.028] dark:to-white/[0.01] sm:grid sm:grid-cols-3 sm:gap-0 sm:p-3.5">
                     {/* 第一列：真单 */}
                     <div className={cn(
-                      "flex flex-col gap-2 min-w-0 rounded-2xl bg-sky-500/5 border border-sky-500/12 p-2.5 sm:p-3 dark:bg-sky-500/8 dark:border-sky-500/15",
+                      "flex min-w-0 flex-col gap-1.5 sm:pr-3.5",
                       activeOverview.trueOrderCount === 0 && (activeOverview.brushCount > 0 || activeOverview.cancelledCount > 0) && "hidden sm:flex"
                     )}>
-                      {/* 移动端横向流式布局（< sm） */}
-                      <div className="flex flex-col gap-1.5 sm:hidden">
-                        <div className="flex items-baseline justify-between border-b border-sky-500/15 pb-1 px-0.5 text-sky-600 dark:text-sky-300 font-bold text-xs">
-                          <span className="tracking-wide">真单</span>
-                          <span className="text-xs font-black text-foreground dark:text-white tabular-nums">{activeOverview.trueOrderCount}单</span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          {activeOverview.platformBreakdown?.truePlatformCounts && Object.keys(activeOverview.platformBreakdown.truePlatformCounts).length > 0 ? (
-                            Object.entries(activeOverview.platformBreakdown.truePlatformCounts)
-                              .sort((a, b) => b[1] - a[1])
-                              .map(([platform, count]) => {
-                                const meta = getPlatformBadgeMeta(platform);
-                                return (
-                                  <div key={platform} className="inline-flex items-center gap-1 rounded-lg bg-black/3 dark:bg-white/5 border border-black/4 dark:border-white/6 px-2 py-0.5 text-[11px] text-foreground/90 dark:text-white/90">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 object-contain shrink-0" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                                    <span className="font-medium">{platform}</span>
-                                    <span className="font-bold text-foreground dark:text-white tabular-nums">{count}单</span>
-                                  </div>
-                                );
-                              })
-                          ) : (
-                            <span className="text-muted-foreground/40 text-[11px] py-0.5">-</span>
-                          )}
-                        </div>
+                      <div className="flex items-baseline justify-between border-b border-black/[0.05] pb-1.5 dark:border-white/[0.06]">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-600 dark:text-sky-400">
+                          <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+                          <span>真单</span>
+                        </span>
+                        <span className="font-mono text-xs font-black tabular-nums text-foreground">
+                          {activeOverview.trueOrderCount}单
+                        </span>
                       </div>
-
-                      {/* 桌面端垂直布局（sm: 及以上） */}
-                      <div className="hidden sm:flex sm:flex-col sm:gap-2">
-                        <div className="flex items-baseline justify-between border-b border-sky-500/15 pb-1.5 px-0.5 text-sky-600 dark:text-sky-300 font-bold text-[11px]">
-                          <span className="truncate tracking-wide">真单</span>
-                          <span className="text-[13px] font-black text-foreground dark:text-white shrink-0">{activeOverview.trueOrderCount}单</span>
-                        </div>
-                        <div className="flex flex-col gap-1.5 px-0.5 mt-0.5">
-                          {activeOverview.platformBreakdown?.truePlatformCounts && Object.keys(activeOverview.platformBreakdown.truePlatformCounts).length > 0 ? (
-                            Object.entries(activeOverview.platformBreakdown.truePlatformCounts)
-                              .sort((a, b) => b[1] - a[1])
-                              .map(([platform, count]) => {
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 sm:flex-col sm:items-stretch sm:gap-1">
+                        {activeOverview.platformBreakdown?.truePlatformCounts && Object.keys(activeOverview.platformBreakdown.truePlatformCounts).length > 0 ? (
+                          Object.entries(activeOverview.platformBreakdown.truePlatformCounts)
+                            .sort((a, b) => b[1] - a[1])
+                            .map(([platform, count]) => {
                               const meta = getPlatformBadgeMeta(platform);
                               return (
-                                <div key={platform} className="flex items-center justify-between text-foreground/90 dark:text-white/90 text-[10px]">
-                                  <span className="flex items-center gap-1 min-w-0">
+                                <div key={platform} className="inline-flex items-center justify-between gap-1.5 rounded-lg bg-black/[0.03] px-2 py-0.5 text-[11px] text-foreground/90 dark:bg-white/[0.04] sm:flex sm:rounded-none sm:bg-transparent sm:px-0 sm:py-0 sm:dark:bg-transparent">
+                                  <span className="flex min-w-0 items-center gap-1">
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 object-contain shrink-0" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                                    <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 shrink-0 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                                     <span className="truncate font-medium">{platform}</span>
                                   </span>
-                                  <span className="shrink-0 font-semibold">{count}单</span>
+                                  <span className="shrink-0 font-mono font-bold tabular-nums">{count}单</span>
                                 </div>
                               );
                             })
-                          ) : (
-                            <div className="text-muted-foreground/40 text-center py-1 text-[9px]">-</div>
-                          )}
-                        </div>
+                        ) : (
+                          <span className="py-0.5 text-[11px] text-muted-foreground/45 sm:text-center">-</span>
+                        )}
                       </div>
                     </div>
 
                     {/* 第二列：刷单 */}
                     <div className={cn(
-                      "flex flex-col gap-2 min-w-0 rounded-2xl bg-rose-500/5 border border-rose-500/12 p-2.5 sm:p-3 dark:bg-rose-500/8 dark:border-rose-500/15",
+                      "flex min-w-0 flex-col gap-1.5 border-t border-black/[0.05] pt-2 dark:border-white/[0.06] sm:border-l sm:border-t-0 sm:px-3.5 sm:pt-0",
                       activeOverview.brushCount === 0 && "hidden sm:flex"
                     )}>
-                      {/* 移动端横向流式布局（< sm） */}
-                      <div className="flex flex-col gap-1.5 sm:hidden">
-                        <div className="flex items-baseline justify-between border-b border-rose-500/15 pb-1 px-0.5 text-rose-600 dark:text-rose-300 font-bold text-xs">
-                          <span className="tracking-wide">刷单</span>
-                          <span className="text-xs font-black text-foreground dark:text-white tabular-nums">{activeOverview.brushCount}单</span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          {activeOverview.platformBreakdown?.brushPlatformCounts && Object.keys(activeOverview.platformBreakdown.brushPlatformCounts).length > 0 ? (
-                            Object.entries(activeOverview.platformBreakdown.brushPlatformCounts)
-                              .sort((a, b) => b[1] - a[1])
-                              .map(([platform, count]) => {
-                                const meta = getPlatformBadgeMeta(platform);
-                                return (
-                                  <div key={platform} className="inline-flex items-center gap-1 rounded-lg bg-black/3 dark:bg-white/5 border border-black/4 dark:border-white/6 px-2 py-0.5 text-[11px] text-foreground/90 dark:text-white/90">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 object-contain shrink-0" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                                    <span className="font-medium">{platform}</span>
-                                    <span className="font-bold text-foreground dark:text-white tabular-nums">{count}单</span>
-                                  </div>
-                                );
-                              })
-                          ) : (
-                            <span className="text-muted-foreground/40 text-[11px] py-0.5">-</span>
-                          )}
-                        </div>
+                      <div className="flex items-baseline justify-between border-b border-black/[0.05] pb-1.5 dark:border-white/[0.06]">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                          <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                          <span>刷单</span>
+                        </span>
+                        <span className="font-mono text-xs font-black tabular-nums text-foreground">
+                          {activeOverview.brushCount}单
+                        </span>
                       </div>
-
-                      {/* 桌面端垂直布局（sm: 及以上） */}
-                      <div className="hidden sm:flex sm:flex-col sm:gap-2">
-                        <div className="flex items-baseline justify-between border-b border-rose-500/15 pb-1.5 px-0.5 text-rose-600 dark:text-rose-300 font-bold text-[11px]">
-                          <span className="truncate tracking-wide">刷单</span>
-                          <span className="text-[13px] font-black text-foreground dark:text-white shrink-0">{activeOverview.brushCount}单</span>
-                        </div>
-                        <div className="flex flex-col gap-1.5 px-0.5 mt-0.5">
-                          {activeOverview.platformBreakdown?.brushPlatformCounts && Object.keys(activeOverview.platformBreakdown.brushPlatformCounts).length > 0 ? (
-                            Object.entries(activeOverview.platformBreakdown.brushPlatformCounts)
-                              .sort((a, b) => b[1] - a[1])
-                              .map(([platform, count]) => {
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 sm:flex-col sm:items-stretch sm:gap-1">
+                        {activeOverview.platformBreakdown?.brushPlatformCounts && Object.keys(activeOverview.platformBreakdown.brushPlatformCounts).length > 0 ? (
+                          Object.entries(activeOverview.platformBreakdown.brushPlatformCounts)
+                            .sort((a, b) => b[1] - a[1])
+                            .map(([platform, count]) => {
                               const meta = getPlatformBadgeMeta(platform);
                               return (
-                                <div key={platform} className="flex items-center justify-between text-foreground/90 dark:text-white/90 text-[10px]">
-                                  <span className="flex items-center gap-1 min-w-0">
+                                <div key={platform} className="inline-flex items-center justify-between gap-1.5 rounded-lg bg-black/[0.03] px-2 py-0.5 text-[11px] text-foreground/90 dark:bg-white/[0.04] sm:flex sm:rounded-none sm:bg-transparent sm:px-0 sm:py-0 sm:dark:bg-transparent">
+                                  <span className="flex min-w-0 items-center gap-1">
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 object-contain shrink-0" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                                    <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 shrink-0 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                                     <span className="truncate font-medium">{platform}</span>
                                   </span>
-                                  <span className="shrink-0 font-semibold">{count}单</span>
+                                  <span className="shrink-0 font-mono font-bold tabular-nums">{count}单</span>
                                 </div>
                               );
                             })
-                          ) : (
-                            <div className="text-muted-foreground/40 text-center py-1 text-[9px]">-</div>
-                          )}
-                        </div>
+                        ) : (
+                          <span className="py-0.5 text-[11px] text-muted-foreground/45 sm:text-center">-</span>
+                        )}
                       </div>
                     </div>
 
                     {/* 第三列：取消 */}
                     <div className={cn(
-                      "flex flex-col gap-2 min-w-0 rounded-2xl bg-amber-500/5 border border-amber-500/12 p-2.5 sm:p-3 dark:bg-amber-500/8 dark:border-amber-500/15",
+                      "flex min-w-0 flex-col gap-1.5 border-t border-black/[0.05] pt-2 dark:border-white/[0.06] sm:border-l sm:border-t-0 sm:pl-3.5 sm:pt-0",
                       activeOverview.cancelledCount === 0 && "hidden sm:flex"
                     )}>
-                      {/* 移动端横向流式布局（< sm） */}
-                      <div className="flex flex-col gap-1.5 sm:hidden">
-                        <div className="flex items-baseline justify-between border-b border-amber-500/15 pb-1 px-0.5 text-amber-600 dark:text-amber-300 font-bold text-xs">
-                          <span className="tracking-wide">取消</span>
-                          <span className="text-xs font-black text-foreground dark:text-white tabular-nums">{activeOverview.cancelledCount}单</span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          {activeOverview.platformBreakdown?.cancelledPlatformCounts && Object.keys(activeOverview.platformBreakdown.cancelledPlatformCounts).length > 0 ? (
-                            Object.entries(activeOverview.platformBreakdown.cancelledPlatformCounts)
-                              .sort((a, b) => b[1] - a[1])
-                              .map(([platform, count]) => {
-                                const meta = getPlatformBadgeMeta(platform);
-                                return (
-                                  <div key={platform} className="inline-flex items-center gap-1 rounded-lg bg-black/3 dark:bg-white/5 border border-black/4 dark:border-white/6 px-2 py-0.5 text-[11px] text-foreground/90 dark:text-white/90">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 object-contain shrink-0" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                                    <span className="font-medium">{platform}</span>
-                                    <span className="font-bold text-foreground dark:text-white tabular-nums">{count}单</span>
-                                  </div>
-                                );
-                              })
-                          ) : (
-                            <span className="text-muted-foreground/40 text-[11px] py-0.5">-</span>
-                          )}
-                        </div>
+                      <div className="flex items-baseline justify-between border-b border-black/[0.05] pb-1.5 dark:border-white/[0.06]">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                          <span>取消</span>
+                        </span>
+                        <span className="font-mono text-xs font-black tabular-nums text-foreground">
+                          {activeOverview.cancelledCount}单
+                        </span>
                       </div>
-
-                      {/* 桌面端垂直布局（sm: 及以上） */}
-                      <div className="hidden sm:flex sm:flex-col sm:gap-2">
-                        <div className="flex items-baseline justify-between border-b border-amber-500/15 pb-1.5 px-0.5 text-amber-600 dark:text-amber-300 font-bold text-[11px]">
-                          <span className="truncate tracking-wide">取消</span>
-                          <span className="text-[13px] font-black text-foreground dark:text-white shrink-0">{activeOverview.cancelledCount}单</span>
-                        </div>
-                        <div className="flex flex-col gap-1.5 px-0.5 mt-0.5">
-                          {activeOverview.platformBreakdown?.cancelledPlatformCounts && Object.keys(activeOverview.platformBreakdown.cancelledPlatformCounts).length > 0 ? (
-                            Object.entries(activeOverview.platformBreakdown.cancelledPlatformCounts)
-                              .sort((a, b) => b[1] - a[1])
-                              .map(([platform, count]) => {
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 sm:flex-col sm:items-stretch sm:gap-1">
+                        {activeOverview.platformBreakdown?.cancelledPlatformCounts && Object.keys(activeOverview.platformBreakdown.cancelledPlatformCounts).length > 0 ? (
+                          Object.entries(activeOverview.platformBreakdown.cancelledPlatformCounts)
+                            .sort((a, b) => b[1] - a[1])
+                            .map(([platform, count]) => {
                               const meta = getPlatformBadgeMeta(platform);
                               return (
-                                <div key={platform} className="flex items-center justify-between text-foreground/90 dark:text-white/90 text-[10px]">
-                                  <span className="flex items-center gap-1 min-w-0">
+                                <div key={platform} className="inline-flex items-center justify-between gap-1.5 rounded-lg bg-black/[0.03] px-2 py-0.5 text-[11px] text-foreground/90 dark:bg-white/[0.04] sm:flex sm:rounded-none sm:bg-transparent sm:px-0 sm:py-0 sm:dark:bg-transparent">
+                                  <span className="flex min-w-0 items-center gap-1">
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 object-contain shrink-0" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                                    <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 shrink-0 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                                     <span className="truncate font-medium">{platform}</span>
                                   </span>
-                                  <span className="shrink-0 font-semibold">{count}单</span>
+                                  <span className="shrink-0 font-mono font-bold tabular-nums">{count}单</span>
                                 </div>
                               );
                             })
-                          ) : (
-                            <div className="text-muted-foreground/40 text-center py-1 text-[9px]">-</div>
-                          )}
-                        </div>
+                        ) : (
+                          <span className="py-0.5 text-[11px] text-muted-foreground/45 sm:text-center">-</span>
+                        )}
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* 平台纯利润分布卡片 */}
+              {/* 平台纯利润分布卡片（去整卡换色，改极净微抬边框） */}
               <button
                 type="button"
                 onClick={() => setIsShopProfitOpen(true)}
-                className="group min-w-0 h-full rounded-[20px] border border-black/8 bg-white/76 px-4 py-3.5 text-left shadow-xs transition hover:border-emerald-400/40 hover:bg-emerald-50/60 focus:outline-none focus:ring-2 focus:ring-emerald-400/40 dark:border-white/10 dark:bg-white/5 dark:hover:border-emerald-300/35 dark:hover:bg-emerald-400/8 flex flex-col gap-2.5"
+                className="group flex h-full min-w-0 cursor-pointer flex-col gap-3 rounded-[28px] border border-black/8 bg-white/80 px-4 py-4 text-left shadow-xs transition-colors hover:border-black/18 focus:outline-none dark:border-white/10 dark:bg-white/[0.035] dark:hover:border-white/20 sm:px-5 sm:py-4.5"
               >
-                <div className="flex flex-col w-full">
-                  <div className="flex items-center justify-between sm:block">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
-                      <span>纯利润</span>
-                      <Store className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />
-                    </div>
-                    <div className={cn(
-                      "sm:hidden text-[22px] font-bold leading-none tracking-tight",
-                      activeSummary.pureProfit < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
-                    )}>
-                      {toCurrency(activeSummary.pureProfit)}
-                    </div>
+                <div className="flex w-full flex-col">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-muted-foreground">纯利润</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <Store size={10.5} />
+                      <span>分店</span>
+                    </span>
                   </div>
                   <div className={cn(
-                    "hidden sm:block mt-2 text-[26px] font-bold leading-none tracking-tight",
+                    "mt-2 font-mono text-[26px] font-black leading-none tracking-[-0.03em] tabular-nums sm:text-[30px]",
                     activeSummary.pureProfit < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
                   )}>
                     {toCurrency(activeSummary.pureProfit)}
                   </div>
-                  <div className="mt-1.5 text-xs text-muted-foreground">
-                    {activeTab === "today" ? "点击查看今日各店利润" : "点击查看当前筛选各店利润"}
+                  <div className="mt-1.5 text-[11.5px] text-muted-foreground">
+                    {activeTab === "today" ? "点击查看今日各店利润明细" : "点击查看当前筛选各店利润"}
                   </div>
                 </div>
                 {activeSummary.platformProfit && Object.entries(activeSummary.platformProfit).some(([, info]) => info.amount !== 0) ? (
-                  <div className="grid grid-cols-2 gap-2 border-t border-black/4 pt-3 dark:border-white/5">
+                  <div className="mt-auto grid grid-cols-2 gap-1.5 border-t border-black/[0.06] pt-3 dark:border-white/[0.07]">
                     {Object.entries(activeSummary.platformProfit)
                       .sort((a, b) => b[1].amount - a[1].amount)
                       .map(([platform, info]) => {
                       if (info.amount === 0) return null;
                       const meta = getPlatformBadgeMeta(platform);
                       return (
-                        <div key={platform} className="flex items-center justify-between min-w-0 rounded-xl bg-black/1.5 px-2.5 py-1.5 dark:bg-white/1.5 text-[11px] text-foreground/80 dark:text-white/80">
-                          <span className="flex items-center gap-1.5 min-w-0 shrink">
+                        <div key={platform} className="flex min-w-0 items-center justify-between rounded-xl border border-black/[0.04] bg-black/[0.02] px-2.5 py-1.5 text-[11px] text-foreground/85 dark:border-white/[0.05] dark:bg-white/[0.03]">
+                          <span className="flex min-w-0 shrink items-center gap-1.5">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 object-contain shrink-0" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                            <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 shrink-0 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                             <span className="truncate font-medium">{platform}</span>
                           </span>
                           <span className={cn(
-                            "font-bold shrink-0 tabular-nums ml-1",
+                            "ml-1 shrink-0 font-mono font-bold tabular-nums",
                             info.amount < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
                           )}>
                             {toCurrency(info.amount)}
@@ -3755,14 +3708,14 @@ export default function OrdersPage() {
               )}>
                 {activeTab === "today" ? (
                   <>
-                    <div className="flex-1 flex flex-col [&>div]:flex-1">
+                    <div className="flex flex-1 flex-col [&>div]:flex-1">
                       <MetricCard
                         label="总配送费"
                         value={toCurrency(activeSummary.totalDeliveryFee)}
-                        hint="今日订单汇总"
+                        hint="今日订单配送费汇总"
                       />
                     </div>
-                    <div className="flex-1 flex flex-col [&>div]:flex-1">
+                    <div className="flex flex-1 flex-col [&>button]:flex-1">
                       <PromotionMetricCard
                         amount={promotionAmount}
                         date={promotionDate || todayDate}
@@ -3773,38 +3726,33 @@ export default function OrdersPage() {
                     </div>
                   </>
                 ) : (
-                  <div className="min-w-0 h-full rounded-[20px] border border-black/8 bg-white/76 px-4 py-3.5 shadow-xs dark:border-white/10 dark:bg-white/5 flex flex-col gap-2.5">
-                    <div className="flex flex-col w-full">
-                      <div className="flex items-center justify-between sm:block">
-                        <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">总配送费</div>
-                        <div className="sm:hidden text-[22px] font-bold leading-none tracking-tight text-foreground">
-                          {toCurrency(activeSummary.totalDeliveryFee)}
-                        </div>
-                      </div>
-                      <div className="hidden sm:block mt-2 text-[26px] font-bold leading-none tracking-tight text-foreground">
+                  <div className="flex h-full min-w-0 flex-col gap-3 rounded-[28px] border border-black/8 bg-white/80 px-4 py-4 shadow-xs dark:border-white/10 dark:bg-white/[0.035] sm:px-5 sm:py-4.5">
+                    <div className="flex w-full flex-col">
+                      <div className="text-[11px] font-bold text-muted-foreground">总配送费</div>
+                      <div className="mt-2 font-mono text-[26px] font-black leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[30px]">
                         {toCurrency(activeSummary.totalDeliveryFee)}
                       </div>
-                      <div className="mt-1.5 text-xs text-muted-foreground">当前筛选各平台汇总</div>
+                      <div className="mt-1.5 text-[11.5px] text-muted-foreground">当前筛选各平台汇总</div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 border-t border-black/4 pt-3 dark:border-white/5">
+                    <div className="mt-auto grid grid-cols-2 gap-1.5 border-t border-black/[0.06] pt-3 dark:border-white/[0.07]">
                       {activeSummary.platformDelivery && Object.keys(activeSummary.platformDelivery).length > 0 ? (
                         Object.entries(activeSummary.platformDelivery)
                           .sort(([, a], [, b]) => b - a)
                           .map(([platform, fee]) => {
                             const meta = getPlatformBadgeMeta(platform);
                             return (
-                              <div key={platform} className="flex items-center justify-between min-w-0 rounded-xl bg-black/1.5 px-2.5 py-1.5 dark:bg-white/1.5 text-[11px] text-foreground/80 dark:text-white/80">
-                                <span className="flex items-center gap-1.5 min-w-0 shrink">
+                              <div key={platform} className="flex min-w-0 items-center justify-between rounded-xl border border-black/[0.04] bg-black/[0.02] px-2.5 py-1.5 text-[11px] text-foreground/85 dark:border-white/[0.05] dark:bg-white/[0.03]">
+                                <span className="flex min-w-0 shrink items-center gap-1.5">
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 object-contain shrink-0" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                                  <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 shrink-0 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                                   <span className="truncate font-medium">{platform}</span>
                                 </span>
-                                <span className="font-bold shrink-0 tabular-nums text-blue-600 dark:text-blue-400 ml-1">{toCurrency(fee)}</span>
+                                <span className="ml-1 shrink-0 font-mono font-bold tabular-nums text-sky-600 dark:text-sky-400">{toCurrency(fee)}</span>
                               </div>
                             );
                           })
                       ) : (
-                        <div className="col-span-2 text-muted-foreground/30 text-center py-1.5 text-[11px]">-</div>
+                        <div className="col-span-2 py-1.5 text-center text-[11px] text-muted-foreground/40">-</div>
                       )}
                     </div>
                   </div>
@@ -3873,41 +3821,46 @@ export default function OrdersPage() {
 
       {isShopProfitOpen
         ? createPortal(
-            <div className="fixed inset-0 z-80 flex items-center justify-center bg-black/45 p-2 backdrop-blur-sm sm:p-4" onMouseDown={() => setIsShopProfitOpen(false)}>
+            <div className="fixed inset-0 z-80 flex items-center justify-center bg-black/55 p-2 sm:p-4 animate-modal-overlay" onMouseDown={() => setIsShopProfitOpen(false)}>
               <div
-                className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-[18px] border border-black/10 bg-white text-slate-950 shadow-2xl dark:border-white/10 dark:bg-[#111827] dark:text-white sm:max-h-[88vh] sm:rounded-[20px]"
+                role="dialog"
+                aria-modal="true"
+                aria-label="店铺利润"
+                className="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white text-foreground shadow-2xl dark:border-white/12 dark:bg-[#111622] sm:max-h-[88dvh] animate-modal-content"
                 onMouseDown={(event) => event.stopPropagation()}
               >
-                <div className="flex items-start justify-between gap-3 border-b border-black/8 px-4 py-3 dark:border-white/10 sm:gap-4 sm:px-5 sm:py-4">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-lg font-bold sm:text-xl">
-                      <Store className="h-5 w-5 text-emerald-500" />
-                      <span className="truncate">店铺利润</span>
-                    </div>
-                    <div className="mt-1 text-xs leading-5 text-muted-foreground sm:text-sm">
-                      {activeTab === "today" ? "今日订单纯利润按店铺汇总" : "当前筛选订单纯利润按店铺汇总"}
+                <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                      <Store size={17} />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="truncate text-base font-black tracking-tight sm:text-lg">店铺利润</h2>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {activeTab === "today" ? "今日订单纯利润按店铺汇总" : "当前筛选订单纯利润按店铺汇总"}
+                      </p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsShopProfitOpen(false)}
-                    className="rounded-full p-2 text-muted-foreground transition hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
+                    className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
                     aria-label="关闭"
                   >
-                    <X className="h-5 w-5" />
+                    <X size={16} />
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 border-b border-black/8 px-4 py-2.5 dark:border-white/10 sm:grid-cols-4 sm:px-5 sm:py-3">
+                <div className="grid grid-cols-2 gap-2 border-b border-black/[0.06] px-4 py-3 dark:border-white/[0.07] sm:grid-cols-4 sm:px-6">
                   {[
                     { label: "总纯利润", value: toCurrency(activeSummary.pureProfit), tone: activeSummary.pureProfit < 0 ? "text-rose-500" : "text-emerald-500" },
                     { label: "店铺", value: `${shopProfitEntries.length} 家`, tone: "text-foreground" },
                     { label: "订单", value: `${activeSummary.validOrderCount} 单`, tone: "text-foreground" },
                     { label: "配送费", value: toCurrency(activeSummary.totalDeliveryFee), tone: "text-foreground" },
                   ].map((item) => (
-                    <div key={item.label} className="rounded-xl border border-black/6 bg-slate-100/80 px-3 py-2 dark:border-white/8 dark:bg-white/6">
-                      <div className="text-[10px] font-bold text-muted-foreground">{item.label}</div>
-                      <div className={cn("mt-0.5 text-base font-black tabular-nums leading-tight sm:text-lg", item.tone)}>
+                    <div key={item.label} className="rounded-2xl border border-black/[0.06] bg-black/[0.02] px-3.5 py-2.5 dark:border-white/[0.07] dark:bg-white/[0.03]">
+                      <div className="text-[10.5px] font-bold text-muted-foreground">{item.label}</div>
+                      <div className={cn("mt-0.5 font-mono text-base font-black tabular-nums leading-tight sm:text-lg", item.tone)}>
                         {item.value}
                       </div>
                     </div>
@@ -4217,7 +4170,7 @@ export default function OrdersPage() {
         }
         headerBanner={
           matchEditorTarget ? (
-            <div className="rounded-2xl border border-black/8 dark:border-white/10 bg-slate-500/5 dark:bg-white/3 p-2.5 sm:p-3 space-y-2 text-left shrink-0 shadow-xs backdrop-blur-md">
+            <div className="shrink-0 space-y-2 rounded-2xl border border-black/[0.07] bg-black/[0.02] p-2.5 text-left dark:border-white/[0.08] dark:bg-white/[0.03] sm:p-3">
               {matchEditorTarget.isAddingBundleItem ? (
                 /* 添加配件专用卡片：展示所属主商品信息及操作提示 */
                 <div className="flex items-center gap-3.5 sm:gap-4 h-16 shrink-0">
@@ -4269,7 +4222,7 @@ export default function OrdersPage() {
                     ) : (
                       <Layers className="text-amber-600/50 dark:text-amber-400/50" size={24} />
                     )}
-                    <span className="absolute bottom-1 right-1 rounded-md bg-black/70 px-1.5 py-0.2 font-mono text-[10px] font-bold text-white/90 shadow-xs backdrop-blur-md">
+                    <span className="absolute bottom-1 right-1 rounded-md bg-black/75 px-1.5 py-0.2 font-mono text-[10px] font-bold text-white/95">
                       x{matchEditorTarget.componentDisplay?.quantity || 1}
                     </span>
                   </div>
@@ -4390,7 +4343,7 @@ export default function OrdersPage() {
                   ) : (
                     <Package2 className="text-muted-foreground/35" size={24} />
                   )}
-                  <span className="absolute bottom-1 right-1 rounded-md bg-black/70 px-1.5 py-0.2 font-mono text-[10px] font-bold text-white/90 shadow-xs backdrop-blur-md">
+                  <span className="absolute bottom-1 right-1 rounded-md bg-black/75 px-1.5 py-0.2 font-mono text-[10px] font-bold text-white/95">
                     x{matchEditorTarget.quantity || 1}
                   </span>
                 </div>

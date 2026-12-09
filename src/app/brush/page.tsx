@@ -1,45 +1,60 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Area,
-  AreaChart,
+  Bar,
   CartesianGrid,
-  Legend,
+  Cell,
+  ComposedChart,
   Line,
   LineChart,
+  Pie,
+  PieChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import {
-  Activity,
+  AlertCircle,
+  ArrowDownRight,
   ArrowRight,
-  BarChart3,
+  ArrowUpRight,
   CalendarCheck,
-  ChevronDown,
-  ChevronUp,
-  CreditCard,
-  Package,
   PenSquare,
-  RotateCcw,
-  ShoppingBag,
+  PieChart as PieChartIcon,
+  RefreshCw,
   Sparkles,
+  Store,
   Tags,
   TrendingUp,
+  Wallet,
 } from "lucide-react";
 import { useUser } from "@/hooks/useUser";
 import { hasPermission, SessionUser } from "@/lib/permissions";
-import { cn } from "@/lib/utils";
+import { cn, getPlatformMeta } from "@/lib/utils";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import {
+  BrushDailyShopPlatformRow,
+  BrushInsightsSection,
+  BrushProductBucket,
+  BrushProductCatalogItem,
+  RecentBrushOrder,
+} from "@/components/BrushCenter/BrushInsightsSection";
 
-const PLATFORM_COLORS = ["#41d18d", "#5ba7ff", "#f3b34c", "#fb7185"];
+type RangeKey = "7" | "14" | "30" | "90" | "all";
+type ShopMetricKey = "count" | "payment" | "expense";
+type ShopViewMode = "rank" | "trend";
+type PlatformMetricKey = "count" | "expense";
 
 type DashboardStats = {
   brushProductCount: number;
   todayPlanItemCount: number;
+  todayPlanDoneCount: number;
   todayShopCount: number;
   averageItemsPerShop: number;
   todayOrderCount: number;
@@ -47,6 +62,11 @@ type DashboardStats = {
   todayReceived: number;
   todayCommission: number;
   todayExpense: number;
+  yesterdayOrderCount: number;
+  yesterdayExpense: number;
+  monthOrderCount: number;
+  monthPayment: number;
+  monthExpense: number;
   orderCount: number;
   payment: number;
   received: number;
@@ -54,31 +74,78 @@ type DashboardStats = {
   expense: number;
 };
 
-type DailyAggregate = {
-  dateKey: string;
-  label: string;
+type TodayShopProgress = {
+  shopName: string;
+  planned: number;
+  done: number;
+  recorded: number;
   payment: number;
   received: number;
   commission: number;
   expense: number;
-  count: number;
-};
-
-type DailyShopAggregate = DailyAggregate & {
-  shopName: string;
 };
 
 type BrushDashboardPayload = {
+  todayDate: string;
   stats: DashboardStats;
   brushProductCountByShop: Array<{ shopName: string; count: number }>;
+  todayShopProgress: TodayShopProgress[];
   shops: string[];
-  orderDaily: DailyAggregate[];
-  orderDailyByShop: DailyShopAggregate[];
+  platforms: string[];
+  orderDailyByShopPlatform: BrushDailyShopPlatformRow[];
+  recentOrders: RecentBrushOrder[];
+  productCatalog: BrushProductCatalogItem[];
+  productBuckets: BrushProductBucket[];
+};
+
+type TrendBreakdownRow = {
+  name: string;
+  count: number;
+  expense: number;
+  payment: number;
+};
+
+type TrendPoint = {
+  dateKey: string;
+  label: string;
+  payment: number;
+  received: number;
+  platformDiff: number;
+  commission: number;
+  expense: number;
+  count: number;
+  shops: TrendBreakdownRow[];
+  platforms: TrendBreakdownRow[];
+};
+
+type ShopSummaryRow = {
+  shopName: string;
+  count: number;
+  payment: number;
+  received: number;
+  platformDiff: number;
+  commission: number;
+  expense: number;
+  avgCost: number;
+  lossRate: number;
+};
+
+type PlatformSummaryRow = {
+  platform: string;
+  count: number;
+  payment: number;
+  received: number;
+  platformDiff: number;
+  commission: number;
+  expense: number;
+  avgCost: number;
+  lossRate: number;
 };
 
 const EMPTY_DASHBOARD_STATS: DashboardStats = {
   brushProductCount: 0,
   todayPlanItemCount: 0,
+  todayPlanDoneCount: 0,
   todayShopCount: 0,
   averageItemsPerShop: 0,
   todayOrderCount: 0,
@@ -86,6 +153,11 @@ const EMPTY_DASHBOARD_STATS: DashboardStats = {
   todayReceived: 0,
   todayCommission: 0,
   todayExpense: 0,
+  yesterdayOrderCount: 0,
+  yesterdayExpense: 0,
+  monthOrderCount: 0,
+  monthPayment: 0,
+  monthExpense: 0,
   orderCount: 0,
   payment: 0,
   received: 0,
@@ -93,201 +165,600 @@ const EMPTY_DASHBOARD_STATS: DashboardStats = {
   expense: 0,
 };
 
-function DashboardCard({
-  title,
-  subtitle,
-  action,
-  icon: Icon,
-  children,
-  className,
-}: {
-  title: string;
-  subtitle?: string;
-  action?: React.ReactNode;
-  icon?: typeof Activity;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <section
-      className={cn(
-        "group relative overflow-hidden rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-4 shadow-sm backdrop-blur-md transition-all hover:border-border/80 dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent sm:rounded-[32px] sm:p-6",
-        className
-      )}
-    >
-      {/* 保持与上方卡片一致的微妙环境光晕 */}
-      <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-primary/6 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-sky-500/4 blur-3xl" />
+const CARD_CLASS =
+  "rounded-[28px] border border-black/8 bg-white/75 shadow-xs dark:border-white/10 dark:bg-white/4";
 
-      <div className="relative flex flex-wrap items-start justify-between gap-3 sm:gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            {Icon && (
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary shadow-2xs">
-                <Icon size={14} />
-              </div>
-            )}
-            <h2 className="text-base font-black tracking-tight text-foreground sm:text-lg">{title}</h2>
-          </div>
-          {subtitle && <p className="mt-1 text-xs sm:text-sm text-muted-foreground">{subtitle}</p>}
-        </div>
-        {action}
-      </div>
-      <div className="relative mt-4 sm:mt-5">{children}</div>
-    </section>
+const SUB_CARD_CLASS =
+  "flex flex-col rounded-2xl border border-black/[0.055] bg-gradient-to-b from-black/[0.012] to-black/[0.026] p-3 transition-colors dark:border-white/[0.07] dark:from-white/[0.026] dark:to-white/[0.01] sm:p-3.5";
+
+const RANGE_OPTIONS: ReadonlyArray<{ value: RangeKey; label: string }> = [
+  { value: "7", label: "7天" },
+  { value: "14", label: "14天" },
+  { value: "30", label: "30天" },
+  { value: "90", label: "90天" },
+  { value: "all", label: "全部" },
+];
+
+const SHOP_METRIC_OPTIONS: ReadonlyArray<{ value: ShopMetricKey; label: string }> = [
+  { value: "count", label: "单量" },
+  { value: "payment", label: "实付" },
+  { value: "expense", label: "支出" },
+];
+
+const SHOP_LINE_COLORS = [
+  "#0ea5e9",
+  "#10b981",
+  "#f59e0b",
+  "#f43f5e",
+  "#14b8a6",
+  "#64748b",
+] as const;
+
+const PLATFORM_ORDER = ["美团", "京东", "淘宝", "抖店", "线下交易", "其他"] as const;
+
+const PLATFORM_BAR_COLOR: Record<string, string> = {
+  美团: "#FFD000",
+  京东: "#ef4444",
+  淘宝: "#f97316",
+  抖店: "#0ea5e9",
+  线下交易: "#10b981",
+  其他: "#64748b",
+};
+
+const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"] as const;
+
+function normalizeZero(value: number): number {
+  return Object.is(value, -0) || Math.abs(value) < 0.005 ? 0 : value;
+}
+
+function formatInt(value: number): string {
+  return Math.round(Number(value || 0)).toLocaleString("zh-CN");
+}
+
+function formatMoney(value: number): string {
+  const safe = normalizeZero(Number(value || 0));
+  const formatted = Math.abs(safe).toLocaleString("zh-CN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${safe < 0 ? "-" : ""}¥${formatted}`;
+}
+
+function formatExpense(value: number): string {
+  const safe = normalizeZero(Number(value || 0));
+  if (safe === 0) return "¥0.00";
+  const formatted = Math.abs(safe).toLocaleString("zh-CN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return safe > 0 ? `-¥${formatted}` : `+¥${formatted}`;
+}
+
+function splitMoneyParts(value: number): { intPart: string; decPart: string } {
+  const safe = Math.abs(normalizeZero(Number(value || 0)));
+  const [intPart, decPart] = safe
+    .toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    .split(".");
+  return { intPart, decPart };
+}
+
+function formatCompactCurrencyTick(value: number): string {
+  const safe = normalizeZero(value);
+  const abs = Math.abs(safe);
+  const sign = safe < 0 ? "-" : "";
+  if (abs >= 10000) return `${sign}¥${(abs / 10000).toFixed(1).replace(/\.0$/, "")}w`;
+  if (abs >= 1000) return `${sign}¥${(abs / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return `${sign}¥${Math.round(abs)}`;
+}
+
+function formatCompactOrderTick(value: number): string {
+  const rounded = Math.round(value);
+  if (rounded === 0) return "0";
+  if (rounded >= 1000) return `${(rounded / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return `${rounded}单`;
+}
+
+function parseUtcDate(dateKey: string): Date {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(Date.UTC(year || 1970, (month || 1) - 1, day || 1));
+}
+
+function formatUtcDateKey(date: Date): string {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function addDaysToKey(dateKey: string, delta: number): string {
+  const date = parseUtcDate(dateKey);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return formatUtcDateKey(date);
+}
+
+function diffDateKeys(startKey: string, endKey: string): number {
+  const start = parseUtcDate(startKey).getTime();
+  const end = parseUtcDate(endKey).getTime();
+  return Math.round((end - start) / 86_400_000);
+}
+
+function formatAxisDate(dateKey: string, includeYear: boolean): string {
+  if (!dateKey || dateKey.length < 10) return dateKey;
+  return includeYear ? dateKey.slice(2) : dateKey.slice(5);
+}
+
+function formatTooltipDate(dateKey: string): { date: string; weekday: string } {
+  const date = parseUtcDate(dateKey);
+  return {
+    date: dateKey,
+    weekday: WEEKDAYS[date.getUTCDay()] || "",
+  };
+}
+
+function formatSyncTime(date: Date): string {
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  const ss = String(date.getSeconds()).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
+}
+
+function comparePlatform(a: string, b: string): number {
+  const ia = PLATFORM_ORDER.indexOf(a as (typeof PLATFORM_ORDER)[number]);
+  const ib = PLATFORM_ORDER.indexOf(b as (typeof PLATFORM_ORDER)[number]);
+  if (ia !== -1 && ib !== -1) return ia - ib;
+  if (ia !== -1) return -1;
+  if (ib !== -1) return 1;
+  return a.localeCompare(b, "zh-CN");
+}
+
+function getPlatformColor(platform: string): string {
+  return PLATFORM_BAR_COLOR[platform] || "#64748b";
+}
+
+function getPlatformIconSrc(platform: string): string {
+  return getPlatformMeta(platform)?.iconSrc || "/platform/其他.svg";
+}
+
+function getRankBadgeClass(index: number): string {
+  if (index === 0) {
+    return "size-5.5 rounded-full bg-amber-500/18 text-amber-700 ring-1 ring-inset ring-amber-500/32 dark:bg-amber-400/18 dark:text-amber-300 dark:ring-amber-400/32";
+  }
+  if (index === 1) {
+    return "size-5.5 rounded-full bg-slate-400/18 text-slate-700 ring-1 ring-inset ring-slate-400/30 dark:bg-slate-300/15 dark:text-slate-200 dark:ring-slate-300/26";
+  }
+  if (index === 2) {
+    return "size-5.5 rounded-full bg-orange-500/16 text-orange-700 ring-1 ring-inset ring-orange-500/28 dark:bg-orange-400/15 dark:text-orange-300 dark:ring-orange-400/26";
+  }
+  return "w-5.5 text-muted-foreground/60";
+}
+
+function useViewportClampedTooltip(active: boolean | undefined, depsKey: string) {
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!active || !el || typeof window === "undefined") return;
+
+    const applyClamp = () => {
+      el.style.transform = "translate3d(0px, -50%, 0px)";
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+
+      const pad = 12;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      let dy = 0;
+      if (rect.height >= vh - pad * 2) {
+        dy = pad - rect.top;
+      } else if (rect.top < pad) {
+        dy = pad - rect.top;
+      } else if (rect.bottom > vh - pad) {
+        dy = vh - pad - rect.bottom;
+      }
+
+      let dx = 0;
+      if (rect.width >= vw - pad * 2) {
+        dx = pad - rect.left;
+      } else if (rect.right > vw - pad) {
+        const flipDx = -(rect.width + 20);
+        dx = rect.left + flipDx >= pad ? flipDx : vw - pad - rect.right;
+      } else if (rect.left < pad) {
+        dx = pad - rect.left;
+      }
+
+      if (dx !== 0 || dy !== 0) {
+        el.style.transform = `translate3d(${Math.round(dx)}px, calc(-50% + ${Math.round(dy)}px), 0px)`;
+      }
+    };
+
+    applyClamp();
+    const rafId = window.requestAnimationFrame(applyClamp);
+
+    const wrapper = el.parentElement;
+    const observer = wrapper
+      ? new MutationObserver(() => {
+          applyClamp();
+        })
+      : null;
+    if (wrapper && observer) {
+      observer.observe(wrapper, { attributes: true, attributeFilter: ["style"] });
+    }
+
+    window.addEventListener("scroll", applyClamp, { passive: true, capture: true });
+    window.addEventListener("resize", applyClamp, { passive: true });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+      window.removeEventListener("scroll", applyClamp, true);
+      window.removeEventListener("resize", applyClamp);
+    };
+  }, [active, depsKey]);
+
+  return ref;
+}
+
+function MistBarShape(props: {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  fillId: string;
+  capColor: string;
+}) {
+  const { x = 0, y = 0, width = 0, height = 0, fillId, capColor } = props;
+  if (height <= 0.5 || width <= 0.5) return null;
+  const capH = Math.min(1.75, height);
+  const rx = Math.min(2, width / 2);
+  return (
+    <g pointerEvents="none">
+      <rect x={x} y={y} width={width} height={height} rx={rx} fill={`url(#${fillId})`} />
+      <rect
+        x={x}
+        y={y}
+        width={width}
+        height={capH}
+        rx={Math.min(1, rx)}
+        fill={capColor}
+        fillOpacity={0.72}
+      />
+    </g>
   );
 }
 
-function MetricCard({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  accent = "default",
-  href,
-}: {
-  label: string;
-  value: React.ReactNode;
-  hint: string;
-  icon: typeof Package;
-  accent?: "default" | "success";
-  href?: string;
+function ExpensePeakDot(props: {
+  cx?: number;
+  cy?: number;
+  index?: number;
+  value?: number | readonly number[];
+  payload?: { expense?: number };
+  peakIndex: number;
+  totalLength: number;
 }) {
-  const content = (
-    <div className="rounded-[22px] border border-border/60 bg-black/[0.015] px-4 py-3.5 backdrop-blur-xs transition-all hover:border-primary/30 dark:bg-white/[0.025] sm:rounded-[24px] sm:px-5 sm:py-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">{label}</div>
-        <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border/50 bg-background/70 shadow-2xs sm:h-9 sm:w-9">
-          <Icon size={16} className="text-muted-foreground" />
-        </div>
-      </div>
-      <div
-        className={cn(
-          "mt-2.5 text-xl font-black tracking-tight sm:mt-3 sm:text-[30px]",
-          accent === "success" && "text-emerald-500"
-        )}
+  const { cx, cy, index, value, payload, peakIndex, totalLength } = props;
+  if (cx == null || cy == null || index == null) return null;
+  const resolved =
+    typeof payload?.expense === "number" && Number.isFinite(payload.expense)
+      ? payload.expense
+      : Array.isArray(value)
+        ? Number(value[value.length - 1] ?? 0)
+        : Number(value ?? 0);
+  if (!Number.isFinite(resolved)) return null;
+
+  if (totalLength === 1 && resolved !== 0) {
+    return (
+      <g pointerEvents="none">
+        <circle cx={cx} cy={cy} r={6} fill="#f43f5e" fillOpacity={0.18} />
+        <circle cx={cx} cy={cy} r={3.5} fill="#0f172a" stroke="#fb7185" strokeWidth={2} />
+      </g>
+    );
+  }
+  if (index !== peakIndex || peakIndex < 0) return null;
+  if (resolved <= 0) return null;
+
+  return (
+    <g pointerEvents="none">
+      <circle cx={cx} cy={cy} r={7} fill="#f43f5e" fillOpacity={0.18} />
+      <circle cx={cx} cy={cy} r={3.6} fill="#0b1120" stroke="#fb7185" strokeWidth={2} />
+      <text
+        x={cx}
+        y={cy - 11}
+        textAnchor="middle"
+        fill="#fb7185"
+        fontSize={10}
+        fontWeight={700}
+        fontFamily="var(--font-mono)"
       >
-        {value}
-      </div>
-      <div className="mt-1 text-xs text-muted-foreground">{hint}</div>
-    </div>
+        {formatCompactCurrencyTick(resolved)}
+      </text>
+    </g>
   );
+}
 
-  if (!href) return content;
-
+function ExpenseActiveDot(props: { cx?: number; cy?: number }) {
+  const { cx, cy } = props;
+  if (cx == null || cy == null) return null;
   return (
-    <Link
-      href={href}
-      className="block transition-transform duration-200 hover:-translate-y-0.5"
-    >
-      {content}
-    </Link>
+    <g pointerEvents="none">
+      <circle cx={cx} cy={cy} r={6.5} fill="#f43f5e" fillOpacity={0.22} />
+      <circle cx={cx} cy={cy} r={3.5} fill="#ffffff" stroke="#f43f5e" strokeWidth={2} />
+    </g>
   );
 }
 
-function EmptyState({ message }: { message: string }) {
+function PlatformLogo({ platform, size = 16 }: { platform: string; size?: number }) {
   return (
-    <div className="flex min-h-[260px] items-center justify-center rounded-[22px] border border-dashed border-border/70 bg-muted/10 px-6 text-center text-sm text-muted-foreground sm:rounded-[26px]">
-      {message}
-    </div>
+    <Image
+      src={getPlatformIconSrc(platform)}
+      alt={platform}
+      width={size}
+      height={size}
+      unoptimized
+      className="shrink-0 rounded-[4px] object-contain"
+    />
   );
 }
 
-function ChartLoadingState({
-  message,
-  compact = false,
-}: {
-  message: string;
-  compact?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex items-center justify-center rounded-[22px] border border-dashed border-border/60 bg-muted/10 px-4 text-sm text-muted-foreground sm:rounded-[26px]",
-        compact ? "h-[220px]" : "h-[360px]"
-      )}
-    >
-      <div className="flex flex-col items-center gap-3 text-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" />
-        <div>{message}</div>
-      </div>
-    </div>
-  );
-}
-
-function InlineLegend({
-  items,
-  compact = false,
-}: {
-  items: Array<{ label: string; color: string; dashed?: boolean }>;
-  compact?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-muted-foreground",
-        compact ? "mb-2 text-[11px]" : "mb-3 text-xs"
-      )}
-    >
-      {items.map((item) => (
-        <div key={`${item.label}-${item.color}`} className="inline-flex items-center gap-2">
-          <span
-            className={cn(
-              "inline-block rounded-full",
-              compact ? "h-[3px] w-5" : "h-[4px] w-6",
-              item.dashed && "bg-transparent"
-            )}
-            style={
-              item.dashed
-                ? {
-                    backgroundImage: `repeating-linear-gradient(to right, ${item.color} 0 6px, transparent 6px 10px)`,
-                  }
-                : { backgroundColor: item.color }
-            }
-          />
-          <span>{item.label}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function formatCurrency(value: number) {
-  return `￥${value.toFixed(2)}`;
-}
-
-function formatExpenseCurrency(value: number) {
-  return `-￥${Math.abs(value).toFixed(2)}`;
-}
-
-function formatYAxisAmount(value: number) {
-  if (value >= 10000) return `${(value / 10000).toFixed(1)}w`;
-  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
-  return `${Math.round(value)}`;
-}
-
-function ExpenseTooltip({
+function BrushTrendTooltip({
   active,
   payload,
-  label,
+  showShopBreakdown,
 }: {
   active?: boolean;
-  payload?: Array<{ value: number; name: string; color?: string; payload?: { roi: number; received: number; payment: number } }>;
-  label?: string;
+  payload?: Array<{ payload?: TrendPoint }>;
+  showShopBreakdown: boolean;
 }) {
-  if (!active || !payload?.length) return null;
+  const point = payload?.[0]?.payload;
+  const depsKey = point
+    ? `${point.dateKey}:${point.count}:${point.shops.length}:${point.platforms.length}`
+    : "";
+  const ref = useViewportClampedTooltip(active && Boolean(point), depsKey);
+
+  if (!active || !point) return null;
+
+  const { date, weekday } = formatTooltipDate(point.dateKey);
+  const avgCost = point.count > 0 ? point.expense / point.count : 0;
+  const visibleShops = showShopBreakdown ? point.shops.slice(0, 5) : [];
+  const restShopCount = showShopBreakdown ? Math.max(0, point.shops.length - visibleShops.length) : 0;
+  const restShopTotals =
+    restShopCount > 0
+      ? point.shops.slice(5).reduce(
+          (acc, row) => ({ count: acc.count + row.count, expense: acc.expense + row.expense }),
+          { count: 0, expense: 0 }
+        )
+      : null;
 
   return (
-    <div className="min-w-[156px] rounded-[18px] border border-white/10 bg-slate-950/92 px-3.5 py-2.5 shadow-xl backdrop-blur-xl">
-      <div className="text-sm font-semibold text-white">{label}</div>
-      <div className="mt-2 space-y-1.5 text-xs">
-        {payload.map((item) => (
-          <div key={item.name} className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
-              <span className="text-slate-300">{item.name}</span>
+    <div
+      ref={ref}
+      className="w-[min(304px,calc(100vw-24px))] rounded-[20px] border border-black/10 bg-white px-3.5 py-3 text-xs text-foreground shadow-xl ring-1 ring-black/[0.03] dark:border-white/12 dark:bg-[#111622] dark:ring-white/[0.04]"
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] pb-2 dark:border-white/[0.07]">
+        <div className="flex items-baseline gap-1.5">
+          <span className="font-mono text-[13px] font-black tracking-tight tabular-nums text-foreground">
+            {date}
+          </span>
+          <span className="text-[11px] font-medium text-muted-foreground">{weekday}</span>
+        </div>
+        <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-sky-600 dark:text-sky-400">
+          <span className="h-2 w-1 rounded-[1px] bg-sky-500" />
+          {formatInt(point.count)} 单
+        </span>
+      </div>
+
+      {point.count === 0 ? (
+        <div className="py-3 text-center text-[11px] text-muted-foreground">当日无刷单记录</div>
+      ) : (
+        <>
+          <div className="mt-2 space-y-1.5 text-[11.5px]">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">刷单实付</span>
+              <span className="font-mono font-semibold tabular-nums text-foreground">
+                {formatMoney(point.payment)}
+              </span>
             </div>
-            <span className="font-medium text-white">{formatExpenseCurrency(Number(item.value))}</span>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">平台回款</span>
+              <span className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                {formatMoney(point.received)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <span className="size-1.5 rounded-full bg-teal-500" />
+                平台差额
+              </span>
+              <span className="font-mono font-semibold tabular-nums text-teal-600 dark:text-teal-400">
+                {formatExpense(point.platformDiff)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <span className="size-1.5 rounded-full bg-amber-500" />
+                刷单佣金
+              </span>
+              <span className="font-mono font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                {formatExpense(point.commission)}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-2.5 flex items-center justify-between gap-3 rounded-xl bg-rose-500/[0.08] px-3 py-2 dark:bg-rose-500/[0.13]">
+            <div>
+              <div className="text-[11px] font-bold text-foreground">当日总支出</div>
+              <div className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                单均 {formatMoney(avgCost)}
+              </div>
+            </div>
+            <span
+              className={cn(
+                "font-mono text-[15px] font-black tracking-tight tabular-nums",
+                point.expense > 0
+                  ? "text-rose-600 dark:text-rose-400"
+                  : point.expense < 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-foreground"
+              )}
+            >
+              {formatExpense(point.expense)}
+            </span>
+          </div>
+
+          {visibleShops.length > 0 ? (
+            <div className="mt-2.5 border-t border-black/[0.06] pt-2 dark:border-white/[0.07]">
+              <div className="mb-1 text-[10px] font-bold tracking-[0.08em] text-muted-foreground/80">
+                店铺拆解
+              </div>
+              <div className="divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+                {visibleShops.map((row) => (
+                  <div
+                    key={row.name}
+                    className="flex items-center justify-between gap-2 py-1 text-[11px]"
+                  >
+                    <span className="min-w-0 truncate font-medium text-foreground/90">
+                      {row.name}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-2.5 font-mono tabular-nums">
+                      <span className="text-muted-foreground">{formatInt(row.count)}单</span>
+                      <span
+                        className={cn(
+                          "w-[72px] text-right font-semibold",
+                          row.expense > 0
+                            ? "text-rose-600 dark:text-rose-400"
+                            : "text-foreground/80"
+                        )}
+                      >
+                        {formatExpense(row.expense)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+                {restShopTotals ? (
+                  <div className="flex items-center justify-between gap-2 py-1 text-[11px] text-muted-foreground">
+                    <span>其余 {restShopCount} 家店铺</span>
+                    <div className="flex shrink-0 items-center gap-2.5 font-mono tabular-nums">
+                      <span>{formatInt(restShopTotals.count)}单</span>
+                      <span className="w-[72px] text-right font-semibold">
+                        {formatExpense(restShopTotals.expense)}
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {point.platforms.length > 0 ? (
+            <div className="mt-2 border-t border-black/[0.06] pt-2 dark:border-white/[0.07]">
+              <div className="mb-1 text-[10px] font-bold tracking-[0.08em] text-muted-foreground/80">
+                平台拆解
+              </div>
+              <div className="divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+                {point.platforms.map((row) => (
+                  <div
+                    key={row.name}
+                    className="flex items-center justify-between gap-2 py-1 text-[11px]"
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground/90">
+                      <PlatformLogo platform={row.name} size={14} />
+                      <span className="truncate">{row.name}</span>
+                    </span>
+                    <div className="flex shrink-0 items-center gap-2.5 font-mono tabular-nums">
+                      <span className="text-muted-foreground">{formatInt(row.count)}单</span>
+                      <span
+                        className={cn(
+                          "w-[72px] text-right font-semibold",
+                          row.expense > 0
+                            ? "text-rose-600 dark:text-rose-400"
+                            : "text-foreground/80"
+                        )}
+                      >
+                        {formatExpense(row.expense)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+function ShopTrendTooltip({
+  active,
+  payload,
+  metric,
+}: {
+  active?: boolean;
+  payload?: Array<{
+    name?: string;
+    value?: number;
+    color?: string;
+    payload?: { dateKey?: string };
+  }>;
+  metric: ShopMetricKey;
+}) {
+  const dateKey = payload?.[0]?.payload?.dateKey || "";
+  const rows = useMemo(() => {
+    if (!payload?.length) return [];
+    return [...payload]
+      .map((item) => ({
+        name: String(item.name || ""),
+        value: Number(item.value || 0),
+        color: item.color || "#0ea5e9",
+      }))
+      .sort((a, b) => b.value - a.value);
+  }, [payload]);
+
+  const ref = useViewportClampedTooltip(active && rows.length > 0, `${dateKey}:${rows.length}:${metric}`);
+
+  if (!active || !dateKey || rows.length === 0) return null;
+
+  const { date, weekday } = formatTooltipDate(dateKey);
+  const total = rows.reduce((sum, r) => sum + r.value, 0);
+  const formatVal = (v: number) => {
+    if (metric === "count") return `${formatInt(v)} 单`;
+    if (metric === "payment") return formatMoney(v);
+    return formatExpense(v);
+  };
+
+  return (
+    <div
+      ref={ref}
+      className="w-[min(264px,calc(100vw-24px))] rounded-[18px] border border-black/10 bg-white px-3.5 py-2.5 text-xs text-foreground shadow-xl ring-1 ring-black/[0.03] dark:border-white/12 dark:bg-[#111622] dark:ring-white/[0.04]"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-black/[0.06] pb-1.5 dark:border-white/[0.07]">
+        <div className="flex items-baseline gap-1.5">
+          <span className="font-mono text-[12.5px] font-black tabular-nums">{date}</span>
+          <span className="text-[10.5px] text-muted-foreground">{weekday}</span>
+        </div>
+        <span className="font-mono text-[11px] font-bold tabular-nums text-muted-foreground">
+          {formatVal(total)}
+        </span>
+      </div>
+      <div className="mt-1.5 divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+        {rows.map((row) => (
+          <div key={row.name} className="flex items-center justify-between gap-3 py-1 text-[11px]">
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
+              <span className="truncate font-medium text-foreground/90">{row.name}</span>
+            </span>
+            <span
+              className={cn(
+                "shrink-0 font-mono font-semibold tabular-nums",
+                row.value === 0
+                  ? "text-muted-foreground/50"
+                  : metric === "expense" && row.value > 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-foreground"
+              )}
+            >
+              {formatVal(row.value)}
+            </span>
           </div>
         ))}
       </div>
@@ -295,911 +766,2507 @@ function ExpenseTooltip({
   );
 }
 
+function PlatformDonutTooltip({
+  active,
+  payload,
+  total,
+  metric,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload?: PlatformSummaryRow & { value: number } }>;
+  total: number;
+  metric: PlatformMetricKey;
+}) {
+  const row = payload?.[0]?.payload;
+  if (!active || !row) return null;
+  const pct = total > 0 ? (row.value / total) * 100 : 0;
+
+  return (
+    <div className="min-w-[176px] rounded-[16px] border border-black/10 bg-white px-3 py-2 text-[11px] text-foreground shadow-xl ring-1 ring-black/[0.03] dark:border-white/12 dark:bg-[#111622] dark:ring-white/[0.04]">
+      <div className="flex items-center justify-between gap-2 border-b border-black/[0.06] pb-1 dark:border-white/[0.07]">
+        <span className="inline-flex items-center gap-1.5 font-bold">
+          <PlatformLogo platform={row.platform} size={14} />
+          {row.platform}
+        </span>
+        <span className="font-mono font-bold tabular-nums text-muted-foreground">
+          {pct.toFixed(1)}%
+        </span>
+      </div>
+      <div className="mt-1.5 space-y-0.5 font-mono tabular-nums">
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-sans text-muted-foreground">单量</span>
+          <span className={cn("font-bold", metric === "count" && "text-sky-600 dark:text-sky-400")}>
+            {formatInt(row.count)} 单
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-sans text-muted-foreground">支出</span>
+          <span className="font-bold text-rose-600 dark:text-rose-400">
+            {formatExpense(row.expense)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-sans text-muted-foreground">实付</span>
+          <span className="font-semibold text-foreground/85">{formatMoney(row.payment)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BrushCenterSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="正在加载刷单中心"
+      className="space-y-4 sm:space-y-5 animate-pulse motion-reduce:animate-none"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-2">
+          <div className="h-8 w-36 rounded-xl bg-muted/40" />
+          <div className="h-3.5 w-52 rounded-lg bg-muted/30" />
+        </div>
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
+          <div className="h-9.5 rounded-full bg-muted/35 sm:w-24" />
+          <div className="h-9.5 rounded-full bg-muted/35 sm:w-24" />
+          <div className="h-9.5 rounded-full bg-muted/45 sm:w-24" />
+          <div className="hidden h-9.5 w-28 rounded-full bg-muted/30 sm:block" />
+        </div>
+      </div>
+
+      <div className={cn(CARD_CLASS, "p-3.5 sm:p-4")}>
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
+          <div className="h-10 rounded-full bg-muted/30" />
+          <div className="h-10 rounded-full bg-muted/30" />
+          <div className="col-span-2 h-10 rounded-full bg-muted/30 lg:col-span-1" />
+        </div>
+      </div>
+
+      <div className={cn(CARD_CLASS, "space-y-4 p-5 sm:p-6")}>
+        <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+          <div className="space-y-2.5">
+            <div className="h-3.5 w-24 rounded bg-muted/35" />
+            <div className="h-12 w-48 rounded-xl bg-muted/45" />
+            <div className="h-5 w-40 rounded-full bg-muted/30" />
+          </div>
+          <div className="h-26 rounded-2xl bg-muted/25" />
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="h-22 rounded-2xl bg-muted/25" />
+          ))}
+        </div>
+      </div>
+
+      <div className={cn(CARD_CLASS, "h-92 p-5 sm:p-6")} />
+
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.88fr)]">
+        <div className={cn(CARD_CLASS, "h-84 p-5 sm:p-6")} />
+        <div className={cn(CARD_CLASS, "h-84 p-5 sm:p-6")} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)]">
+        <div className={cn(CARD_CLASS, "h-96 p-5 sm:p-6")} />
+        <div className={cn(CARD_CLASS, "h-96 p-5 sm:p-6")} />
+      </div>
+      <span className="sr-only">正在加载刷单中心</span>
+    </div>
+  );
+}
+
 export default function BrushCenterPage() {
+  const chartUid = useId().replace(/:/g, "");
   const { user, isLoading: userLoading } = useUser();
   const canManageBrush = hasPermission(user as SessionUser | null, "brush:manage");
-  const hasAnyAccess = canManageBrush;
 
-  const [dashboardData, setDashboardData] = useState<BrushDashboardPayload>({
-    stats: EMPTY_DASHBOARD_STATS,
-    brushProductCountByShop: [],
-    shops: [],
-    orderDaily: [],
-    orderDailyByShop: [],
-  });
+  const [dashboardData, setDashboardData] = useState<BrushDashboardPayload | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [lastSynced, setLastSynced] = useState<Date | null>(null);
+
+  // 全局统一筛选状态（联动全页）
   const [selectedShop, setSelectedShop] = useState("all");
-  const [selectedRange, setSelectedRange] = useState("14");
-  const [isCompactView, setIsCompactView] = useState(false);
-  const [showCharts, setShowCharts] = useState(false);
-  const [isExpenseChartOpen, setIsExpenseChartOpen] = useState(true);
-  const [selectedShopMetric, setSelectedShopMetric] = useState<"count" | "payment" | "expense">("count");
-  const [selectedShopView, setSelectedShopView] = useState("all");
-  const [isShopMetricChartOpen, setIsShopMetricChartOpen] = useState(false);
-  const [isViewportReady, setIsViewportReady] = useState(false);
+  const [selectedPlatform, setSelectedPlatform] = useState("all");
+  const [selectedRange, setSelectedRange] = useState<RangeKey>("14");
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
+  // 趋势图构成线叠加开关
+  const [showDiffLine, setShowDiffLine] = useState(false);
+  const [showCommissionLine, setShowCommissionLine] = useState(false);
 
-    const media = window.matchMedia("(max-width: 767px)");
-    const updateView = () => {
-      const compact = media.matches;
-      setIsCompactView(compact);
-      setIsViewportReady(true);
-      setIsExpenseChartOpen((current) => (compact ? false : current || true));
-      setIsShopMetricChartOpen((current) => (compact ? false : current));
-    };
+  // 分店铺对比模块状态
+  const [shopMetric, setShopMetric] = useState<ShopMetricKey>("count");
+  const [shopViewMode, setShopViewMode] = useState<ShopViewMode>("rank");
+  const [focusedTrendShop, setFocusedTrendShop] = useState<string | null>(null);
 
-    updateView();
-    media.addEventListener("change", updateView);
-    return () => media.removeEventListener("change", updateView);
-  }, []);
+  // 平台分布模块指标
+  const [platformMetric, setPlatformMetric] = useState<PlatformMetricKey>("count");
 
   useEffect(() => {
     if (userLoading) return;
-    if (!hasAnyAccess) {
+    if (!canManageBrush) {
       setIsLoading(false);
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
 
-    async function fetchAll() {
+    async function fetchDashboard() {
       setIsLoading(true);
+      setErrorMessage(null);
       try {
-        const dashboardRes = canManageBrush ? await fetch("/api/brush/dashboard") : null;
-        if (cancelled) return;
-
-        if (dashboardRes?.ok) {
-          const data = await dashboardRes.json();
-          setDashboardData({
-            stats: data?.stats || EMPTY_DASHBOARD_STATS,
-            brushProductCountByShop: Array.isArray(data?.brushProductCountByShop) ? data.brushProductCountByShop : [],
-            shops: Array.isArray(data?.shops) ? data.shops : [],
-            orderDaily: Array.isArray(data?.orderDaily) ? data.orderDaily : [],
-            orderDailyByShop: Array.isArray(data?.orderDailyByShop) ? data.orderDailyByShop : [],
-          });
+        const res = await fetch("/api/brush/dashboard", { signal: controller.signal });
+        if (!res.ok) {
+          throw new Error(`加载失败（HTTP ${res.status}）`);
         }
-      } catch (error) {
-        console.error("Failed to fetch brush center data:", error);
+        const raw = await res.json();
+        const fallbackToday = formatUtcDateKey(new Date(Date.now() + 8 * 3_600_000));
+        setDashboardData({
+          todayDate:
+            typeof raw?.todayDate === "string" && raw.todayDate ? raw.todayDate : fallbackToday,
+          stats: { ...EMPTY_DASHBOARD_STATS, ...(raw?.stats || {}) },
+          brushProductCountByShop: Array.isArray(raw?.brushProductCountByShop)
+            ? raw.brushProductCountByShop
+            : [],
+          todayShopProgress: Array.isArray(raw?.todayShopProgress) ? raw.todayShopProgress : [],
+          shops: Array.isArray(raw?.shops) ? raw.shops : [],
+          platforms: Array.isArray(raw?.platforms) ? raw.platforms : [],
+          orderDailyByShopPlatform: Array.isArray(raw?.orderDailyByShopPlatform)
+            ? raw.orderDailyByShopPlatform
+            : [],
+          recentOrders: Array.isArray(raw?.recentOrders) ? raw.recentOrders : [],
+          productCatalog: Array.isArray(raw?.productCatalog) ? raw.productCatalog : [],
+          productBuckets: Array.isArray(raw?.productBuckets) ? raw.productBuckets : [],
+        });
+        setLastSynced(new Date());
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        console.error("Failed to fetch brush center data:", err);
+        setErrorMessage(err instanceof Error ? err.message : "加载刷单数据失败，请稍后重试");
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     }
 
-    fetchAll();
-    return () => {
-      cancelled = true;
-    };
-  }, [canManageBrush, hasAnyAccess, userLoading]);
+    fetchDashboard();
+    return () => controller.abort();
+  }, [canManageBrush, reloadNonce, userLoading]);
 
-  useEffect(() => {
-    if (isLoading || userLoading || !isViewportReady) {
-      setShowCharts(false);
-      return;
-    }
-
-    let cancelled = false;
-    const rafId = window.requestAnimationFrame(() => {
-      window.setTimeout(() => {
-        if (!cancelled) setShowCharts(true);
-      }, isCompactView ? 120 : 0);
-    });
-
-    return () => {
-      cancelled = true;
-      window.cancelAnimationFrame(rafId);
-    };
-  }, [isCompactView, isLoading, isViewportReady, userLoading]);
-
-  const stats = dashboardData.stats;
-  const brushProductShopSummary = useMemo(() => {
-    const counts = dashboardData.brushProductCountByShop;
-    if (counts.length <= 1) {
-      return {
-        value: String(stats.brushProductCount),
-        hint: "已挑入专用商品池",
-        compact: null as React.ReactNode,
-      };
-    }
-
-    return {
-      value: (
-        <div className="space-y-1 text-base leading-tight sm:text-lg">
-          {counts.map((item) => (
-            <div key={item.shopName} className="break-all">
-              {item.shopName} {item.count}
-            </div>
-          ))}
-        </div>
-      ),
-      hint: "按店铺分别统计刷单商品数",
-      compact: (
-        <div className="flex flex-wrap gap-1.5">
-          {counts.map((item) => (
-            <span
-              key={item.shopName}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/80 px-2.5 py-1 text-xs font-semibold text-foreground shadow-2xs"
-            >
-              <span className="max-w-[110px] truncate">{item.shopName}</span>
-              <span className="rounded-full bg-primary/10 px-1.5 py-0.2 text-[10px] font-bold text-primary">{item.count}</span>
-            </span>
-          ))}
-        </div>
-      ),
-    };
-  }, [dashboardData.brushProductCountByShop, stats.brushProductCount]);
+  const stats = dashboardData?.stats || EMPTY_DASHBOARD_STATS;
+  const todayDate = dashboardData?.todayDate || "";
+  const allRows = useMemo(
+    () => dashboardData?.orderDailyByShopPlatform ?? [],
+    [dashboardData]
+  );
 
   const shopOptions = useMemo(() => {
+    const set = new Set<string>(dashboardData?.shops || []);
+    let hasUnassigned = false;
+    allRows.forEach((row) => {
+      if (row.shopName === "未分店铺") hasUnassigned = true;
+      else if (row.shopName) set.add(row.shopName);
+    });
+    (dashboardData?.todayShopProgress || []).forEach((row) => {
+      if (row.shopName === "未分店铺") hasUnassigned = true;
+      else if (row.shopName) set.add(row.shopName);
+    });
+    const sorted = Array.from(set).sort((a, b) => a.localeCompare(b, "zh-CN"));
+    if (hasUnassigned) sorted.push("未分店铺");
     return [
       { value: "all", label: "全部店铺" },
-      ...dashboardData.shops.map((shop) => ({ value: shop, label: shop })),
+      ...sorted.map((name) => ({ value: name, label: name })),
     ];
-  }, [dashboardData.shops]);
+  }, [allRows, dashboardData]);
 
-  const filteredOrderDaily = useMemo(() => {
-    const source = selectedShop === "all"
-      ? dashboardData.orderDaily
-      : dashboardData.orderDailyByShop.filter((item) => item.shopName === selectedShop);
-    const latestDate = source.reduce<string | null>((max, item) => {
-      return !max || item.dateKey > max ? item.dateKey : max;
-    }, null);
-
-    let startBoundary = "";
-    if (latestDate && selectedRange !== "all") {
-      const end = new Date(`${latestDate}T00:00:00`);
-      const days = Number(selectedRange);
-      const start = new Date(end);
-      start.setDate(end.getDate() - (days - 1));
-      startBoundary = start.toISOString().slice(0, 10);
-    }
-
-    return source.filter((item) => !startBoundary || item.dateKey >= startBoundary);
-  }, [dashboardData.orderDaily, dashboardData.orderDailyByShop, selectedRange, selectedShop]);
-
-  const selectedRangeLimit = useMemo(() => {
-    if (selectedRange === "all") return undefined;
-    const days = Number(selectedRange);
-    return Number.isFinite(days) ? days : undefined;
-  }, [selectedRange]);
-
-  const orderTrendData = useMemo(
-    () => (selectedRangeLimit ? filteredOrderDaily.slice(-selectedRangeLimit) : filteredOrderDaily),
-    [filteredOrderDaily, selectedRangeLimit]
-  );
-
-  const countTrendByShop = useMemo(() => {
-    const source =
-      selectedShopView === "all"
-        ? dashboardData.orderDailyByShop
-        : dashboardData.orderDailyByShop.filter((item) => item.shopName === selectedShopView);
-
-    const topShops = selectedShopView === "all"
-      ? Array.from(
-          source.reduce((map, item) => {
-            map.set(item.shopName, (map.get(item.shopName) || 0) + item.count);
-            return map;
-          }, new Map<string, number>())
-        )
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 4)
-          .map(([name]) => name)
-      : [selectedShopView];
-
-    const byDate = new Map<string, Record<string, string | number>>();
-
-    source.forEach((item) => {
-      if (!topShops.includes(item.shopName)) return;
-      const current = byDate.get(item.dateKey) || { label: item.label };
-      current[item.shopName] = Number(current[item.shopName] || 0) + item.count;
-      byDate.set(item.dateKey, current);
+  const platformOptions = useMemo(() => {
+    const set = new Set<string>(dashboardData?.platforms || []);
+    allRows.forEach((row) => {
+      if (row.platform) set.add(row.platform);
     });
-
-    return {
-      shops: topShops,
-      data: Array.from(byDate.entries())
-        .sort(([a], [b]) => a.localeCompare(b))
-        .slice(selectedRangeLimit ? -selectedRangeLimit : undefined)
-        .map(([, value]) => value),
-    };
-  }, [dashboardData.orderDailyByShop, selectedRangeLimit, selectedShopView]);
-
-  const paymentTrendByShopView = useMemo(() => {
-    const source =
-      selectedShopView === "all"
-        ? dashboardData.orderDailyByShop
-        : dashboardData.orderDailyByShop.filter((item) => item.shopName === selectedShopView);
-
-    const topShops = selectedShopView === "all"
-      ? Array.from(
-          source.reduce((map, item) => {
-            map.set(item.shopName, (map.get(item.shopName) || 0) + item.payment);
-            return map;
-          }, new Map<string, number>())
-        )
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 4)
-          .map(([name]) => name)
-      : [selectedShopView];
-
-    const byDate = new Map<string, Record<string, string | number>>();
-
-    source.forEach((item) => {
-      if (!topShops.includes(item.shopName)) return;
-      const current = byDate.get(item.dateKey) || { label: item.label };
-      current[item.shopName] = Number(current[item.shopName] || 0) + item.payment;
-      byDate.set(item.dateKey, current);
-    });
-
-    return {
-      shops: topShops,
-      data: Array.from(byDate.entries())
-        .sort(([a], [b]) => a.localeCompare(b))
-        .slice(selectedRangeLimit ? -selectedRangeLimit : undefined)
-        .map(([, value]) => value),
-    };
-  }, [dashboardData.orderDailyByShop, selectedRangeLimit, selectedShopView]);
-
-  const expenseTrendByShopView = useMemo(() => {
-    const source =
-      selectedShopView === "all"
-        ? dashboardData.orderDailyByShop
-        : dashboardData.orderDailyByShop.filter((item) => item.shopName === selectedShopView);
-
-    const topShops = selectedShopView === "all"
-      ? Array.from(
-          source.reduce((map, item) => {
-            map.set(item.shopName, (map.get(item.shopName) || 0) + item.expense);
-            return map;
-          }, new Map<string, number>())
-        )
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 4)
-          .map(([name]) => name)
-      : [selectedShopView];
-
-    const byDate = new Map<string, Record<string, string | number>>();
-
-    source.forEach((item) => {
-      if (!topShops.includes(item.shopName)) return;
-      const current = byDate.get(item.dateKey) || { label: item.label };
-      current[item.shopName] = Number(current[item.shopName] || 0) + item.expense;
-      byDate.set(item.dateKey, current);
-    });
-
-    return {
-      shops: topShops,
-      data: Array.from(byDate.entries())
-        .sort(([a], [b]) => a.localeCompare(b))
-        .slice(selectedRangeLimit ? -selectedRangeLimit : undefined)
-        .map(([, value]) => value),
-    };
-  }, [dashboardData.orderDailyByShop, selectedRangeLimit, selectedShopView]);
-
-  const shopMetricOptions = useMemo(
-    () => [
-      { value: "count", label: "刷单量" },
-      { value: "payment", label: "刷单实付" },
-      { value: "expense", label: "店铺支出" },
-    ] as const,
-    []
-  );
-
-  const shopMetricConfig = useMemo(() => {
-    if (selectedShopMetric === "payment") {
-      return {
-        title: "分店铺走势",
-        subtitle: "按店铺切换查看刷单实付、店铺支出和单量变化。",
-        empty: "还没有足够的订单数据，后续这里会按店铺展示刷单实付走势。",
-        collapsed: "已收起店铺刷单实付走势，展开后再看各店最近刷单实付。",
-        loading: isCompactView ? "正在准备店铺刷单实付..." : "正在加载店铺刷单实付...",
-        data: paymentTrendByShopView.data,
-        shops: paymentTrendByShopView.shops,
-        formatter: (value: number) => formatCurrency(value),
-        tooltipName: "刷单实付",
-        yAxisWidth: 56,
-      };
-    }
-    if (selectedShopMetric === "expense") {
-      return {
-        title: "分店铺走势",
-        subtitle: "按店铺切换查看刷单实付、店铺支出和单量变化。",
-        empty: "还没有足够的订单数据，后续这里会按店铺展示支出走势。",
-        collapsed: "已收起店铺支出走势，展开后再看各店最近支出。",
-        loading: isCompactView ? "正在准备店铺支出走势..." : "正在加载店铺支出走势...",
-        data: expenseTrendByShopView.data,
-        shops: expenseTrendByShopView.shops,
-        formatter: (value: number) => formatExpenseCurrency(value),
-        tooltipName: "店铺支出",
-        yAxisWidth: 56,
-      };
-    }
-    return {
-      title: "分店铺走势",
-      subtitle: "按店铺切换查看刷单实付、店铺支出和刷单量变化。",
-      empty: "还没有足够的订单数据，后续这里会按店铺展示刷单量走势。",
-      collapsed: "已收起店铺刷单量走势，展开后再看各店最近刷单量。",
-      loading: isCompactView ? "正在准备店铺刷单量走势..." : "正在加载店铺刷单量走势...",
-      data: countTrendByShop.data,
-      shops: countTrendByShop.shops,
-      formatter: (value: number) => `${Math.round(value)} 笔`,
-      tooltipName: "店铺刷单量",
-      yAxisWidth: 40,
-    };
-  }, [countTrendByShop.data, countTrendByShop.shops, expenseTrendByShopView.data, expenseTrendByShopView.shops, isCompactView, paymentTrendByShopView.data, paymentTrendByShopView.shops, selectedShopMetric]);
-
-  const orderChartHighlights = useMemo(() => {
-    if (orderTrendData.length === 0) return [];
-
-    const latest = orderTrendData[orderTrendData.length - 1];
-    const peak = orderTrendData.reduce((max, current) => (current.expense > max.expense ? current : max), orderTrendData[0]);
-    const total = orderTrendData.reduce((sum, current) => sum + current.expense, 0);
-    const rangeHint =
-      selectedRange === "all"
-        ? `全部时间，实际 ${orderTrendData.length} 天有数据`
-        : `近 ${selectedRange} 天内，实际 ${orderTrendData.length} 天有数据`;
-
+    const sorted = Array.from(set).sort(comparePlatform);
     return [
-      { label: "最新支出", value: formatExpenseCurrency(latest.expense), hint: latest.label },
-      { label: "峰值日期", value: formatExpenseCurrency(peak.expense), hint: peak.label },
-      { label: "区间总支出", value: formatExpenseCurrency(total), hint: rangeHint },
+      { value: "all", label: "全部平台" },
+      ...sorted.map((name) => ({ value: name, label: name })),
     ];
-  }, [orderTrendData, selectedRange]);
+  }, [allRows, dashboardData]);
 
-  const orderExpenseCompositionData = useMemo(
-    () =>
-      orderTrendData.map((item) => ({
-        ...item,
-        platformCommission: item.payment - item.received,
-      })),
-    [orderTrendData]
-  );
+  // 全局统一自然日期边界
+  const dateBounds = useMemo(() => {
+    if (allRows.length === 0) {
+      return {
+        startDate: "",
+        endDate: "",
+        prevStartDate: "",
+        prevEndDate: "",
+        spanDays: 0,
+        includeYear: false,
+      };
+    }
 
-  const summaryItems = useMemo(
-    () => [
-      {
-        label: "商品池",
-        value: dashboardData.brushProductCountByShop.length <= 1 ? `${stats.brushProductCount}` : null,
-        detail:
-          dashboardData.brushProductCountByShop.length <= 1
-            ? "当前商品数"
-            : null,
-        custom: brushProductShopSummary.compact,
-        icon: Tags,
-        iconColor: "text-violet-500 bg-violet-500/10 dark:text-violet-400 dark:bg-violet-500/15",
-        badge: "商品库存",
-      },
-      {
-        label: "今日刷单",
-        value: `${stats.todayShopCount} 店 / ${stats.todayPlanItemCount} 单`,
-        detail:
-          stats.todayShopCount > 0
-            ? `每店 ${Number.isInteger(stats.averageItemsPerShop) ? stats.averageItemsPerShop : stats.averageItemsPerShop.toFixed(1)} 单`
-            : "今天还没安排刷单",
-        icon: Sparkles,
-        iconColor: "text-amber-500 bg-amber-500/10 dark:text-amber-400 dark:bg-amber-500/15",
-        badge: "安排计划",
-      },
-      {
-        label: "今日录单",
-        value: `${stats.todayOrderCount} 笔`,
-        detail: stats.todayOrderCount > 0 ? "今天已录入的刷单订单" : "今天还没有录单",
-        icon: ShoppingBag,
-        iconColor: "text-sky-500 bg-sky-500/10 dark:text-sky-400 dark:bg-sky-500/15",
-        badge: "订单核销",
-      },
-      {
-        label: "今日支出",
-        value: formatExpenseCurrency(stats.todayExpense),
-        detail: `差额 ${formatExpenseCurrency(stats.todayPayment - stats.todayReceived)} / 佣金 ${formatExpenseCurrency(stats.todayCommission)}`,
-        icon: CreditCard,
-        iconColor: "text-rose-500 bg-rose-500/10 dark:text-rose-400 dark:bg-rose-500/15",
-        badge: "资金成本",
-      },
-    ],
-    [brushProductShopSummary.compact, dashboardData.brushProductCountByShop.length, stats]
-  );
+    let earliest = allRows[0].dateKey;
+    let latest = allRows[0].dateKey;
+    for (const row of allRows) {
+      if (row.dateKey < earliest) earliest = row.dateKey;
+      if (row.dateKey > latest) latest = row.dateKey;
+    }
 
-  if (userLoading || isLoading) {
+    const endDate = todayDate && todayDate > latest ? todayDate : latest;
+    const startDate =
+      selectedRange === "all" ? earliest : addDaysToKey(endDate, -(Number(selectedRange) - 1));
+    const spanDays = Math.max(1, diffDateKeys(startDate, endDate) + 1);
+    const includeYear = startDate.slice(0, 4) !== endDate.slice(0, 4);
+
+    const prevEndDate = selectedRange === "all" ? "" : addDaysToKey(startDate, -1);
+    const prevStartDate =
+      selectedRange === "all" ? "" : addDaysToKey(prevEndDate, -(spanDays - 1));
+
+    return { startDate, endDate, prevStartDate, prevEndDate, spanDays, includeYear };
+  }, [allRows, selectedRange, todayDate]);
+
+  const rangeRows = useMemo(() => {
+    if (!dateBounds.startDate || !dateBounds.endDate) return [];
+    return allRows.filter(
+      (row) => row.dateKey >= dateBounds.startDate && row.dateKey <= dateBounds.endDate
+    );
+  }, [allRows, dateBounds.endDate, dateBounds.startDate]);
+
+  // 等长上一周期聚合（用于环比涨跌胶囊）
+  const previousPeriodSummary = useMemo(() => {
+    if (!dateBounds.prevStartDate || !dateBounds.prevEndDate) {
+      return { expense: 0, count: 0, payment: 0, hasPrev: false };
+    }
+    let expense = 0;
+    let count = 0;
+    let payment = 0;
+    for (const row of allRows) {
+      if (row.dateKey < dateBounds.prevStartDate || row.dateKey > dateBounds.prevEndDate) continue;
+      if (selectedShop !== "all" && row.shopName !== selectedShop) continue;
+      if (selectedPlatform !== "all" && row.platform !== selectedPlatform) continue;
+      expense += row.expense;
+      count += row.count;
+      payment += row.payment;
+    }
+    return { expense, count, payment, hasPrev: count > 0 || Math.abs(expense) > 0.005 };
+  }, [allRows, dateBounds.prevEndDate, dateBounds.prevStartDate, selectedPlatform, selectedShop]);
+
+  // 全宽趋势图 + 周期 Hero 汇总（同一事实来源）
+  const { trendPoints, activeDaysCount, expenseSummary, orderSummary } = useMemo(() => {
+    const scoped = rangeRows.filter((row) => {
+      if (selectedShop !== "all" && row.shopName !== selectedShop) return false;
+      if (selectedPlatform !== "all" && row.platform !== selectedPlatform) return false;
+      return true;
+    });
+
+    if (scoped.length === 0) {
+      return {
+        trendPoints: [] as TrendPoint[],
+        activeDaysCount: 0,
+        expenseSummary: {
+          total: 0,
+          diffTotal: 0,
+          commissionTotal: 0,
+          paymentTotal: 0,
+          receivedTotal: 0,
+          avg: 0,
+          avgPayment: 0,
+          avgPerOrder: 0,
+          lossRate: 0,
+          recoveryRate: 0,
+          max: 0,
+          min: 0,
+          peakIndex: -1,
+          hasVariance: false,
+          hasNegative: false,
+        },
+        orderSummary: {
+          total: 0,
+          avg: 0,
+          max: 0,
+        },
+      };
+    }
+
+    type MutableBucket = {
+      payment: number;
+      received: number;
+      commission: number;
+      expense: number;
+      count: number;
+      shopMap: Map<string, TrendBreakdownRow>;
+      platformMap: Map<string, TrendBreakdownRow>;
+    };
+
+    const byDate = new Map<string, MutableBucket>();
+    for (const row of scoped) {
+      let bucket = byDate.get(row.dateKey);
+      if (!bucket) {
+        bucket = {
+          payment: 0,
+          received: 0,
+          commission: 0,
+          expense: 0,
+          count: 0,
+          shopMap: new Map(),
+          platformMap: new Map(),
+        };
+        byDate.set(row.dateKey, bucket);
+      }
+      bucket.payment += row.payment;
+      bucket.received += row.received;
+      bucket.commission += row.commission;
+      bucket.expense += row.expense;
+      bucket.count += row.count;
+
+      const sRow = bucket.shopMap.get(row.shopName) || {
+        name: row.shopName,
+        count: 0,
+        expense: 0,
+        payment: 0,
+      };
+      sRow.count += row.count;
+      sRow.expense += row.expense;
+      sRow.payment += row.payment;
+      bucket.shopMap.set(row.shopName, sRow);
+
+      const pRow = bucket.platformMap.get(row.platform) || {
+        name: row.platform,
+        count: 0,
+        expense: 0,
+        payment: 0,
+      };
+      pRow.count += row.count;
+      pRow.expense += row.expense;
+      pRow.payment += row.payment;
+      bucket.platformMap.set(row.platform, pRow);
+    }
+
+    const shouldFillCalendar = selectedRange !== "all" || dateBounds.spanDays <= 180;
+    const keys: string[] = [];
+    if (shouldFillCalendar) {
+      for (let i = 0; i < dateBounds.spanDays; i++) {
+        keys.push(addDaysToKey(dateBounds.startDate, i));
+      }
+    } else {
+      keys.push(...Array.from(byDate.keys()).sort((a, b) => a.localeCompare(b)));
+    }
+
+    const points: TrendPoint[] = keys.map((dateKey) => {
+      const bucket = byDate.get(dateKey);
+      if (!bucket) {
+        return {
+          dateKey,
+          label: formatAxisDate(dateKey, dateBounds.includeYear),
+          payment: 0,
+          received: 0,
+          platformDiff: 0,
+          commission: 0,
+          expense: 0,
+          count: 0,
+          shops: [],
+          platforms: [],
+        };
+      }
+      return {
+        dateKey,
+        label: formatAxisDate(dateKey, dateBounds.includeYear),
+        payment: bucket.payment,
+        received: bucket.received,
+        platformDiff: bucket.payment - bucket.received,
+        commission: bucket.commission,
+        expense: bucket.expense,
+        count: bucket.count,
+        shops: Array.from(bucket.shopMap.values()).sort((a, b) => b.expense - a.expense),
+        platforms: Array.from(bucket.platformMap.values()).sort((a, b) =>
+          comparePlatform(a.name, b.name)
+        ),
+      };
+    });
+
+    let totalExpense = 0;
+    let diffTotal = 0;
+    let commissionTotal = 0;
+    let paymentTotal = 0;
+    let receivedTotal = 0;
+    let totalOrders = 0;
+    let maxExpense = -Infinity;
+    let minExpense = Infinity;
+    let peakIndex = -1;
+    let maxOrders = 0;
+
+    points.forEach((pt, idx) => {
+      totalExpense += pt.expense;
+      diffTotal += pt.platformDiff;
+      commissionTotal += pt.commission;
+      paymentTotal += pt.payment;
+      receivedTotal += pt.received;
+      totalOrders += pt.count;
+      if (pt.expense > maxExpense) {
+        maxExpense = pt.expense;
+        peakIndex = idx;
+      }
+      if (pt.expense < minExpense) {
+        minExpense = pt.expense;
+      }
+      if (pt.count > maxOrders) {
+        maxOrders = pt.count;
+      }
+    });
+
+    const divisor = shouldFillCalendar ? points.length : Math.max(1, byDate.size);
+    const hasVariance = Math.abs(maxExpense - minExpense) > 0.005;
+
+    return {
+      trendPoints: points,
+      activeDaysCount: byDate.size,
+      expenseSummary: {
+        total: totalExpense,
+        diffTotal,
+        commissionTotal,
+        paymentTotal,
+        receivedTotal,
+        avg: totalExpense / divisor,
+        avgPayment: paymentTotal / divisor,
+        avgPerOrder: totalOrders > 0 ? totalExpense / totalOrders : 0,
+        lossRate: paymentTotal > 0 ? (totalExpense / paymentTotal) * 100 : 0,
+        recoveryRate: paymentTotal > 0 ? (receivedTotal / paymentTotal) * 100 : 0,
+        max: Number.isFinite(maxExpense) ? maxExpense : 0,
+        min: Number.isFinite(minExpense) ? minExpense : 0,
+        peakIndex: hasVariance && maxExpense > 0 ? peakIndex : -1,
+        hasVariance,
+        hasNegative: minExpense < -0.005,
+      },
+      orderSummary: {
+        total: totalOrders,
+        avg: totalOrders / divisor,
+        max: maxOrders,
+      },
+    };
+  }, [dateBounds, rangeRows, selectedPlatform, selectedRange, selectedShop]);
+
+  // 环比支出变化率
+  const expenseMomPct = useMemo(() => {
+    if (!previousPeriodSummary.hasPrev || Math.abs(previousPeriodSummary.expense) < 0.01) {
+      return null;
+    }
     return (
-      <div role="status" aria-label="正在加载刷单看板" className="space-y-5 animate-pulse motion-reduce:animate-none">
-        <div className="h-44 rounded-[28px] border border-border/60 bg-muted/20" />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-32 rounded-[22px] border border-border/60 bg-muted/20" />)}
+      ((expenseSummary.total - previousPeriodSummary.expense) /
+        Math.abs(previousPeriodSummary.expense)) *
+      100
+    );
+  }, [expenseSummary.total, previousPeriodSummary.expense, previousPeriodSummary.hasPrev]);
+
+  // 分店铺汇总排行
+  const shopRankRows = useMemo(() => {
+    const map = new Map<string, ShopSummaryRow>();
+    for (const row of rangeRows) {
+      if (selectedPlatform !== "all" && row.platform !== selectedPlatform) continue;
+      const cur = map.get(row.shopName) || {
+        shopName: row.shopName,
+        count: 0,
+        payment: 0,
+        received: 0,
+        platformDiff: 0,
+        commission: 0,
+        expense: 0,
+        avgCost: 0,
+        lossRate: 0,
+      };
+      cur.count += row.count;
+      cur.payment += row.payment;
+      cur.received += row.received;
+      cur.platformDiff += row.payment - row.received;
+      cur.commission += row.commission;
+      cur.expense += row.expense;
+      map.set(row.shopName, cur);
+    }
+
+    const list = Array.from(map.values()).map((item) => ({
+      ...item,
+      avgCost: item.count > 0 ? item.expense / item.count : 0,
+      lossRate: item.payment > 0 ? (item.expense / item.payment) * 100 : 0,
+    }));
+
+    list.sort((a, b) => {
+      if (shopMetric === "count") return b.count - a.count || b.expense - a.expense;
+      if (shopMetric === "payment") return b.payment - a.payment || b.count - a.count;
+      return b.expense - a.expense || b.count - a.count;
+    });
+
+    return list;
+  }, [rangeRows, selectedPlatform, shopMetric]);
+
+  const shopRankTotal = useMemo(() => {
+    return shopRankRows.reduce((sum, row) => {
+      const val =
+        shopMetric === "count" ? row.count : shopMetric === "payment" ? row.payment : row.expense;
+      return sum + Math.max(0, val);
+    }, 0);
+  }, [shopMetric, shopRankRows]);
+
+  const shopRankMax = useMemo(() => {
+    return shopRankRows.reduce((max, row) => {
+      const val =
+        shopMetric === "count" ? row.count : shopMetric === "payment" ? row.payment : row.expense;
+      return Math.max(max, Math.max(0, val));
+    }, 0);
+  }, [shopMetric, shopRankRows]);
+
+  // 分店铺折线趋势（Top 6）
+  const shopTrendSeries = useMemo(() => {
+    if (shopRankRows.length === 0) {
+      return { shops: [] as string[], data: [] as Array<Record<string, string | number>> };
+    }
+
+    const baseShops = shopRankRows.slice(0, 6).map((r) => r.shopName);
+    if (
+      selectedShop !== "all" &&
+      !baseShops.includes(selectedShop) &&
+      shopRankRows.some((r) => r.shopName === selectedShop)
+    ) {
+      baseShops[baseShops.length - 1] = selectedShop;
+    }
+
+    const shopSet = new Set(baseShops);
+    const byDate = new Map<string, Record<string, number>>();
+    for (const row of rangeRows) {
+      if (selectedPlatform !== "all" && row.platform !== selectedPlatform) continue;
+      if (!shopSet.has(row.shopName)) continue;
+      const bucket = byDate.get(row.dateKey) || {};
+      const val =
+        shopMetric === "count"
+          ? row.count
+          : shopMetric === "payment"
+            ? row.payment
+            : row.expense;
+      bucket[row.shopName] = (bucket[row.shopName] || 0) + val;
+      byDate.set(row.dateKey, bucket);
+    }
+
+    const shouldFillCalendar = selectedRange !== "all" || dateBounds.spanDays <= 180;
+    const keys: string[] = [];
+    if (shouldFillCalendar) {
+      for (let i = 0; i < dateBounds.spanDays; i++) {
+        keys.push(addDaysToKey(dateBounds.startDate, i));
+      }
+    } else {
+      keys.push(...Array.from(byDate.keys()).sort((a, b) => a.localeCompare(b)));
+    }
+
+    const data = keys.map((dateKey) => {
+      const bucket = byDate.get(dateKey) || {};
+      const entry: Record<string, string | number> = {
+        dateKey,
+        label: formatAxisDate(dateKey, dateBounds.includeYear),
+      };
+      baseShops.forEach((shopName) => {
+        entry[shopName] = bucket[shopName] || 0;
+      });
+      return entry;
+    });
+
+    return { shops: baseShops, data };
+  }, [
+    dateBounds,
+    rangeRows,
+    selectedPlatform,
+    selectedRange,
+    selectedShop,
+    shopMetric,
+    shopRankRows,
+  ]);
+
+  const activeFocusedShop = useMemo(() => {
+    if (focusedTrendShop && shopTrendSeries.shops.includes(focusedTrendShop)) {
+      return focusedTrendShop;
+    }
+    if (selectedShop !== "all" && shopTrendSeries.shops.includes(selectedShop)) {
+      return selectedShop;
+    }
+    return null;
+  }, [focusedTrendShop, selectedShop, shopTrendSeries.shops]);
+
+  // 平台分布汇总 + 环形图数据
+  const platformRows = useMemo(() => {
+    const map = new Map<string, PlatformSummaryRow>();
+    for (const row of rangeRows) {
+      if (selectedShop !== "all" && row.shopName !== selectedShop) continue;
+      const cur = map.get(row.platform) || {
+        platform: row.platform,
+        count: 0,
+        payment: 0,
+        received: 0,
+        platformDiff: 0,
+        commission: 0,
+        expense: 0,
+        avgCost: 0,
+        lossRate: 0,
+      };
+      cur.count += row.count;
+      cur.payment += row.payment;
+      cur.received += row.received;
+      cur.platformDiff += row.payment - row.received;
+      cur.commission += row.commission;
+      cur.expense += row.expense;
+      map.set(row.platform, cur);
+    }
+
+    return Array.from(map.values())
+      .map((item) => ({
+        ...item,
+        avgCost: item.count > 0 ? item.expense / item.count : 0,
+        lossRate: item.payment > 0 ? (item.expense / item.payment) * 100 : 0,
+      }))
+      .sort((a, b) => {
+        if (platformMetric === "count") {
+          return b.count - a.count || comparePlatform(a.platform, b.platform);
+        }
+        return b.expense - a.expense || comparePlatform(a.platform, b.platform);
+      });
+  }, [platformMetric, rangeRows, selectedShop]);
+
+  const platformTotals = useMemo(() => {
+    return platformRows.reduce(
+      (acc, row) => ({
+        count: acc.count + row.count,
+        expense: acc.expense + row.expense,
+        positiveExpense: acc.positiveExpense + Math.max(0, row.expense),
+      }),
+      { count: 0, expense: 0, positiveExpense: 0 }
+    );
+  }, [platformRows]);
+
+  const donutData = useMemo(() => {
+    return platformRows
+      .map((row) => ({
+        ...row,
+        value: platformMetric === "count" ? row.count : Math.max(0, row.expense),
+        color: getPlatformColor(row.platform),
+      }))
+      .filter((row) => row.value > 0);
+  }, [platformMetric, platformRows]);
+
+  const donutTotal =
+    platformMetric === "count" ? platformTotals.count : platformTotals.positiveExpense;
+
+  const costStructure = useMemo(() => {
+    const diff = expenseSummary.diffTotal;
+    const comm = expenseSummary.commissionTotal;
+    const posDiff = Math.max(0, diff);
+    const posComm = Math.max(0, comm);
+    const denom = posDiff + posComm;
+    return {
+      diff,
+      comm,
+      diffPct: denom > 0 ? (posDiff / denom) * 100 : 0,
+      commPct: denom > 0 ? (posComm / denom) * 100 : 0,
+      hasData: orderSummary.total > 0,
+    };
+  }, [expenseSummary.commissionTotal, expenseSummary.diffTotal, orderSummary.total]);
+
+  // 概况 Hero 派生数据
+  const heroExpenseParts = splitMoneyParts(expenseSummary.total);
+  const todayDiff = stats.todayPayment - stats.todayReceived;
+  const todayVsYesterdayOrders = stats.todayOrderCount - stats.yesterdayOrderCount;
+  const todayProgressPct =
+    stats.todayPlanItemCount > 0
+      ? Math.min(100, Math.round((stats.todayOrderCount / stats.todayPlanItemCount) * 100))
+      : stats.todayOrderCount > 0
+        ? 100
+        : 0;
+  const isTodayCompleted =
+    stats.todayPlanItemCount > 0 && stats.todayOrderCount >= stats.todayPlanItemCount;
+  const monthExpenseShare =
+    stats.expense > 0 ? Math.min(100, Math.max(0, (stats.monthExpense / stats.expense) * 100)) : 0;
+
+  const productByShop = dashboardData?.brushProductCountByShop || [];
+  const visibleProductShops = productByShop.slice(0, 3);
+  const extraProductShops = Math.max(0, productByShop.length - visibleProductShops.length);
+  const todayShopProgress = dashboardData?.todayShopProgress || [];
+
+  const rangeLabel = selectedRange === "all" ? "全部历史" : `近 ${selectedRange} 天`;
+  const contextLabel = `${selectedShop === "all" ? "全部店铺" : selectedShop} · ${selectedPlatform === "all" ? "全部平台" : selectedPlatform} · ${rangeLabel}`;
+
+  const useCustomBarShape = trendPoints.length <= 90;
+  const barFillId = `${chartUid}-order-bar`;
+  const expenseStrokeId = `${chartUid}-expense-stroke`;
+  const expenseFillId = `${chartUid}-expense-fill`;
+  const expenseGlowId = `${chartUid}-expense-glow`;
+
+  const handleToggleShop = (shopName: string) => {
+    setSelectedShop((prev) => (prev === shopName ? "all" : shopName));
+    setFocusedTrendShop(null);
+  };
+
+  const handleTogglePlatform = (platform: string) => {
+    setSelectedPlatform((prev) => (prev === platform ? "all" : platform));
+  };
+
+  if (userLoading || (isLoading && !dashboardData)) {
+    return <BrushCenterSkeleton />;
+  }
+
+  if (!canManageBrush) {
+    return (
+      <div className="py-24 text-center">
+        <div className="mx-auto mb-5 flex h-18 w-18 items-center justify-center rounded-full bg-muted/30">
+          <Sparkles size={32} className="text-muted-foreground/45" />
         </div>
-        <div className="h-80 rounded-[28px] border border-border/60 bg-muted/20" />
-        <span className="sr-only">正在加载刷单看板</span>
+        <h1 className="text-2xl font-black tracking-tight text-foreground">暂无刷单权限</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          您当前没有刷单中心相关权限，请联系管理员开通。
+        </p>
       </div>
     );
   }
 
-  if (!hasAnyAccess) {
+  if (errorMessage && !dashboardData) {
     return (
-      <div className="py-24 text-center">
-        <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-muted/30">
-          <Sparkles size={36} className="text-muted-foreground/40" />
+      <div
+        className={cn(
+          CARD_CLASS,
+          "flex flex-col items-center justify-center gap-3 px-6 py-20 text-center"
+        )}
+      >
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/10 text-rose-500">
+          <AlertCircle size={22} />
         </div>
-        <h1 className="mb-2 text-2xl font-black">暂无刷单权限</h1>
-        <p className="text-sm text-muted-foreground">您当前没有刷单中心相关权限，请联系管理员开通。</p>
+        <div className="text-base font-bold text-foreground">刷单数据加载失败</div>
+        <p className="max-w-sm text-xs text-muted-foreground">{errorMessage}</p>
+        <button
+          type="button"
+          onClick={() => setReloadNonce((n) => n + 1)}
+          className="mt-1 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-bold text-primary-foreground transition-opacity hover:opacity-90 active:scale-95"
+        >
+          <RefreshCw size={13} />
+          <span>重新加载</span>
+        </button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {/* 顶部 Hero 统计与工作流导航 */}
-      <section className="relative overflow-hidden rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-4 shadow-sm backdrop-blur-md dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent sm:rounded-[32px] sm:px-6 sm:py-5">
-        {/* 背景轻微氛围光晕 */}
-        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-primary/8 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-sky-500/5 blur-3xl" />
-
-        <div className="relative flex flex-col gap-3.5 sm:gap-5">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0 flex-1">
-              <h1 className="text-[28px] font-black tracking-tight text-foreground sm:text-[34px]">刷单中心</h1>
-              <p className="mt-1 max-w-[56ch] text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                先看今天节奏，再决定排单和录单。多店信息合并到一条状态带里，首页只保留真正会用到的入口。
-              </p>
-
-              {/* 今日快报微胶囊 */}
-              <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/80 px-3.5 py-1 text-xs font-semibold text-foreground/85 shadow-2xs">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  <span>今日计划 {stats.todayPlanItemCount} 单</span>
-                </div>
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/80 px-3.5 py-1 text-xs font-semibold text-foreground/85 shadow-2xs">
-                  <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
-                  <span>今日录单 {stats.todayOrderCount} 笔</span>
-                </div>
-                {stats.todayShopCount > 0 && (
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/80 px-3.5 py-1 text-xs font-semibold text-foreground/85 shadow-2xs">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                    <span>覆盖 {stats.todayShopCount} 家店铺</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* 顶部操作按钮组：向胶囊靠齐 */}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-              <Link
-                href="/brush-products"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border/70 bg-background/85 px-4 text-xs font-bold text-foreground shadow-2xs backdrop-blur-xs transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-95 sm:h-10.5 sm:px-5 sm:text-sm"
-              >
-                <Tags size={15} className="text-primary" />
-                <span>商品池</span>
-              </Link>
-              <Link
-                href="/brush-plans"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border/70 bg-background/85 px-4 text-xs font-bold text-foreground shadow-2xs backdrop-blur-xs transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-95 sm:h-10.5 sm:px-5 sm:text-sm"
-              >
-                <CalendarCheck size={15} className="text-primary" />
-                <span>安排表</span>
-              </Link>
-              <Link
-                href="/brush-orders"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-xs font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:-translate-y-0.5 hover:shadow-primary/40 active:scale-95 sm:h-10.5 sm:px-6 sm:text-sm"
-              >
-                <PenSquare size={15} />
-                <span>去录单</span>
-              </Link>
-            </div>
+    <div className="space-y-4 sm:space-y-5">
+      {/* 1. 顶部工作台 Header + 快捷入口 + 主看板同款系统同步胶囊 */}
+      <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-[30px]">
+              刷单中心
+            </h1>
+            <p className="mt-0.5 text-xs text-muted-foreground sm:text-[13px]">
+              排期执行、资金流水与多店成本复盘
+            </p>
           </div>
 
-          {/* 4组指标概览卡片 */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
-            {summaryItems.map((item) => {
-              const ItemIcon = item.icon;
-              return (
-                <div
-                  key={item.label}
-                  className="group relative overflow-hidden rounded-[20px] border border-border/60 bg-background/60 p-3.5 shadow-2xs backdrop-blur-xs transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-xs sm:rounded-[22px] sm:p-4"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">{item.label}</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="rounded-full border border-border/50 bg-background/80 px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
-                        {item.badge}
-                      </span>
-                      <div className={cn("flex h-7 w-7 items-center justify-center rounded-full transition-transform group-hover:scale-110", item.iconColor)}>
-                        <ItemIcon size={14} />
-                      </div>
-                    </div>
-                  </div>
-                  {item.custom ? (
-                    <div className="mt-2.5">{item.custom}</div>
-                  ) : (
-                    <>
-                      <div className="mt-2 text-xl font-black tracking-tight text-foreground sm:mt-2.5 sm:text-2xl">{item.value}</div>
-                      <div className="mt-1 text-[11px] leading-relaxed text-muted-foreground sm:text-xs">{item.detail}</div>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            disabled={isLoading}
+            aria-label="刷新刷单数据"
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 bg-white text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] sm:hidden"
+          >
+            <RefreshCw size={14} className={cn(isLoading && "animate-spin")} />
+          </button>
         </div>
 
-        {/* 核心工作流入口卡片 */}
-        <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2 sm:mt-5 sm:gap-3.5">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+          <Link
+            href="/brush-products"
+            className="inline-flex h-9.5 items-center justify-center gap-1.5 rounded-full border border-black/8 bg-white px-3 text-xs font-bold text-foreground transition-colors hover:border-black/15 hover:bg-black/[0.02] active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20 dark:hover:bg-white/[0.07] sm:px-4"
+          >
+            <Tags size={13.5} className="shrink-0 text-sky-500" />
+            <span className="truncate">商品池</span>
+            <span className="hidden rounded-full bg-black/[0.05] px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums text-muted-foreground dark:bg-white/[0.08] sm:inline-block">
+              {formatInt(stats.brushProductCount)}
+            </span>
+          </Link>
           <Link
             href="/brush-plans"
-            className="group relative overflow-hidden rounded-[22px] border border-border/60 bg-linear-to-br from-background/90 via-background/60 to-primary/5 p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:rounded-[26px] sm:p-5"
+            className="inline-flex h-9.5 items-center justify-center gap-1.5 rounded-full border border-black/8 bg-white px-3 text-xs font-bold text-foreground transition-colors hover:border-black/15 hover:bg-black/[0.02] active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20 dark:hover:bg-white/[0.07] sm:px-4"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-black text-foreground sm:text-base">去排今日任务</span>
-                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold text-primary">计划编排</span>
-                </div>
-                <div className="mt-1.5 text-xs text-muted-foreground sm:text-sm">按店铺安排任务，确认今天的刷单商品与节奏。</div>
-              </div>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary transition-transform group-hover:scale-110">
-                <CalendarCheck size={18} />
-              </div>
-            </div>
-            <div className="mt-4 flex items-end justify-between border-t border-border/40 pt-3">
-              <div>
-                <div className="text-xl font-black text-foreground sm:text-2xl">{stats.todayPlanItemCount}</div>
-                <div className="text-[11px] text-muted-foreground sm:text-xs">今天计划单量</div>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-4 py-1.5 text-xs font-bold text-primary transition-all group-hover:bg-primary group-hover:text-primary-foreground group-hover:shadow-md group-hover:shadow-primary/25">
-                <span>进入排单</span>
-                <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+            <CalendarCheck size={13.5} className="shrink-0 text-amber-500" />
+            <span className="truncate">安排表</span>
+            {stats.todayPlanItemCount > 0 ? (
+              <span className="hidden rounded-full bg-amber-500/12 px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums text-amber-700 dark:text-amber-300 sm:inline-block">
+                {formatInt(stats.todayPlanItemCount)}
               </span>
-            </div>
+            ) : null}
           </Link>
-
           <Link
             href="/brush-orders"
-            className="group relative overflow-hidden rounded-[22px] border border-border/60 bg-linear-to-br from-background/90 via-background/60 to-sky-500/5 p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:rounded-[26px] sm:p-5"
+            className="inline-flex h-9.5 items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-xs font-bold text-primary-foreground shadow-sm shadow-primary/20 transition-opacity hover:opacity-92 active:scale-[0.98] sm:px-4.5"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-black text-foreground sm:text-base">去录入订单</span>
-                  <span className="rounded-full bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-600 dark:text-sky-400">实付核销</span>
-                </div>
-                <div className="mt-1.5 text-xs text-muted-foreground sm:text-sm">同步实付金额、返款状态及佣金支出变化。</div>
-              </div>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-500/10 text-sky-600 transition-transform group-hover:scale-110 dark:text-sky-400">
-                <PenSquare size={18} />
-              </div>
-            </div>
-            <div className="mt-4 flex items-end justify-between border-t border-border/40 pt-3">
-              <div>
-                <div className="text-xl font-black text-foreground sm:text-2xl">{stats.todayOrderCount}</div>
-                <div className="text-[11px] text-muted-foreground sm:text-xs">今日已录单</div>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-4 py-1.5 text-xs font-bold text-sky-600 transition-all group-hover:bg-sky-600 group-hover:text-white group-hover:shadow-md group-hover:shadow-sky-500/25 dark:text-sky-400">
-                <span>开始录单</span>
-                <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </div>
+            <PenSquare size={13.5} className="shrink-0" />
+            <span className="truncate">去录单</span>
           </Link>
+
+          {/* 主看板同款系统同步胶囊 */}
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            disabled={isLoading}
+            className="hidden h-9.5 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-black/8 bg-white px-3.5 text-left transition-colors hover:border-black/15 disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20 sm:inline-flex"
+          >
+            <RefreshCw
+              size={12.5}
+              className={cn(
+                "shrink-0",
+                isLoading
+                  ? "animate-spin text-primary"
+                  : "text-emerald-500 dark:text-emerald-400"
+              )}
+            />
+            <span className="flex flex-col leading-none">
+              <span className="text-[9px] font-bold tracking-[0.08em] text-muted-foreground">
+                {isLoading ? "同步中..." : "系统同步"}
+              </span>
+              <span className="mt-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-foreground/85">
+                {lastSynced && !isLoading ? formatSyncTime(lastSynced) : "点击刷新"}
+              </span>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* 2. 全局筛选控制栏（统一驱动全页所有指标与图表） */}
+      <section className={cn(CARD_CLASS, "p-3.5 sm:px-5 sm:py-4")}>
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(320px,1.25fr)]">
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-bold tracking-[0.1em] text-muted-foreground">
+              店铺范围
+            </label>
+            <CustomSelect
+              value={selectedShop}
+              onChange={(val) => {
+                setSelectedShop(val);
+                setFocusedTrendShop(null);
+              }}
+              options={shopOptions}
+              matchTriggerWidth={false}
+              className="h-9.5 w-full"
+              triggerClassName="h-full w-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04]"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-bold tracking-[0.1em] text-muted-foreground">
+              平台范围
+            </label>
+            <CustomSelect
+              value={selectedPlatform}
+              onChange={setSelectedPlatform}
+              options={platformOptions}
+              matchTriggerWidth={false}
+              className="h-9.5 w-full"
+              triggerClassName="h-full w-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04]"
+            />
+          </div>
+          <div className="col-span-2 space-y-1.5 lg:col-span-1">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-bold tracking-[0.1em] text-muted-foreground">
+                统计周期
+              </label>
+              {dateBounds.startDate && dateBounds.endDate ? (
+                <span className="font-mono text-[10.5px] font-semibold tabular-nums text-muted-foreground">
+                  {formatAxisDate(dateBounds.startDate, dateBounds.includeYear)} ~{" "}
+                  {formatAxisDate(dateBounds.endDate, dateBounds.includeYear)}
+                  <span className="ml-1.5 font-sans font-bold text-primary">
+                    {dateBounds.spanDays} 天
+                  </span>
+                </span>
+              ) : null}
+            </div>
+            <div
+              role="group"
+              aria-label="选择统计周期"
+              className="grid h-9.5 w-full grid-cols-5 items-center rounded-full border border-black/8 bg-black/[0.025] p-0.5 dark:border-white/10 dark:bg-white/[0.04]"
+            >
+              {RANGE_OPTIONS.map((option) => {
+                const active = selectedRange === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setSelectedRange(option.value)}
+                    className={cn(
+                      "inline-flex h-8 cursor-pointer items-center justify-center rounded-full px-2 text-xs font-bold whitespace-nowrap transition-colors",
+                      active
+                        ? "bg-white text-foreground shadow-2xs dark:bg-white/14 dark:text-white"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 图表展示区 */}
-      <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(420px,0.9fr)] 2xl:grid-cols-[minmax(0,1.34fr)_minmax(460px,0.86fr)]">
-        <div className="space-y-4 sm:space-y-5">
-          {canManageBrush && (
-            <DashboardCard
-              title={selectedRange === "all" ? "全部支出走势" : `近 ${selectedRange} 天支出走势`}
-              subtitle="先选店铺，再切换最近时间范围，直接看这一段总支出的构成变化。"
-              icon={TrendingUp}
-              action={
-                isCompactView ? (
-                  <button
-                    type="button"
-                    onClick={() => setIsExpenseChartOpen((prev) => !prev)}
-                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border/70 bg-background/80 px-3.5 py-1.5 text-xs font-bold text-muted-foreground shadow-2xs transition-all hover:border-primary/30 hover:text-foreground active:scale-95"
-                  >
-                    <span>{isExpenseChartOpen ? "收起" : "展开"}</span>
-                    {isExpenseChartOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                  </button>
-                ) : (
-                  <Link
-                    href="/brush-orders"
-                    className="group inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/80 px-3.5 py-1.5 text-xs font-bold text-foreground shadow-2xs transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-95"
-                  >
-                    <span>订单明细</span>
-                    <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                )
-              }
-            >
-              {(!isCompactView || isExpenseChartOpen) && orderChartHighlights.length > 0 && (
-                <div className="mb-3 grid grid-cols-1 gap-2 sm:mb-4 md:grid-cols-3">
-                  {orderChartHighlights.map((item) => (
-                    <div
-                      key={item.label}
-                      className="rounded-[18px] border border-border/50 bg-background/50 p-3 shadow-2xs backdrop-blur-xs transition-all hover:border-border sm:rounded-[20px] sm:p-3.5"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{item.label}</span>
-                      </div>
-                      <div className="mt-1.5 text-base font-black text-foreground sm:text-lg">{item.value}</div>
-                      <div className="mt-0.5 text-[11px] leading-4 text-muted-foreground sm:text-xs">{item.hint}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {!isCompactView || isExpenseChartOpen ? (
-                <>
-                  {/* 胶囊化筛选栏 */}
-                  <div className="mb-3 rounded-[20px] border border-border/60 bg-background/50 p-2.5 shadow-2xs backdrop-blur-xs sm:mb-4 sm:rounded-[22px] sm:p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                        <div className="w-full sm:w-[136px] shrink-0">
-                          <CustomSelect
-                            options={shopOptions}
-                            value={selectedShop}
-                            onChange={setSelectedShop}
-                            triggerClassName="h-8.5 sm:h-9 rounded-full border-border/70 bg-background/90 px-3.5 text-xs sm:text-sm font-bold shadow-2xs w-full"
-                            className="w-full sm:w-[136px]"
-                          />
-                        </div>
-
-                        {/* 胶囊药丸时间分段器 */}
-                        <div className="inline-flex max-w-full items-center rounded-full border border-border/60 bg-background/60 p-0.5 shadow-2xs backdrop-blur-xs shrink-0">
-                          {[
-                            { value: "7", label: "7天" },
-                            { value: "14", label: "14天" },
-                            { value: "30", label: "30天" },
-                            { value: "all", label: "全部" },
-                          ].map((range) => (
-                            <button
-                              key={range.value}
-                              type="button"
-                              onClick={() => setSelectedRange(range.value)}
-                              className={cn(
-                                "inline-flex h-7.5 sm:h-8 items-center justify-center rounded-full px-2.5 sm:px-3 text-xs font-bold whitespace-nowrap shrink-0 transition-all active:scale-95",
-                                selectedRange === range.value
-                                  ? "bg-primary text-primary-foreground shadow-xs"
-                                  : "text-muted-foreground hover:text-foreground"
-                              )}
-                            >
-                              {range.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {(selectedShop !== "all" || selectedRange !== "14") && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedShop("all");
-                            setSelectedRange("14");
-                          }}
-                          className="inline-flex h-7.5 sm:h-8 items-center justify-center gap-1.5 rounded-full border border-border/70 bg-background/90 px-3 text-xs font-bold whitespace-nowrap shrink-0 text-muted-foreground transition-all hover:border-border hover:bg-background hover:text-foreground active:scale-95 shadow-2xs"
-                        >
-                          <RotateCcw size={12} />
-                          <span>重置</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {orderExpenseCompositionData.length > 0 ? (
-                    showCharts ? (
-                      <>
-                        {isCompactView ? (
-                          <InlineLegend
-                            compact
-                            items={[
-                              { label: "总支出", color: "#fb7185" },
-                              { label: "平台佣金", color: "#5ba7ff" },
-                              { label: "刷单佣金", color: "#f3b34c", dashed: true },
-                            ]}
-                          />
-                        ) : null}
-                        <div className={cn("h-[360px]", isCompactView && "h-[220px]")}>
-                          <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={orderExpenseCompositionData} margin={{ top: 20, right: 18, left: 8, bottom: 0 }}>
-                              <defs>
-                                <linearGradient id="expenseFill" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="0%" stopColor="#fb7185" stopOpacity={0.24} />
-                                  <stop offset="100%" stopColor="#fb7185" stopOpacity={0.02} />
-                                </linearGradient>
-                              </defs>
-                              <CartesianGrid stroke="currentColor" strokeOpacity={0.08} vertical={false} />
-                              <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "currentColor", fontSize: 12 }} />
-                              <YAxis
-                                width={56}
-                                tickLine={false}
-                                axisLine={false}
-                                tick={{ fill: "currentColor", fontSize: 12 }}
-                                tickFormatter={formatYAxisAmount}
-                              />
-                              <Tooltip
-                                contentStyle={{
-                                  borderRadius: 18,
-                                  border: "1px solid rgba(148,163,184,0.18)",
-                                  background: "rgba(15,23,42,0.92)",
-                                }}
-                                isAnimationActive={false}
-                                formatter={(value, name) => [
-                                  formatCurrency(Number(Array.isArray(value) ? value[0] ?? 0 : value ?? 0)),
-                                  name ?? "",
-                                ]}
-                              />
-                              {!isCompactView && <Legend />}
-                              <Area
-                                type="monotone"
-                                dataKey="expense"
-                                name="总支出"
-                                stroke="#fb7185"
-                                strokeWidth={2.2}
-                                fill="url(#expenseFill)"
-                                dot={{ r: 2.5, fill: "#fb7185", strokeWidth: 0 }}
-                                activeDot={{ r: 4, strokeWidth: 0, fill: "#fb7185" }}
-                              />
-                              <Line
-                                type="monotone"
-                                dataKey="platformCommission"
-                                name="平台佣金"
-                                stroke="#5ba7ff"
-                                strokeWidth={1.8}
-                                strokeDasharray="0"
-                                dot={{ r: 2.2, fill: "#5ba7ff", strokeWidth: 0 }}
-                              />
-                              <Line
-                                type="monotone"
-                                dataKey="commission"
-                                name="刷单佣金"
-                                stroke="#f3b34c"
-                                strokeWidth={1.6}
-                                strokeDasharray="6 6"
-                                dot={false}
-                              />
-                            </AreaChart>
-                          </ResponsiveContainer>
-                        </div>
-                      </>
-                    ) : (
-                      <ChartLoadingState
-                        compact={isCompactView}
-                        message={isCompactView ? "正在准备趋势图..." : "正在加载趋势图..."}
-                      />
-                    )
-                  ) : (
-                    <EmptyState message="当前筛选条件下没有订单数据，换个店铺或日期范围试试。" />
-                  )}
-                </>
-              ) : (
-                <div className="rounded-[22px] border border-dashed border-border/60 bg-muted/10 px-4 py-4 text-sm text-muted-foreground sm:rounded-[26px]">
-                  已收起趋势图，展开后再看筛选和曲线。
-                </div>
-              )}
-            </DashboardCard>
-          )}
+      {/* 非阻塞刷新错误提示 */}
+      {errorMessage ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/20 bg-rose-500/[0.06] px-4 py-2.5 text-xs text-rose-600 dark:text-rose-400">
+          <span className="inline-flex items-center gap-1.5">
+            <AlertCircle size={14} />
+            {errorMessage}（当前展示上次缓存数据）
+          </span>
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            className="cursor-pointer rounded-full border border-rose-500/30 px-2.5 py-0.5 font-bold hover:bg-rose-500/10"
+          >
+            重试
+          </button>
         </div>
+      ) : null}
 
-        {/* 分店铺走势卡片 */}
-        <DashboardCard
-          title={shopMetricConfig.title}
-          subtitle={shopMetricConfig.subtitle}
-          icon={BarChart3}
-          className="flex h-full flex-col"
-          action={
-            isCompactView ? (
-              <button
-                type="button"
-                onClick={() => setIsShopMetricChartOpen((prev) => !prev)}
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border/70 bg-background/80 px-3.5 py-1.5 text-xs font-bold text-muted-foreground shadow-2xs transition-all hover:border-primary/30 hover:text-foreground active:scale-95"
-              >
-                <span>{isShopMetricChartOpen ? "收起" : "展开"}</span>
-                {isShopMetricChartOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-              </button>
-            ) : undefined
-          }
-        >
-          {!isCompactView || isShopMetricChartOpen ? (
-            <>
-              {/* 胶囊化分店铺与指标控制栏 */}
-              <div className="mb-3 rounded-[22px] border border-border/60 bg-background/50 p-2.5 shadow-2xs backdrop-blur-xs sm:mb-4 sm:p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="w-full sm:w-auto min-w-[130px] flex-1 sm:flex-none">
-                    <CustomSelect
-                      options={[{ value: "all", label: "全部店铺" }, ...dashboardData.shops.map((shop) => ({ value: shop, label: shop }))]}
-                      value={selectedShopView}
-                      onChange={setSelectedShopView}
-                      triggerClassName="h-9 rounded-full border-border/70 bg-background/90 px-3.5 text-xs sm:text-sm font-bold shadow-2xs w-full sm:w-[150px]"
-                      className="w-full sm:w-[150px]"
-                    />
-                  </div>
+      <div
+        className={cn(
+          "space-y-4 sm:space-y-5 transition-opacity duration-200",
+          isLoading && "opacity-65"
+        )}
+      >
+        {/* 3. 旗舰「资金概况」Hero 卡片（对标主看板经营概况） */}
+        <section className={cn(CARD_CLASS, "relative p-3.5 sm:p-5 lg:p-6")}>
+          {/* 克制顶部双角环境微光晕 */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-clip rounded-[inherit]"
+          >
+            <div className="absolute -left-16 -top-16 h-52 w-72 rounded-full bg-rose-500/[0.055] blur-3xl dark:bg-rose-500/[0.10]" />
+            <div className="absolute -right-20 -top-20 h-52 w-60 rounded-full bg-sky-500/[0.045] blur-3xl dark:bg-sky-400/[0.08]" />
+          </div>
 
-                  {/* 胶囊药丸指标选择器 */}
-                  <div className="inline-flex max-w-full items-center overflow-x-auto rounded-full border border-border/60 bg-background/60 p-0.5 shadow-2xs backdrop-blur-xs shrink-0">
-                    {shopMetricOptions.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => setSelectedShopMetric(option.value)}
-                        className={cn(
-                          "inline-flex h-8 items-center justify-center rounded-full px-3 sm:px-3.5 text-xs font-bold whitespace-nowrap shrink-0 transition-all active:scale-95",
-                          selectedShopMetric === option.value
-                            ? "bg-primary text-primary-foreground shadow-xs"
-                            : "text-muted-foreground hover:text-foreground"
-                        )}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
+          {/* 顶栏标题 + 单一核心状态提示（严格单行不堆叠） */}
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-md bg-rose-500/12 text-rose-600 dark:text-rose-400">
+                <Wallet className="h-3.5 w-3.5" />
+              </span>
+              <span className="shrink-0 whitespace-nowrap text-[11px] font-black tracking-[0.14em] text-muted-foreground">
+                资金概况
+              </span>
+              <span className="hidden truncate rounded-full bg-black/[0.035] px-2.5 py-0.5 text-[10.5px] font-semibold text-muted-foreground dark:bg-white/[0.055] sm:inline-block">
+                {contextLabel}
+              </span>
+            </div>
+
+            <div className="shrink-0">
+              {isTodayCompleted ? (
+                <Link
+                  href="/brush-plans"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 transition-colors hover:bg-emerald-500/18 dark:text-emerald-400"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  今日已达标
+                </Link>
+              ) : (
+                <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] tabular-nums text-muted-foreground">
+                  <span className="font-sans text-[10.5px]">单均</span>
+                  <strong className="font-bold text-foreground">
+                    {formatMoney(expenseSummary.avgPerOrder)}
+                  </strong>
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* 主行：左侧周期总支出 Hero + 右侧资金流水三要素通透面板 */}
+          <div className="relative z-10 mt-3.5 grid gap-3.5 sm:mt-4 lg:grid-cols-[minmax(300px,auto)_minmax(0,1fr)] lg:items-center lg:gap-6">
+            {/* 左侧超大主数字 */}
+            <div className="min-w-0 lg:min-w-[320px] lg:border-r lg:border-black/6 lg:pr-6 dark:lg:border-white/8">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium text-muted-foreground/85">
+                {selectedShop !== "all" || selectedPlatform !== "all" ? (
+                  <span className="font-semibold text-foreground/75 sm:hidden">
+                    {[
+                      selectedShop !== "all" ? selectedShop : null,
+                      selectedPlatform !== "all" ? selectedPlatform : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}{" "}
+                    ·
+                  </span>
+                ) : null}
+                <span>{selectedRange === "all" ? "历史累计综合支出" : `${rangeLabel}综合支出`}</span>
+                {activeDaysCount > 0 ? (
+                  <span className="font-mono text-[10.5px] tabular-nums text-muted-foreground/65">
+                    · {activeDaysCount}天有单
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="mt-1.5 flex items-baseline font-mono tabular-nums">
+                <span
+                  className={cn(
+                    "mr-1 text-xl font-bold sm:text-2xl",
+                    expenseSummary.total > 0
+                      ? "text-rose-500 dark:text-rose-400"
+                      : expenseSummary.total < 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-muted-foreground/70"
+                  )}
+                >
+                  {expenseSummary.total > 0 ? "-¥" : expenseSummary.total < 0 ? "+¥" : "¥"}
+                </span>
+                <h2
+                  className={cn(
+                    "text-[36px] leading-none font-black tracking-[-0.03em] sm:text-[42px] lg:text-[46px]",
+                    expenseSummary.total > 0
+                      ? "text-rose-600 dark:text-rose-400"
+                      : expenseSummary.total < 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-foreground"
+                  )}
+                >
+                  {heroExpenseParts.intPart}
+                </h2>
+                <span
+                  className={cn(
+                    "text-xl font-bold sm:text-2xl",
+                    expenseSummary.total > 0
+                      ? "text-rose-500/70 dark:text-rose-400/70"
+                      : "text-muted-foreground/60"
+                  )}
+                >
+                  .{heroExpenseParts.decPart}
+                </span>
+              </div>
+
+              {/* 轻量行内副指标带（仅保留 1 颗无框微底主标，消除胶囊扎堆） */}
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] tabular-nums">
+                <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 font-bold text-rose-600 dark:text-rose-400">
+                  <span className="font-sans text-[10px] font-medium opacity-85">损耗</span>
+                  {expenseSummary.lossRate.toFixed(1)}%
+                </span>
+
+                {expenseMomPct !== null ? (
+                  <span
+                    title={`上个等长周期支出 ${formatExpense(previousPeriodSummary.expense)}`}
+                    className={cn(
+                      "inline-flex items-center gap-0.5 font-bold",
+                      expenseMomPct <= 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-rose-600 dark:text-rose-400"
+                    )}
+                  >
+                    {expenseMomPct <= 0 ? (
+                      <ArrowDownRight size={12} />
+                    ) : (
+                      <ArrowUpRight size={12} />
+                    )}
+                    <span className="font-sans text-[10px] font-medium opacity-80">环比</span>
+                    {Math.abs(expenseMomPct).toFixed(1)}%
+                  </span>
+                ) : null}
+
+                <span aria-hidden="true" className="text-muted-foreground/25">
+                  |
+                </span>
+
+                <span className="inline-flex items-center gap-1 text-muted-foreground">
+                  <span className="font-sans text-[10.5px]">日均</span>
+                  <strong className="font-bold text-foreground">
+                    {formatMoney(expenseSummary.avg)}
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            {/* 右侧：资金流水三要素通透渐变面板 */}
+            <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-black/6 bg-gradient-to-b from-black/[0.015] to-black/[0.03] p-2.5 dark:border-white/8 dark:from-white/[0.028] dark:to-white/[0.01] sm:gap-4 sm:p-4 lg:px-5 lg:py-4">
+              {/* 刷单实付 */}
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground sm:text-[11px]">
+                  <span className="truncate whitespace-nowrap">刷单实付</span>
+                  <span className="hidden shrink-0 rounded-md bg-sky-500/12 px-1.5 py-px font-mono text-[9px] leading-tight font-bold text-sky-700 sm:inline-flex dark:text-sky-300">
+                    {formatInt(orderSummary.total)}单
+                  </span>
+                </div>
+                <div className="mt-1.5 truncate font-mono text-[13px] leading-tight font-black tracking-tight text-foreground tabular-nums sm:text-xl lg:text-[22px]">
+                  {formatMoney(expenseSummary.paymentTotal)}
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-black/6 dark:bg-white/8"
+                >
+                  <div
+                    className={cn(
+                      "h-full rounded-full bg-sky-500/75 transition-[width] duration-300",
+                      expenseSummary.paymentTotal > 0 ? "w-full" : "w-0"
+                    )}
+                  />
+                </div>
+                <div className="mt-1.5 truncate font-mono text-[9.5px] tabular-nums text-muted-foreground/80 sm:text-[10.5px]">
+                  <span className="font-sans">
+                    日均<span className="hidden sm:inline">流水</span>
+                  </span>{" "}
+                  {formatMoney(expenseSummary.avgPayment)}
                 </div>
               </div>
 
-              {canManageBrush ? (
-                shopMetricConfig.data.length > 0 ? (
-                  showCharts ? (
+              {/* 平台回款 */}
+              <div className="min-w-0 border-l border-black/6 pl-2 dark:border-white/7 sm:pl-4">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground sm:text-[11px]">
+                  <span className="truncate whitespace-nowrap">平台回款</span>
+                  {expenseSummary.paymentTotal > 0 ? (
+                    <span className="hidden shrink-0 rounded-md bg-emerald-500/12 px-1.5 py-px font-mono text-[9px] leading-tight font-bold text-emerald-700 sm:inline-flex dark:text-emerald-400">
+                      {expenseSummary.recoveryRate.toFixed(1)}%
+                    </span>
+                  ) : null}
+                </div>
+                <div className="mt-1.5 truncate font-mono text-[13px] leading-tight font-black tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400 sm:text-xl lg:text-[22px]">
+                  {formatMoney(expenseSummary.receivedTotal)}
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-black/6 dark:bg-white/8"
+                >
+                  <div
+                    className="h-full rounded-full bg-emerald-500/75 transition-[width] duration-300"
+                    style={{
+                      width: `${Math.min(100, Math.max(0, expenseSummary.recoveryRate))}%`,
+                    }}
+                  />
+                </div>
+                <div className="mt-1.5 truncate font-mono text-[9.5px] tabular-nums text-muted-foreground/80 sm:text-[10.5px]">
+                  <span className="font-sans">
+                    差额<span className="hidden sm:inline">扣点</span>
+                  </span>{" "}
+                  {formatMoney(expenseSummary.diffTotal)}
+                </div>
+              </div>
+
+              {/* 佣金 + 差额 */}
+              <div className="min-w-0 border-l border-black/6 pl-2 dark:border-white/7 sm:pl-4">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground sm:text-[11px]">
+                  <span className="truncate whitespace-nowrap">刷单佣金</span>
+                  {costStructure.hasData ? (
+                    <span className="hidden shrink-0 rounded-md bg-amber-500/12 px-1.5 py-px font-mono text-[9px] leading-tight font-bold text-amber-700 sm:inline-flex dark:text-amber-300">
+                      {costStructure.commPct.toFixed(0)}%
+                    </span>
+                  ) : null}
+                </div>
+                <div className="mt-1.5 truncate font-mono text-[13px] leading-tight font-black tracking-tight text-amber-600 tabular-nums dark:text-amber-400 sm:text-xl lg:text-[22px]">
+                  {formatMoney(expenseSummary.commissionTotal)}
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-black/6 dark:bg-white/8"
+                >
+                  <div
+                    className="h-full rounded-full bg-amber-500/80 transition-[width] duration-300"
+                    style={{ width: `${Math.min(100, costStructure.commPct)}%` }}
+                  />
+                </div>
+                <div className="mt-1.5 truncate font-mono text-[9.5px] tabular-nums text-muted-foreground/80 sm:text-[10.5px]">
+                  <span className="font-sans">
+                    单均<span className="hidden sm:inline">佣金</span>
+                  </span>{" "}
+                  {formatMoney(
+                    orderSummary.total > 0
+                      ? expenseSummary.commissionTotal / orderSummary.total
+                      : 0
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 底部 4 项轻量分层拆解微栏（今日执行 / 今日支出 / 本月累计 / 商品池） */}
+          <div className="relative z-10 mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3 lg:grid-cols-4">
+            {/* 今日进度 */}
+            <Link
+              href="/brush-plans"
+              className={cn(
+                SUB_CARD_CLASS,
+                "group hover:border-sky-500/25 dark:hover:border-sky-400/25"
+              )}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-bold text-muted-foreground">
+                  <span className="size-1.5 shrink-0 rounded-full bg-sky-500" />
+                  今日进度
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap font-mono text-[10px] font-bold tabular-nums">
+                  {stats.todayPlanItemCount > 0 ? (
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-px",
+                        isTodayCompleted
+                          ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                          : "bg-sky-500/12 text-sky-700 dark:text-sky-300"
+                      )}
+                    >
+                      {todayProgressPct}%
+                    </span>
+                  ) : todayVsYesterdayOrders !== 0 ? (
+                    <span className="text-muted-foreground/80">
+                      较昨{" "}
+                      {todayVsYesterdayOrders > 0
+                        ? `+${todayVsYesterdayOrders}`
+                        : todayVsYesterdayOrders}
+                    </span>
+                  ) : null}
+                  <ArrowUpRight
+                    size={11}
+                    className="hidden text-muted-foreground opacity-0 transition-opacity group-hover:opacity-75 sm:inline"
+                  />
+                </span>
+              </div>
+              <div className="mt-2 flex items-baseline gap-1 font-mono tabular-nums">
+                <span className="text-[19px] leading-none font-black text-foreground sm:text-xl">
+                  {formatInt(stats.todayOrderCount)}
+                </span>
+                {stats.todayPlanItemCount > 0 ? (
+                  <span className="text-xs font-bold text-muted-foreground/75">
+                    / {formatInt(stats.todayPlanItemCount)}
+                  </span>
+                ) : null}
+                <span className="font-sans text-[11px] font-semibold text-muted-foreground">
+                  单
+                </span>
+              </div>
+              <div className="mt-2.5 h-[3px] w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-[width] duration-300",
+                    isTodayCompleted ? "bg-emerald-500" : "bg-sky-500"
+                  )}
+                  style={{ width: `${todayProgressPct}%` }}
+                />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] leading-tight text-muted-foreground/80 sm:text-[10.5px]">
+                {stats.todayPlanItemCount > 0 ? (
+                  <>
+                    <span className="whitespace-nowrap">
+                      <span className="hidden sm:inline">覆盖 </span>
+                      {stats.todayShopCount} 店
+                    </span>
+                    {stats.todayPlanDoneCount > 0 ? (
+                      <>
+                        <span className="opacity-35">·</span>
+                        <span className="whitespace-nowrap">
+                          已勾 {formatInt(stats.todayPlanDoneCount)} 单
+                        </span>
+                      </>
+                    ) : null}
+                  </>
+                ) : stats.yesterdayOrderCount > 0 ? (
+                  <span>昨日录单 {formatInt(stats.yesterdayOrderCount)} 笔</span>
+                ) : (
+                  <span>今日暂未安排计划</span>
+                )}
+              </div>
+            </Link>
+
+            {/* 今日支出 */}
+            <Link
+              href="/brush-orders"
+              className={cn(
+                SUB_CARD_CLASS,
+                "group hover:border-rose-500/25 dark:hover:border-rose-400/25"
+              )}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-bold text-muted-foreground">
+                  <span className="size-1.5 shrink-0 rounded-full bg-rose-500" />
+                  今日支出
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap font-mono text-[10px] font-semibold tabular-nums text-muted-foreground/80">
+                  {stats.todayOrderCount > 0 ? (
                     <>
-                      {isCompactView ? (
-                        <InlineLegend
-                          compact
-                          items={shopMetricConfig.shops.map((shop, index) => ({
-                            label: shop,
-                            color: PLATFORM_COLORS[index % PLATFORM_COLORS.length],
-                          }))}
-                        />
-                      ) : null}
-                      <div className={cn("mt-2 h-[360px] w-full xl:h-[440px]", isCompactView && "h-[220px]")}>
-                        <ResponsiveContainer width="100%" height="100%">
-                          <LineChart data={shopMetricConfig.data} margin={{ top: 14, right: 20, left: 8, bottom: 0 }}>
-                            <CartesianGrid stroke="currentColor" strokeOpacity={0.08} vertical={false} />
-                            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "currentColor", fontSize: 12 }} />
-                            <YAxis
-                              width={shopMetricConfig.yAxisWidth}
-                              tickLine={false}
-                              axisLine={false}
-                              allowDecimals={selectedShopMetric !== "count"}
-                              tick={{ fill: "currentColor", fontSize: 12 }}
-                              tickFormatter={selectedShopMetric === "count" ? undefined : formatYAxisAmount}
-                            />
-                            <Tooltip
-                              contentStyle={{
-                                borderRadius: 18,
-                                border: "1px solid rgba(148,163,184,0.18)",
-                                background: "rgba(15,23,42,0.92)",
-                              }}
-                              isAnimationActive={false}
-                              formatter={(value, name) => [shopMetricConfig.formatter(Number(Array.isArray(value) ? value[0] ?? 0 : value ?? 0)), name ?? shopMetricConfig.tooltipName]}
-                            />
-                            {!isCompactView && <Legend />}
-                            {shopMetricConfig.shops.map((shop, index) => (
-                              <Line
-                                key={`${selectedShopMetric}-${shop}`}
-                                type="monotone"
-                                dataKey={shop}
-                                name={shop}
-                                stroke={PLATFORM_COLORS[index % PLATFORM_COLORS.length]}
-                                strokeWidth={2}
-                                dot={{ r: 2.5, fill: PLATFORM_COLORS[index % PLATFORM_COLORS.length], strokeWidth: 0 }}
-                                activeDot={{ r: 4, strokeWidth: 0, fill: PLATFORM_COLORS[index % PLATFORM_COLORS.length] }}
-                              />
-                            ))}
-                          </LineChart>
-                        </ResponsiveContainer>
-                      </div>
+                      <span className="sm:hidden">
+                        ¥{(stats.todayExpense / stats.todayOrderCount).toFixed(1)}/单
+                      </span>
+                      <span className="hidden sm:inline">
+                        单均 {formatMoney(stats.todayExpense / stats.todayOrderCount)}
+                      </span>
                     </>
                   ) : (
-                    <ChartLoadingState compact={isCompactView} message={shopMetricConfig.loading} />
-                  )
-                ) : (
-                  <EmptyState message={shopMetricConfig.empty} />
-                )
+                    "今日"
+                  )}
+                  <ArrowUpRight
+                    size={11}
+                    className="hidden opacity-0 transition-opacity group-hover:opacity-75 sm:inline"
+                  />
+                </span>
+              </div>
+              <div
+                className={cn(
+                  "mt-2 truncate font-mono text-[19px] leading-none font-black tabular-nums sm:text-xl",
+                  stats.todayExpense > 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-foreground"
+                )}
+              >
+                {formatExpense(stats.todayExpense)}
+              </div>
+              {/* 移动端分两行清晰展示，避免截断；sm+ 恢复单行 */}
+              <div className="mt-2 space-y-0.5 font-mono text-[10px] leading-tight tabular-nums text-muted-foreground/85 sm:hidden">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-sans text-muted-foreground/75">差额</span>
+                  <span>{formatMoney(todayDiff)}</span>
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-sans text-muted-foreground/75">佣金</span>
+                  <span>{formatMoney(stats.todayCommission)}</span>
+                </div>
+              </div>
+              <div className="mt-2 hidden truncate font-mono text-[10.5px] tabular-nums text-muted-foreground/85 sm:block">
+                <span className="font-sans">差额</span> {formatMoney(todayDiff)}{" "}
+                <span className="opacity-40">·</span>{" "}
+                <span className="font-sans">佣金</span> {formatMoney(stats.todayCommission)}
+              </div>
+              <div className="mt-1 hidden truncate font-mono text-[10px] tabular-nums text-muted-foreground/65 sm:block">
+                {stats.yesterdayExpense > 0
+                  ? `昨日 ${formatExpense(stats.yesterdayExpense)}`
+                  : `实付 ${formatMoney(stats.todayPayment)}`}
+              </div>
+            </Link>
+
+            {/* 本月累计 */}
+            <Link
+              href="/brush-orders"
+              className={cn(
+                SUB_CARD_CLASS,
+                "group hover:border-amber-500/25 dark:hover:border-amber-400/25"
+              )}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-bold text-muted-foreground">
+                  <span className="size-1.5 shrink-0 rounded-full bg-amber-500" />
+                  本月累计
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap font-mono text-[10px] font-semibold tabular-nums text-muted-foreground/80">
+                  {formatInt(stats.monthOrderCount)} 单
+                  <ArrowUpRight
+                    size={11}
+                    className="hidden opacity-0 transition-opacity group-hover:opacity-75 sm:inline"
+                  />
+                </span>
+              </div>
+              <div className="mt-2 truncate font-mono text-[19px] leading-none font-black tabular-nums text-foreground sm:text-xl">
+                {formatExpense(stats.monthExpense)}
+              </div>
+              <div className="mt-2.5 h-[3px] w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
+                <div
+                  className="h-full rounded-full bg-amber-500/80"
+                  style={{ width: `${monthExpenseShare}%` }}
+                />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 font-mono text-[10px] leading-tight tabular-nums text-muted-foreground/80 sm:hidden">
+                <span className="font-sans text-muted-foreground/75">
+                  累计 {formatInt(stats.orderCount)}单
+                </span>
+                <span>{formatExpense(stats.expense)}</span>
+              </div>
+              <div className="mt-1.5 hidden truncate font-mono text-[10.5px] tabular-nums text-muted-foreground/80 sm:block">
+                <span className="font-sans">历史总计</span> {formatInt(stats.orderCount)} 单 ·{" "}
+                {formatExpense(stats.expense)}
+              </div>
+            </Link>
+
+            {/* 刷单商品池 */}
+            <Link
+              href="/brush-products"
+              className={cn(
+                SUB_CARD_CLASS,
+                "group hover:border-emerald-500/25 dark:hover:border-emerald-400/25"
+              )}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-bold text-muted-foreground">
+                  <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
+                  商品池
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap font-mono text-[10px] font-semibold tabular-nums text-muted-foreground/80">
+                  {productByShop.length > 0 ? `${productByShop.length} 店` : "管理"}
+                  <ArrowUpRight
+                    size={11}
+                    className="hidden opacity-0 transition-opacity group-hover:opacity-75 sm:inline"
+                  />
+                </span>
+              </div>
+              <div className="mt-2 flex items-baseline gap-1 font-mono tabular-nums">
+                <span className="text-[19px] leading-none font-black text-foreground sm:text-xl">
+                  {formatInt(stats.brushProductCount)}
+                </span>
+                <span className="font-sans text-[11px] font-semibold text-muted-foreground">
+                  件
+                </span>
+              </div>
+              {visibleProductShops.length > 0 ? (
+                <div className="mt-2 flex flex-wrap items-center gap-1">
+                  {visibleProductShops.map((shop) => (
+                    <span
+                      key={shop.shopName}
+                      className="inline-flex max-w-full items-center gap-1 rounded-full bg-black/[0.045] px-1.5 py-px text-[10px] font-medium text-foreground/80 dark:bg-white/[0.065]"
+                    >
+                      <span className="max-w-[58px] truncate">{shop.shopName}</span>
+                      <span className="font-mono text-[9.5px] font-bold tabular-nums text-muted-foreground">
+                        {shop.count}
+                      </span>
+                    </span>
+                  ))}
+                  {extraProductShops > 0 ? (
+                    <span className="rounded-full bg-black/[0.045] px-1.5 py-px font-mono text-[9.5px] font-semibold text-muted-foreground dark:bg-white/[0.065]">
+                      +{extraProductShops}
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="mt-2 text-[10.5px] text-muted-foreground/80">在池可用刷单商品</div>
+              )}
+            </Link>
+          </div>
+
+          {/* 今日各店执行细条（仅今日有排单或录单时展示，点击可联动聚焦店铺） */}
+          {todayShopProgress.length > 0 ? (
+            <div className="relative z-10 mt-3.5 border-t border-black/[0.055] pt-3 dark:border-white/[0.065]">
+              <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-bold text-muted-foreground">今日分店执行进度</span>
+                <span className="text-[10.5px] text-muted-foreground/70">点击店铺联动筛选</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {todayShopProgress.map((item) => {
+                  const pct =
+                    item.planned > 0
+                      ? Math.min(100, Math.round((item.recorded / item.planned) * 100))
+                      : item.recorded > 0
+                        ? 100
+                        : 0;
+                  const done = item.planned > 0 && item.recorded >= item.planned;
+                  const isSelected = selectedShop === item.shopName;
+                  return (
+                    <button
+                      key={item.shopName}
+                      type="button"
+                      onClick={() => handleToggleShop(item.shopName)}
+                      className={cn(
+                        "cursor-pointer rounded-xl border px-3 py-2 text-left transition-colors",
+                        isSelected
+                          ? "border-black/15 bg-black/[0.055] dark:border-white/20 dark:bg-white/[0.09]"
+                          : "border-black/[0.05] bg-white/70 hover:bg-black/[0.025] dark:border-white/[0.06] dark:bg-white/[0.025] dark:hover:bg-white/[0.055]"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                        <span className="min-w-0 truncate font-bold text-foreground">
+                          {item.shopName}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-foreground/85">
+                          {item.planned > 0
+                            ? `${formatInt(item.recorded)}/${formatInt(item.planned)}单`
+                            : `${formatInt(item.recorded)}单`}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
+                          <div
+                            className={cn(
+                              "h-full rounded-full",
+                              done
+                                ? "bg-emerald-500"
+                                : item.recorded > 0
+                                  ? "bg-sky-500"
+                                  : "bg-amber-500/50"
+                            )}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span
+                          className={cn(
+                            "shrink-0 font-mono text-[10px] font-semibold tabular-nums",
+                            item.expense > 0
+                              ? "text-rose-600 dark:text-rose-400"
+                              : "text-muted-foreground/70"
+                          )}
+                        >
+                          {item.recorded > 0 ? formatExpense(item.expense) : "待录"}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+        {/* 4. 全宽双轴极光趋势图：支出与单量趋势 */}
+        <section className={cn(CARD_CLASS, "min-w-0 p-3.5 sm:p-5 lg:p-6")}>
+          <div className="mb-3 flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:bg-rose-400/12 dark:text-rose-400">
+                <TrendingUp size={16} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate text-base font-black tracking-tight text-foreground sm:text-lg">
+                  支出与单量趋势
+                </h2>
+                <p className="truncate text-[11px] text-muted-foreground">
+                  <span className="hidden sm:inline">每日支出曲线与刷单量对比 · </span>
+                  {contextLabel}
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/brush-orders"
+              className="group inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-black/8 bg-white px-3 text-[11px] font-bold text-muted-foreground transition-colors hover:border-black/15 hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20 sm:text-[11.5px]"
+            >
+              <span className="hidden sm:inline">订单</span>
+              <span>明细</span>
+              <ArrowRight
+                size={12}
+                className="transition-transform group-hover:translate-x-0.5"
+              />
+            </Link>
+          </div>
+
+          {/* 双指标摘要带 + 构成线开关 */}
+          {trendPoints.length > 0 ? (
+            <div className="mb-2.5 flex flex-col gap-2 border-b border-black/[0.045] pb-3 text-[11px] text-muted-foreground dark:border-white/[0.055] lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-5 lg:gap-y-1.5 lg:pb-2.5">
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:justify-start">
+                  <div className="flex items-baseline gap-2">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="h-[2.5px] w-3 shrink-0 rounded-full bg-rose-500"
+                      />
+                      <span className="text-[10.5px] text-muted-foreground/80">支出</span>
+                      <strong
+                        className={cn(
+                          "font-mono text-sm font-black tracking-tight tabular-nums sm:tracking-normal",
+                          expenseSummary.total > 0
+                            ? "text-rose-600 dark:text-rose-400"
+                            : expenseSummary.total < 0
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-foreground"
+                        )}
+                      >
+                        {formatExpense(expenseSummary.total)}
+                      </strong>
+                    </span>
+                    <span aria-hidden="true" className="text-muted-foreground/25">
+                      |
+                    </span>
+                    <span className="font-mono text-[10.5px] tabular-nums">
+                      <span className="font-sans text-muted-foreground/80">日均</span>{" "}
+                      <strong className="font-bold text-foreground/90">
+                        {formatMoney(expenseSummary.avg)}
+                      </strong>
+                    </span>
+                  </div>
+                  {expenseSummary.max > 0 ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500/8 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                      <span className="size-1.5 rounded-full bg-rose-500" />
+                      峰 {formatMoney(expenseSummary.max)}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowDiffLine((v) => !v)}
+                    aria-pressed={showDiffLine}
+                    title="点击叠加或隐藏平台差额曲线"
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums transition-colors",
+                      showDiffLine
+                        ? "bg-teal-500/14 text-teal-700 ring-1 ring-inset ring-teal-500/30 dark:text-teal-300"
+                        : "bg-black/[0.03] text-muted-foreground hover:text-foreground dark:bg-white/[0.045]"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "h-[2px] w-2.5 rounded-full bg-teal-500",
+                        !showDiffLine && "opacity-45"
+                      )}
+                    />
+                    <span className="font-sans">差额</span>
+                    <span>{formatMoney(expenseSummary.diffTotal)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCommissionLine((v) => !v)}
+                    aria-pressed={showCommissionLine}
+                    title="点击叠加或隐藏刷单佣金虚线"
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums transition-colors",
+                      showCommissionLine
+                        ? "bg-amber-500/14 text-amber-700 ring-1 ring-inset ring-amber-500/30 dark:text-amber-300"
+                        : "bg-black/[0.03] text-muted-foreground hover:text-foreground dark:bg-white/[0.045]"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "h-[2px] w-2.5 rounded-full",
+                        !showCommissionLine && "opacity-45"
+                      )}
+                      style={{
+                        backgroundImage:
+                          "repeating-linear-gradient(to right, #f59e0b 0 4px, transparent 4px 6px)",
+                      }}
+                    />
+                    <span className="font-sans">佣金</span>
+                    <span>{formatMoney(expenseSummary.commissionTotal)}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-t border-black/[0.04] pt-2 dark:border-white/[0.045] lg:border-t-0 lg:pt-0">
+                <div className="flex items-baseline gap-2.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-1.5 shrink-0 rounded-[1.5px] bg-sky-500/75 dark:bg-sky-400/75"
+                    />
+                    <span className="text-[10.5px] text-muted-foreground/80">单量</span>
+                    <strong className="font-mono text-sm font-black tabular-nums text-sky-600 dark:text-sky-400">
+                      {formatInt(orderSummary.total)}
+                      <span className="ml-0.5 font-sans text-[10px] font-semibold text-muted-foreground">
+                        单
+                      </span>
+                    </strong>
+                  </span>
+                  <span aria-hidden="true" className="text-muted-foreground/25">
+                    |
+                  </span>
+                  <span className="font-mono text-[10.5px] tabular-nums">
+                    <span className="font-sans text-muted-foreground/80">日均</span>{" "}
+                    <strong className="font-bold text-foreground">
+                      {orderSummary.avg.toFixed(1)}
+                    </strong>{" "}
+                    <span className="font-sans text-[10px] text-muted-foreground">单</span>
+                  </span>
+                </div>
+                {orderSummary.max > 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-sky-700 dark:text-sky-300">
+                    <span className="size-1.5 rounded-full bg-sky-500" />
+                    峰 {formatInt(orderSummary.max)} 单
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {trendPoints.length === 0 ? (
+            <div className="flex h-64 flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-black/10 px-4 text-center text-xs text-muted-foreground dark:border-white/10 sm:h-76">
+              <p>
+                {allRows.length === 0
+                  ? "还没有刷单订单记录，录入第一笔订单后这里会自动生成趋势图。"
+                  : `${rangeLabel}在当前筛选条件下暂无刷单记录`}
+              </p>
+              {allRows.length > 0 && selectedRange !== "all" ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedRange("all")}
+                  className="cursor-pointer rounded-full border border-black/10 bg-white px-3.5 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] dark:border-white/12 dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+                >
+                  查看全部历史
+                </button>
               ) : null}
-            </>
+              {allRows.length === 0 ? (
+                <Link
+                  href="/brush-orders"
+                  className="rounded-full bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground"
+                >
+                  前往录单
+                </Link>
+              ) : null}
+            </div>
           ) : (
-            <div className="rounded-[22px] border border-dashed border-border/60 bg-muted/10 px-4 py-4 text-sm text-muted-foreground sm:rounded-[26px]">
-              {shopMetricConfig.collapsed}
+            <div className="h-68 w-full sm:h-82 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:transition-none! [&_*:focus]:outline-none">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart
+                  accessibilityLayer={false}
+                  data={trendPoints}
+                  margin={{ top: 24, right: 4, left: 0, bottom: 2 }}
+                  barCategoryGap="24%"
+                >
+                  <defs>
+                    <linearGradient id={expenseStrokeId} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#fb7185" stopOpacity={1} />
+                      <stop offset="100%" stopColor="#f43f5e" stopOpacity={1} />
+                    </linearGradient>
+                    <linearGradient id={expenseFillId} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#f43f5e" stopOpacity={0.27} />
+                      <stop offset="52%" stopColor="#f43f5e" stopOpacity={0.11} />
+                      <stop offset="86%" stopColor="#f43f5e" stopOpacity={0.03} />
+                      <stop offset="100%" stopColor="#f43f5e" stopOpacity={0.005} />
+                    </linearGradient>
+                    <linearGradient id={barFillId} x1="0" y1="0" x2="0" y2="1">
+                      <stop
+                        offset="0%"
+                        stopColor="#0ea5e9"
+                        stopOpacity={trendPoints.length > 90 ? 0.3 : 0.22}
+                      />
+                      <stop offset="68%" stopColor="#0ea5e9" stopOpacity={0.075} />
+                      <stop offset="100%" stopColor="#0ea5e9" stopOpacity={0.008} />
+                    </linearGradient>
+                    <filter id={expenseGlowId} x="-8%" y="-60%" width="116%" height="220%">
+                      <feDropShadow
+                        dx="0"
+                        dy="4"
+                        stdDeviation="3.5"
+                        floodColor="#f43f5e"
+                        floodOpacity="0.26"
+                      />
+                    </filter>
+                  </defs>
+                  <CartesianGrid
+                    vertical={false}
+                    strokeDasharray="2 5"
+                    stroke="rgba(148,163,184,0.16)"
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tickLine={false}
+                    axisLine={false}
+                    minTickGap={28}
+                    tickMargin={10}
+                    tick={{
+                      fill: "var(--muted-foreground)",
+                      fillOpacity: 0.72,
+                      fontSize: 10.5,
+                      fontFamily: "var(--font-mono)",
+                    }}
+                  />
+                  <YAxis
+                    yAxisId="expense"
+                    tickLine={false}
+                    axisLine={false}
+                    width={48}
+                    tickMargin={6}
+                    tickFormatter={formatCompactCurrencyTick}
+                    tick={{
+                      fill: "var(--muted-foreground)",
+                      fillOpacity: 0.74,
+                      fontSize: 10.5,
+                      fontFamily: "var(--font-mono)",
+                    }}
+                  />
+                  <YAxis
+                    yAxisId="count"
+                    orientation="right"
+                    tickLine={false}
+                    axisLine={false}
+                    width={40}
+                    tickMargin={6}
+                    allowDecimals={false}
+                    domain={[0, (dataMax: number) => Math.max(4, Math.ceil(dataMax * 1.45))]}
+                    tickFormatter={formatCompactOrderTick}
+                    tick={{
+                      fill: "var(--muted-foreground)",
+                      fillOpacity: 0.56,
+                      fontSize: 10,
+                      fontFamily: "var(--font-mono)",
+                    }}
+                  />
+                  {expenseSummary.hasNegative ? (
+                    <ReferenceLine
+                      yAxisId="expense"
+                      y={0}
+                      stroke="rgba(148,163,184,0.34)"
+                      strokeWidth={1}
+                    />
+                  ) : null}
+                  {trendPoints.length >= 2 && expenseSummary.hasVariance ? (
+                    <ReferenceLine
+                      yAxisId="expense"
+                      y={expenseSummary.avg}
+                      stroke="rgba(244,63,94,0.28)"
+                      strokeDasharray="4 4"
+                      strokeWidth={1}
+                    />
+                  ) : null}
+                  <Tooltip
+                    isAnimationActive={false}
+                    animationDuration={0}
+                    cursor={{
+                      stroke: "rgba(148,163,184,0.38)",
+                      strokeWidth: 1,
+                      strokeDasharray: "3 4",
+                    }}
+                    allowEscapeViewBox={{ x: true, y: true }}
+                    wrapperStyle={{
+                      zIndex: 1000,
+                      outline: "none",
+                      pointerEvents: "none",
+                      transition: "none",
+                    }}
+                    content={<BrushTrendTooltip showShopBreakdown={selectedShop === "all"} />}
+                  />
+                  <Bar
+                    yAxisId="count"
+                    dataKey="count"
+                    name="刷单量"
+                    isAnimationActive={false}
+                    maxBarSize={26}
+                    fill={`url(#${barFillId})`}
+                    radius={useCustomBarShape ? undefined : [1.5, 1.5, 0, 0]}
+                    shape={
+                      useCustomBarShape
+                        ? (barProps: {
+                            x?: number;
+                            y?: number;
+                            width?: number;
+                            height?: number;
+                          }) => (
+                            <MistBarShape
+                              x={barProps.x}
+                              y={barProps.y}
+                              width={barProps.width}
+                              height={barProps.height}
+                              fillId={barFillId}
+                              capColor="#38bdf8"
+                            />
+                          )
+                        : undefined
+                    }
+                  />
+                  <Area
+                    yAxisId="expense"
+                    type="monotone"
+                    dataKey="expense"
+                    name="总支出"
+                    isAnimationActive={false}
+                    stroke={expenseSummary.hasVariance ? `url(#${expenseStrokeId})` : "#f43f5e"}
+                    fill={`url(#${expenseFillId})`}
+                    strokeWidth={trendPoints.length > 60 ? 1.65 : 2.3}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    filter={expenseSummary.hasVariance ? `url(#${expenseGlowId})` : undefined}
+                    baseValue={0}
+                    dot={(dotProps) => {
+                      const { key, ...rest } = dotProps;
+                      return (
+                        <ExpensePeakDot
+                          key={key}
+                          {...rest}
+                          peakIndex={expenseSummary.peakIndex}
+                          totalLength={trendPoints.length}
+                        />
+                      );
+                    }}
+                    activeDot={<ExpenseActiveDot />}
+                  />
+                  {showDiffLine ? (
+                    <Line
+                      yAxisId="expense"
+                      type="monotone"
+                      dataKey="platformDiff"
+                      name="平台差额"
+                      isAnimationActive={false}
+                      stroke="#14b8a6"
+                      strokeWidth={1.65}
+                      dot={false}
+                      activeDot={{ r: 3, strokeWidth: 0, fill: "#14b8a6" }}
+                    />
+                  ) : null}
+                  {showCommissionLine ? (
+                    <Line
+                      yAxisId="expense"
+                      type="monotone"
+                      dataKey="commission"
+                      name="刷单佣金"
+                      isAnimationActive={false}
+                      stroke="#f59e0b"
+                      strokeWidth={1.55}
+                      strokeDasharray="5 4"
+                      dot={false}
+                      activeDot={{ r: 3, strokeWidth: 0, fill: "#f59e0b" }}
+                    />
+                  ) : null}
+                </ComposedChart>
+              </ResponsiveContainer>
             </div>
           )}
-        </DashboardCard>
+        </section>
+
+        {/* 5. 双栏联动分析：分店铺对比 + 平台分布（含环形甜甜圈图） */}
+        <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.92fr)]">
+          {/* 左卡：分店铺对比 */}
+          <section className={cn(CARD_CLASS, "flex min-w-0 flex-col p-4 sm:p-5 lg:p-6")}>
+            <div className="mb-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:bg-emerald-400/12 dark:text-emerald-400">
+                  <Store size={16} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-base font-black tracking-tight text-foreground sm:text-lg">
+                    分店铺对比
+                  </h2>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {selectedPlatform === "all" ? "全部平台" : selectedPlatform} · {rangeLabel}
+                    {shopRankRows.length > 0 ? ` · 共 ${shopRankRows.length} 家` : ""}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div className="inline-flex h-8 items-center rounded-full border border-black/8 bg-black/[0.025] p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                  {SHOP_METRIC_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setShopMetric(opt.value)}
+                      className={cn(
+                        "inline-flex h-7 cursor-pointer items-center justify-center rounded-full px-2.5 text-[11px] font-bold transition-colors",
+                        shopMetric === opt.value
+                          ? "bg-white text-foreground shadow-2xs dark:bg-white/14 dark:text-white"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="inline-flex h-8 items-center rounded-full border border-black/8 bg-black/[0.025] p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                  {(
+                    [
+                      { value: "rank", label: "排行" },
+                      { value: "trend", label: "趋势" },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.value}
+                      type="button"
+                      onClick={() => setShopViewMode(mode.value)}
+                      className={cn(
+                        "inline-flex h-7 cursor-pointer items-center justify-center rounded-full px-2.5 text-[11px] font-bold transition-colors",
+                        shopViewMode === mode.value
+                          ? "bg-white text-foreground shadow-2xs dark:bg-white/14 dark:text-white"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {shopRankRows.length === 0 ? (
+              <div className="flex min-h-[240px] flex-1 items-center justify-center rounded-2xl border border-dashed border-black/10 px-4 text-center text-xs text-muted-foreground dark:border-white/10">
+                当前时间范围暂无分店铺数据
+              </div>
+            ) : shopViewMode === "rank" ? (
+              <div className="-mx-2 divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                {shopRankRows.map((row, index) => {
+                  const metricValue =
+                    shopMetric === "count"
+                      ? row.count
+                      : shopMetric === "payment"
+                        ? row.payment
+                        : row.expense;
+                  const sharePct =
+                    shopRankTotal > 0 ? (Math.max(0, metricValue) / shopRankTotal) * 100 : 0;
+                  const barPct =
+                    shopRankMax > 0 ? (Math.max(0, metricValue) / shopRankMax) * 100 : 0;
+                  const isSelected = selectedShop === row.shopName;
+                  const isDimmed = selectedShop !== "all" && !isSelected;
+
+                  const barColorClass =
+                    shopMetric === "count"
+                      ? "bg-sky-500/80 dark:bg-sky-400/80"
+                      : shopMetric === "payment"
+                        ? "bg-emerald-500/80 dark:bg-emerald-400/80"
+                        : "bg-rose-500/80 dark:bg-rose-400/80";
+
+                  return (
+                    <button
+                      key={row.shopName}
+                      type="button"
+                      onClick={() => handleToggleShop(row.shopName)}
+                      className={cn(
+                        "flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors sm:px-3",
+                        isSelected
+                          ? "bg-black/[0.045] dark:bg-white/[0.075]"
+                          : "hover:bg-black/[0.02] dark:hover:bg-white/[0.03]",
+                        isDimmed && "opacity-55 hover:opacity-85"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "inline-flex shrink-0 items-center justify-center font-mono text-[11px] font-black tabular-nums",
+                          getRankBadgeClass(index)
+                        )}
+                      >
+                        {index + 1}
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate text-[13px] font-bold text-foreground">
+                              {row.shopName}
+                            </span>
+                            {row.payment > 0 ? (
+                              <span
+                                title="损耗率 = 总支出 / 刷单实付"
+                                className="hidden shrink-0 rounded-md bg-black/[0.045] px-1.5 py-px font-mono text-[9.5px] font-semibold tabular-nums text-muted-foreground dark:bg-white/[0.065] sm:inline-block"
+                              >
+                                损 {row.lossRate.toFixed(1)}%
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="flex shrink-0 items-baseline gap-2 font-mono tabular-nums">
+                            <span
+                              className={cn(
+                                "text-[13.5px] font-black",
+                                shopMetric === "count"
+                                  ? "text-sky-600 dark:text-sky-400"
+                                  : shopMetric === "expense" && row.expense > 0
+                                    ? "text-rose-600 dark:text-rose-400"
+                                    : "text-foreground"
+                              )}
+                            >
+                              {shopMetric === "count"
+                                ? `${formatInt(row.count)} 单`
+                                : shopMetric === "payment"
+                                  ? formatMoney(row.payment)
+                                  : formatExpense(row.expense)}
+                            </span>
+                            <span className="w-10 text-right text-[10.5px] font-semibold text-muted-foreground/80">
+                              {sharePct.toFixed(1)}%
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-1.5 h-[2.5px] w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
+                          <div
+                            className={cn("h-full rounded-full", barColorClass)}
+                            style={{ width: `${Math.max(barPct, metricValue > 0 ? 2 : 0)}%` }}
+                          />
+                        </div>
+
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[10.5px] tabular-nums text-muted-foreground">
+                          {shopMetric !== "count" ? (
+                            <span>
+                              <span className="font-sans">单量</span> {formatInt(row.count)}
+                            </span>
+                          ) : null}
+                          {shopMetric !== "payment" ? (
+                            <span>
+                              <span className="font-sans">实付</span> {formatMoney(row.payment)}
+                            </span>
+                          ) : null}
+                          {shopMetric !== "expense" ? (
+                            <span>
+                              <span className="font-sans">支出</span>{" "}
+                              <span
+                                className={
+                                  row.expense > 0 ? "text-rose-600/90 dark:text-rose-400/90" : ""
+                                }
+                              >
+                                {formatExpense(row.expense)}
+                              </span>
+                            </span>
+                          ) : null}
+                          <span>
+                            <span className="font-sans">单均</span> {formatMoney(row.avgCost)}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-1 flex-col">
+                <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+                  {shopTrendSeries.shops.map((shopName, index) => {
+                    const color = SHOP_LINE_COLORS[index % SHOP_LINE_COLORS.length];
+                    const isFocused = activeFocusedShop === shopName;
+                    const isMuted = activeFocusedShop !== null && !isFocused;
+                    return (
+                      <button
+                        key={shopName}
+                        type="button"
+                        onClick={() =>
+                          setFocusedTrendShop((prev) => (prev === shopName ? null : shopName))
+                        }
+                        className={cn(
+                          "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-opacity",
+                          isFocused
+                            ? "bg-black/[0.07] text-foreground dark:bg-white/[0.12]"
+                            : "bg-black/[0.03] text-muted-foreground hover:text-foreground dark:bg-white/[0.045]",
+                          isMuted && "opacity-45 hover:opacity-80"
+                        )}
+                      >
+                        <span
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: color }}
+                        />
+                        <span className="max-w-[110px] truncate">{shopName}</span>
+                      </button>
+                    );
+                  })}
+                  {shopRankRows.length > 6 ? (
+                    <span className="px-1 text-[10.5px] text-muted-foreground/70">
+                      展示前 6 家
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="h-64 min-h-[248px] w-full flex-1 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:transition-none! [&_*:focus]:outline-none">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart
+                      accessibilityLayer={false}
+                      data={shopTrendSeries.data}
+                      margin={{ top: 10, right: 8, left: 0, bottom: 2 }}
+                    >
+                      <CartesianGrid
+                        vertical={false}
+                        strokeDasharray="2 5"
+                        stroke="rgba(148,163,184,0.16)"
+                      />
+                      <XAxis
+                        dataKey="label"
+                        tickLine={false}
+                        axisLine={false}
+                        minTickGap={28}
+                        tickMargin={8}
+                        tick={{
+                          fill: "var(--muted-foreground)",
+                          fillOpacity: 0.72,
+                          fontSize: 10.5,
+                          fontFamily: "var(--font-mono)",
+                        }}
+                      />
+                      <YAxis
+                        width={shopMetric === "count" ? 36 : 48}
+                        tickLine={false}
+                        axisLine={false}
+                        allowDecimals={shopMetric !== "count"}
+                        tickFormatter={
+                          shopMetric === "count"
+                            ? formatCompactOrderTick
+                            : formatCompactCurrencyTick
+                        }
+                        tick={{
+                          fill: "var(--muted-foreground)",
+                          fillOpacity: 0.72,
+                          fontSize: 10.5,
+                          fontFamily: "var(--font-mono)",
+                        }}
+                      />
+                      <Tooltip
+                        isAnimationActive={false}
+                        animationDuration={0}
+                        cursor={{
+                          stroke: "rgba(148,163,184,0.38)",
+                          strokeWidth: 1,
+                          strokeDasharray: "3 4",
+                        }}
+                        allowEscapeViewBox={{ x: true, y: true }}
+                        wrapperStyle={{
+                          zIndex: 1000,
+                          outline: "none",
+                          pointerEvents: "none",
+                          transition: "none",
+                        }}
+                        content={<ShopTrendTooltip metric={shopMetric} />}
+                      />
+                      {shopTrendSeries.shops.map((shopName, index) => {
+                        const color = SHOP_LINE_COLORS[index % SHOP_LINE_COLORS.length];
+                        const isMuted =
+                          activeFocusedShop !== null && activeFocusedShop !== shopName;
+                        return (
+                          <Line
+                            key={`${shopMetric}-${shopName}`}
+                            type="monotone"
+                            dataKey={shopName}
+                            name={shopName}
+                            isAnimationActive={false}
+                            stroke={color}
+                            strokeWidth={isMuted ? 1.2 : activeFocusedShop === shopName ? 2.6 : 2}
+                            strokeOpacity={isMuted ? 0.22 : 1}
+                            dot={
+                              shopTrendSeries.data.length === 1
+                                ? { r: 3.5, fill: color, strokeWidth: 0 }
+                                : false
+                            }
+                            activeDot={isMuted ? false : { r: 3.5, strokeWidth: 0, fill: color }}
+                          />
+                        );
+                      })}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* 右卡：平台分布（环形甜甜圈图 + SVG Logo 列表 + 成本结构） */}
+          <section className={cn(CARD_CLASS, "flex min-w-0 flex-col p-4 sm:p-5 lg:p-6")}>
+            <div className="mb-3.5 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:bg-amber-400/12 dark:text-amber-400">
+                  <PieChartIcon size={16} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-base font-black tracking-tight text-foreground sm:text-lg">
+                    平台分布
+                  </h2>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {selectedShop === "all" ? "全部店铺" : selectedShop} · {rangeLabel}
+                  </p>
+                </div>
+              </div>
+
+              <div className="inline-flex h-8 shrink-0 items-center rounded-full border border-black/8 bg-black/[0.025] p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                {(
+                  [
+                    { value: "count", label: "单量" },
+                    { value: "expense", label: "支出" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setPlatformMetric(opt.value)}
+                    className={cn(
+                      "inline-flex h-7 cursor-pointer items-center justify-center rounded-full px-2.5 text-[11px] font-bold transition-colors",
+                      platformMetric === opt.value
+                        ? "bg-white text-foreground shadow-2xs dark:bg-white/14 dark:text-white"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {platformRows.length === 0 ? (
+              <div className="flex min-h-[240px] flex-1 items-center justify-center rounded-2xl border border-dashed border-black/10 px-4 text-center text-xs text-muted-foreground dark:border-white/10">
+                当前时间范围暂无平台数据
+              </div>
+            ) : (
+              <div className="flex flex-1 flex-col justify-between gap-4">
+                <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+                  {/* 精致环形甜甜圈占比图 */}
+                  {donutData.length > 0 ? (
+                    <div className="relative h-40 w-40 shrink-0 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:transition-none! [&_*:focus]:outline-none">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart accessibilityLayer={false}>
+                          <Pie
+                            data={donutData}
+                            dataKey="value"
+                            nameKey="platform"
+                            cx="50%"
+                            cy="50%"
+                            innerRadius="64%"
+                            outerRadius="90%"
+                            paddingAngle={donutData.length > 1 ? 2.5 : 0}
+                            cornerRadius={4}
+                            stroke="none"
+                            isAnimationActive={false}
+                            onClick={(entry) => {
+                              const plat = (entry as { platform?: string })?.platform;
+                              if (plat) handleTogglePlatform(plat);
+                            }}
+                          >
+                            {donutData.map((entry) => {
+                              const isDimmed =
+                                selectedPlatform !== "all" && selectedPlatform !== entry.platform;
+                              return (
+                                <Cell
+                                  key={entry.platform}
+                                  fill={entry.color}
+                                  fillOpacity={isDimmed ? 0.28 : 0.92}
+                                  className="cursor-pointer outline-none"
+                                />
+                              );
+                            })}
+                          </Pie>
+                          <Tooltip
+                            isAnimationActive={false}
+                            animationDuration={0}
+                            wrapperStyle={{
+                              zIndex: 1000,
+                              outline: "none",
+                              pointerEvents: "none",
+                              transition: "none",
+                            }}
+                            content={
+                              <PlatformDonutTooltip total={donutTotal} metric={platformMetric} />
+                            }
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+
+                      {/* 环形中心核心数字 */}
+                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                        <span className="text-[10px] font-semibold text-muted-foreground">
+                          {platformMetric === "count" ? "总刷单" : "总支出"}
+                        </span>
+                        <span className="mt-0.5 font-mono text-base leading-none font-black tracking-tight tabular-nums text-foreground">
+                          {platformMetric === "count"
+                            ? formatInt(platformTotals.count)
+                            : formatCompactCurrencyTick(platformTotals.expense)}
+                        </span>
+                        <span className="mt-0.5 text-[9.5px] text-muted-foreground/75">
+                          {platformMetric === "count"
+                            ? `${platformRows.length} 个平台`
+                            : `${formatInt(platformTotals.count)} 单`}
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* 右侧平台细线交互列表 */}
+                  <div className="w-full min-w-0 flex-1 divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                    {platformRows.map((row) => {
+                      const numerator =
+                        platformMetric === "count" ? row.count : Math.max(0, row.expense);
+                      const pct = donutTotal > 0 ? (numerator / donutTotal) * 100 : 0;
+                      const isSelected = selectedPlatform === row.platform;
+                      const isDimmed = selectedPlatform !== "all" && !isSelected;
+
+                      return (
+                        <button
+                          key={row.platform}
+                          type="button"
+                          onClick={() => handleTogglePlatform(row.platform)}
+                          className={cn(
+                            "w-full cursor-pointer rounded-xl px-2 py-2 text-left transition-colors",
+                            isSelected
+                              ? "bg-black/[0.045] dark:bg-white/[0.075]"
+                              : "hover:bg-black/[0.02] dark:hover:bg-white/[0.03]",
+                            isDimmed && "opacity-55 hover:opacity-85"
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span
+                                className="size-1.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: getPlatformColor(row.platform) }}
+                              />
+                              <PlatformLogo platform={row.platform} size={16} />
+                              <span className="truncate text-[12.5px] font-bold text-foreground">
+                                {row.platform}
+                              </span>
+                              <span className="font-mono text-[10px] font-semibold tabular-nums text-muted-foreground/80">
+                                {pct.toFixed(1)}%
+                              </span>
+                            </div>
+                            <div className="flex shrink-0 items-baseline gap-2 font-mono tabular-nums">
+                              <span
+                                className={cn(
+                                  "text-[11px] font-bold",
+                                  platformMetric === "count"
+                                    ? "text-sky-600 dark:text-sky-400"
+                                    : "text-muted-foreground"
+                                )}
+                              >
+                                {formatInt(row.count)}单
+                              </span>
+                              <span
+                                className={cn(
+                                  "text-[12px] font-black",
+                                  row.expense > 0
+                                    ? "text-rose-600 dark:text-rose-400"
+                                    : row.expense < 0
+                                      ? "text-emerald-600 dark:text-emerald-400"
+                                      : "text-foreground"
+                                )}
+                              >
+                                {formatExpense(row.expense)}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 pl-[28px] font-mono text-[10px] tabular-nums text-muted-foreground">
+                            <span>
+                              <span className="font-sans">实付</span> {formatMoney(row.payment)}
+                            </span>
+                            <span>
+                              <span className="font-sans">单均</span> {formatMoney(row.avgCost)}
+                            </span>
+                            {row.payment > 0 ? (
+                              <span>
+                                <span className="font-sans">损</span> {row.lossRate.toFixed(1)}%
+                              </span>
+                            ) : null}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 底部成本结构占比条 */}
+                {costStructure.hasData ? (
+                  <div className="rounded-2xl border border-black/[0.05] bg-black/[0.015] px-3.5 py-3 dark:border-white/[0.06] dark:bg-white/[0.02]">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-bold text-muted-foreground">区间成本结构</span>
+                      <span className="font-mono font-bold tabular-nums text-foreground/90">
+                        {formatExpense(expenseSummary.total)}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
+                      {costStructure.diffPct > 0 ? (
+                        <div
+                          className="h-full rounded-l-full bg-teal-500/85 last:rounded-r-full"
+                          style={{ width: `${costStructure.diffPct}%` }}
+                        />
+                      ) : null}
+                      {costStructure.commPct > 0 ? (
+                        <div
+                          className="h-full rounded-r-full bg-amber-500/85 first:rounded-l-full"
+                          style={{ width: `${costStructure.commPct}%` }}
+                        />
+                      ) : null}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                      <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-muted-foreground">
+                        <span className="size-1.5 rounded-full bg-teal-500" />
+                        <span className="font-sans">平台差额</span>
+                        <strong className="font-semibold text-foreground">
+                          {formatMoney(costStructure.diff)}
+                        </strong>
+                        <span className="text-[10px] opacity-75">
+                          {costStructure.diffPct.toFixed(1)}%
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-muted-foreground">
+                        <span className="size-1.5 rounded-full bg-amber-500" />
+                        <span className="font-sans">刷单佣金</span>
+                        <strong className="font-semibold text-foreground">
+                          {formatMoney(costStructure.comm)}
+                        </strong>
+                        <span className="text-[10px] opacity-75">
+                          {costStructure.commPct.toFixed(1)}%
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* 6. 底部双栏深度洞察：月度刷单日历热力图 + 高频商品 / 最近录单 */}
+        <BrushInsightsSection
+          todayDate={todayDate}
+          allRows={allRows}
+          selectedShop={selectedShop}
+          selectedPlatform={selectedPlatform}
+          rangeStartDate={dateBounds.startDate}
+          rangeEndDate={dateBounds.endDate}
+          rangeLabel={rangeLabel}
+          productCatalog={dashboardData?.productCatalog || []}
+          productBuckets={dashboardData?.productBuckets || []}
+          recentOrders={dashboardData?.recentOrders || []}
+        />
       </div>
     </div>
   );

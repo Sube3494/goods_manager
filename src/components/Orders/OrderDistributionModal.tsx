@@ -112,10 +112,10 @@ function getPlatformTheme(platform?: string | null) {
   if (raw.includes("饿了么") || raw.toLowerCase().includes("eleme")) return PLATFORM_COLOR_MAP["饿了么"];
   if (raw.includes("线下") || raw.toLowerCase() === "other") return PLATFORM_COLOR_MAP["线下交易"];
   return {
-    bg: "bg-violet-500/15",
-    border: "border-violet-500/30",
-    text: "text-violet-600 dark:text-violet-400",
-    pinBg: "#8b5cf6",
+    bg: "bg-teal-500/15",
+    border: "border-teal-500/30",
+    text: "text-teal-600 dark:text-teal-400",
+    pinBg: "#14b8a6",
     icon: "/platform/其他.svg",
   };
 }
@@ -918,12 +918,12 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
     <div className="fixed inset-0 z-80000 flex items-center justify-center p-0 sm:p-4">
       {/* 遮罩背景 */}
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-black/55 animate-modal-overlay"
         onClick={onClose}
       />
-      <div className="relative z-10 flex flex-col w-full h-full max-w-full max-h-full sm:max-w-[96vw] sm:max-h-[92vh] rounded-none sm:rounded-[28px] border-0 sm:border border-black/8 bg-background dark:border-white/10 dark:bg-[#0c1220] overflow-hidden shadow-2xl">
+      <div className="relative z-10 flex flex-col w-full h-full max-w-full max-h-full sm:max-w-[96vw] sm:max-h-[92dvh] rounded-none sm:rounded-[28px] border-0 sm:border border-black/10 bg-white dark:border-white/12 dark:bg-[#111622] overflow-hidden shadow-2xl animate-modal-content">
         {/* 顶部控制栏 */}
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3 border-b border-black/8 px-3 py-2.5 sm:px-6 sm:py-3 bg-white/76 backdrop-blur-xl dark:border-white/10 dark:bg-white/4 shrink-0">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3 border-b border-black/[0.06] px-3 py-2.5 sm:px-6 sm:py-3 bg-white dark:border-white/[0.07] dark:bg-[#111622] shrink-0">
           {/* 标题区（移动端整行带关闭，桌面端单行左侧） */}
           <div className="flex items-center justify-between sm:justify-start gap-2.5 shrink-0 w-full sm:w-auto">
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -1035,7 +1035,7 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
 
           {/* 加载状态浮层 */}
           {isLoading && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-full border border-black/8 bg-white/90 px-4 py-2 text-xs font-semibold text-foreground shadow-lg backdrop-blur-xl dark:border-white/10 dark:bg-[#0c1220]/90">
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2 text-xs font-semibold text-foreground shadow-lg dark:border-white/12 dark:bg-[#111622]">
               <Loader2 size={14} className="animate-spin text-primary" />
               正在检索与绘制订单点位...
             </div>
@@ -1043,14 +1043,14 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
 
           {/* 错误提示 */}
           {error && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-full border border-rose-500/20 bg-rose-500/10 px-4 py-2 text-xs font-medium text-rose-600 shadow-lg backdrop-blur-xl dark:text-rose-400">
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-full border border-rose-500/25 bg-white px-4 py-2 text-xs font-medium text-rose-600 shadow-lg dark:bg-[#111622] dark:text-rose-400">
               {error}
             </div>
           )}
 
           {/* 暂未检索到关联订单门店的友好指引 */}
           {!isLoading && !error && availableShops.length === 0 && (
-            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-background/80 p-6 text-center backdrop-blur-sm">
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-white/90 p-6 text-center dark:bg-[#111622]/90">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary shadow-sm">
                 <Store size={28} />
               </div>
@@ -1065,7 +1065,7 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
 
           {/* 无订单提示浮层（仅在已选门店但无订单时展示） */}
           {!isLoading && !error && availableShops.length > 0 && orders.length === 0 && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 rounded-full border border-black/8 bg-white/90 px-4 py-2.5 text-xs font-medium text-muted-foreground shadow-md backdrop-blur-xl dark:border-white/10 dark:bg-[#0c1220]/90">
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2.5 text-xs font-medium text-muted-foreground shadow-md dark:border-white/12 dark:bg-[#111622]">
               <MapPin size={14} className="text-muted-foreground" />
               {`当前门店【${currentShop?.name || selectedShop || "所选店铺"}】在所选筛选条件下暂无有效定位${orderType === "real" ? "真单" : orderType === "brush" ? "刷单" : "订单"}`}
             </div>
@@ -1076,7 +1076,7 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
             <button
               type="button"
               onClick={() => setIsMobileSummaryOpen(true)}
-              className="absolute top-3 left-3 z-20 sm:hidden flex items-center gap-1.5 rounded-full border border-black/8 bg-white/90 px-3 py-1.5 text-xs font-bold text-foreground shadow-lg backdrop-blur-xl dark:border-white/10 dark:bg-[#0c1220]/90 active:scale-95 transition-all"
+              className="absolute top-3 left-3 z-20 sm:hidden flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs font-bold text-foreground shadow-lg dark:border-white/12 dark:bg-[#111622] active:scale-95 transition-colors"
             >
               <BarChart2 size={13} className="text-primary" />
               <span>订单分布 ({summary.totalOrders}单)</span>
@@ -1087,7 +1087,7 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
           {/* 统计面板（移动端支持可展开悬浮卡片，桌面端左上角常驻） */}
           <div
             className={cn(
-              "absolute z-20 flex-col gap-2.5 rounded-2xl border border-black/8 bg-white/90 p-3.5 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-[#0c1220]/90 pointer-events-auto transition-all",
+              "absolute z-20 flex-col gap-2.5 rounded-2xl border border-black/10 bg-white p-3.5 shadow-xl dark:border-white/12 dark:bg-[#111622] pointer-events-auto transition-all",
               "sm:top-4 sm:left-4 sm:flex sm:max-w-xs",
               isMobileSummaryOpen
                 ? "top-3 left-3 right-3 max-h-[75vh] overflow-y-auto flex"
@@ -1195,10 +1195,10 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
               type="button"
               onClick={() => setEnableCluster((v) => !v)}
               className={cn(
-                "flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border shadow-lg backdrop-blur-xl transition-all active:scale-90 cursor-pointer",
+                "flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border shadow-lg transition-colors active:scale-95 cursor-pointer",
                 enableCluster
-                  ? "border-blue-500 bg-blue-600 text-white hover:bg-blue-700 shadow-blue-500/30"
-                  : "border-black/8 bg-white/90 text-foreground hover:bg-black/5 dark:border-white/10 dark:bg-[#0c1220]/90 dark:hover:bg-white/10"
+                  ? "border-sky-500 bg-sky-600 text-white hover:bg-sky-700"
+                  : "border-black/10 bg-white text-foreground hover:bg-zinc-50 dark:border-white/12 dark:bg-[#111622] dark:hover:bg-[#1a2234]"
               )}
               title={enableCluster ? "关闭聚合（切换为散点模式）" : "开启聚合（大量标记时不卡顿）"}
             >
@@ -1209,14 +1209,14 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
             <button
               type="button"
               onClick={handleResetFitView}
-              className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-black/8 bg-white/90 text-foreground shadow-lg backdrop-blur-xl dark:border-white/10 dark:bg-[#0c1220]/90 active:scale-90 hover:bg-black/5 dark:hover:bg-white/10 transition-all cursor-pointer"
+              className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-black/10 bg-white text-foreground shadow-lg dark:border-white/12 dark:bg-[#111622] active:scale-95 hover:bg-zinc-50 dark:hover:bg-[#1a2234] transition-colors cursor-pointer"
               title="智能视野复位（聚焦订单集群）"
             >
               <Crosshair size={18} className="text-primary" />
             </button>
 
             {/* 放大 / 缩小 快捷控制器 */}
-            <div className="flex flex-col items-center rounded-full border border-black/8 bg-white/90 shadow-lg backdrop-blur-xl dark:border-white/10 dark:bg-[#0c1220]/90 overflow-hidden">
+            <div className="flex flex-col items-center rounded-full border border-black/10 bg-white shadow-lg dark:border-white/12 dark:bg-[#111622] overflow-hidden">
               <button
                 type="button"
                 onClick={() => {
@@ -1246,7 +1246,7 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
 
           {/* 选中的订单卡片浮层（移动端居中贴底，桌面端贴右下角） */}
           {selectedOrder && (
-            <div className="absolute bottom-3 inset-x-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-30 w-auto sm:w-96 rounded-2xl border border-black/8 bg-white/90 p-3.5 sm:p-4 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-[#0c1220]/90 animate-in fade-in slide-in-from-bottom-3 duration-200">
+            <div className="absolute bottom-3 inset-x-3 sm:inset-x-auto sm:bottom-4 sm:right-4 z-30 w-auto sm:w-96 rounded-2xl border border-black/10 bg-white p-3.5 sm:p-4 shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-in fade-in slide-in-from-bottom-3 duration-200">
               <div className="flex items-start justify-between gap-2 border-b border-black/6 pb-2.5 dark:border-white/6">
                 <div>
                   <div className="flex items-center gap-1.5">
@@ -1390,7 +1390,7 @@ function OrderDistributionView({ onClose, initialShopName, localShops, userId, m
       {/* 商品大图预览模态框 */}
       {previewImage && (
         <div
-          className="fixed inset-0 z-[200000] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-[200000] flex items-center justify-center bg-black/82 p-4 animate-in fade-in duration-150"
           onClick={() => setPreviewImage(null)}
         >
           <div

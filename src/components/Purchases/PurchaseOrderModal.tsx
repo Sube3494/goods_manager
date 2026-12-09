@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef, memo } from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence } from "framer-motion";
 import { X, Check, CheckCircle, Package, Truck, Calendar, Plus, Minus, Trash2, ListOrdered, FileText, ShoppingBag, Download, AlertCircle, MapPin, BarChart3, Search, Loader2 } from "lucide-react";
 import { PurchaseOrder, Product, PurchaseOrderItem, PurchaseStatus, User as UserType, Supplier, Shop } from "@/lib/types";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -101,100 +100,98 @@ const PurchaseItemRow = memo(({
     }, [confirmingDelete, itemKey, onRemove]);
 
     return (
-        <div 
+        <div
             className={cn(
-                "group relative flex flex-col sm:grid items-center gap-3 sm:gap-4 px-3 sm:px-5 py-3 sm:py-3.5 transition-colors hover:bg-muted/20 dark:hover:bg-white/[0.02]",
+                "group relative flex flex-col items-center gap-3 px-3 py-3 transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.02] sm:grid sm:gap-4 sm:px-5 sm:py-3.5",
                 isBatchMode
                     ? isChecked
-                        ? 'bg-destructive/5 dark:bg-destructive/10 cursor-pointer'
-                        : 'cursor-pointer'
-                    : '',
-                readOnly ? 'sm:grid-cols-[1fr_100px_120px_120px]' : 'sm:grid-cols-[1fr_90px_120px_120px_48px]'
+                        ? "cursor-pointer bg-rose-500/[0.06] dark:bg-rose-500/[0.1]"
+                        : "cursor-pointer"
+                    : "",
+                readOnly ? "sm:grid-cols-[1fr_100px_120px_120px]" : "sm:grid-cols-[1fr_90px_120px_120px_48px]"
             )}
             onClick={isBatchMode ? () => onToggle(itemKey) : undefined}
         >
-            {/* Product Info Column */}
-            <div className="flex w-full items-center gap-3 min-w-0">
-                {/* Batch selection indicator on desktop */}
-                {isBatchMode && (
-                    <div className="hidden sm:flex shrink-0 items-center justify-center">
+            {/* 商品信息列 */}
+            <div className="flex w-full min-w-0 items-center gap-3">
+                {isBatchMode ? (
+                    <div className="hidden shrink-0 items-center justify-center sm:flex">
                         <div className={cn(
-                            "h-5 w-5 rounded-full border-2 transition-all duration-200 flex items-center justify-center shrink-0",
+                            "flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border transition-colors",
                             isChecked
-                                ? 'bg-destructive border-destructive text-white shadow-xs'
-                                : 'bg-white dark:bg-white/5 border-border/80 dark:border-white/20 group-hover:border-destructive/60'
+                                ? "border-rose-600 bg-rose-600 text-white"
+                                : "border-black/20 bg-white group-hover:border-rose-500/60 dark:border-white/25 dark:bg-white/[0.04]"
                         )}>
-                            {isChecked && <Check size={11} strokeWidth={3.5} />}
+                            {isChecked ? <Check size={11} strokeWidth={3.5} /> : null}
                         </div>
                     </div>
-                )}
-                <div className="h-11 w-11 shrink-0 rounded-xl overflow-hidden bg-muted/40 dark:bg-white/5 border border-border/60 dark:border-white/10 shadow-2xs">
+                ) : null}
+                <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-black/8 bg-black/[0.025] dark:border-white/10 dark:bg-white/[0.04]">
                     {productData.imageUrl ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
-                        <img 
-                            src={productData.imageUrl} 
-                            alt="商品" 
-                            className="h-full w-full object-cover" 
+                        <img
+                            src={productData.imageUrl}
+                            alt="商品"
+                            className="h-full w-full object-cover"
                         />
                     ) : (
-                        <div className="h-full w-full flex items-center justify-center text-muted-foreground/40">
+                        <div className="flex h-full w-full items-center justify-center text-muted-foreground/40">
                             <Package size={16} />
                         </div>
                     )}
                 </div>
-                <div className="flex-1 space-y-1 min-w-0">
-                    <div className="flex flex-col gap-0.5 min-w-0">
+                <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex min-w-0 flex-col gap-0.5">
                         <div className="flex items-start justify-between gap-2">
-                            <span className="text-xs sm:text-sm font-bold text-foreground line-clamp-2">
+                            <span className="line-clamp-2 text-xs font-bold text-foreground sm:text-[13.5px]">
                                 {productData.productName}
                             </span>
                             {!readOnly && (
                                 isBatchMode ? (
                                     <div className={cn(
-                                        "sm:hidden shrink-0 flex items-center justify-center h-5 w-5 rounded-full border-2 transition-all",
+                                        "flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border transition-colors sm:hidden",
                                         isChecked
-                                            ? 'bg-destructive border-destructive text-white'
-                                            : 'border-border/80 dark:border-white/20 bg-white dark:bg-white/5'
+                                            ? "border-rose-600 bg-rose-600 text-white"
+                                            : "border-black/20 bg-white dark:border-white/25 dark:bg-white/[0.04]"
                                     )}>
-                                        {isChecked && <Check size={11} strokeWidth={3.5} />}
+                                        {isChecked ? <Check size={11} strokeWidth={3.5} /> : null}
                                     </div>
                                 ) : (
-                                     <button 
+                                     <button
                                         type="button"
                                         onClick={handleDeleteClick}
                                         className={cn(
-                                            "sm:hidden h-8 px-2.5 rounded-full transition-all inline-flex items-center justify-center gap-1 active:scale-95 shrink-0 flex-nowrap",
+                                            "inline-flex h-7.5 shrink-0 cursor-pointer flex-nowrap items-center justify-center gap-1 rounded-full px-2.5 transition-colors sm:hidden",
                                             confirmingDelete
-                                                ? 'bg-destructive text-white shadow-xs min-w-[54px]'
-                                                : 'text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 min-w-[32px]'
+                                                ? "min-w-[54px] bg-rose-600 text-white"
+                                                : "min-w-[30px] text-muted-foreground hover:bg-rose-500/12 hover:text-rose-600"
                                         )}
                                         title="移除商品"
                                     >
-                                        <Trash2 size={14} className="shrink-0" />
-                                        {confirmingDelete && <span className="text-[10px] font-bold whitespace-nowrap">确认</span>}
+                                        <Trash2 size={13.5} className="shrink-0" />
+                                        {confirmingDelete ? <span className="whitespace-nowrap text-[10px] font-bold">确认</span> : null}
                                     </button>
                                 )
                             )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                            {productData.productSku && (
-                                <span className="text-[10px] font-mono font-semibold text-muted-foreground bg-muted/50 dark:bg-white/5 px-2 py-0.5 rounded-full border border-border/40 dark:border-white/10">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            {productData.productSku ? (
+                                <span className="rounded-full border border-black/8 bg-black/[0.03] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-muted-foreground dark:border-white/10 dark:bg-white/[0.05]">
                                     #{productData.productSku}
                                 </span>
-                            )}
-                            {productData.supplierName && (
-                                <span className="text-[10px] text-muted-foreground/80 flex items-center gap-1 font-mono">
-                                    • {productData.supplierName}
+                            ) : null}
+                            {productData.supplierName ? (
+                                <span className="flex items-center gap-1 text-[10.5px] text-muted-foreground">
+                                    · {productData.supplierName}
                                 </span>
-                            )}
-                            {productData.remark && (
-                                <span className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 w-fit max-w-full truncate">
-                                    <span className="font-bold opacity-70 shrink-0">注:</span>
+                            ) : null}
+                            {productData.remark ? (
+                                <span className="flex w-fit max-w-full items-center gap-1 truncate rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10.5px] text-amber-700 dark:text-amber-400">
+                                    <span className="shrink-0 font-bold opacity-80">注:</span>
                                     <span className="truncate leading-none">{productData.remark}</span>
                                 </span>
-                            )}
-                            {/* Shelf Life Expiration Badge */}
-                            {readOnly && item.shopProduct?.isShelfLife && (
+                            ) : null}
+                            {readOnly && item.shopProduct?.isShelfLife ? (
                                 <button
                                     type="button"
                                     onClick={(e) => {
@@ -204,81 +201,78 @@ const PurchaseItemRow = memo(({
                                         }
                                     }}
                                     className={cn(
-                                        "flex items-center gap-1 text-[10px] px-2.5 py-0.5 rounded-full w-fit max-w-full font-bold shadow-2xs transition-all duration-300 hover:scale-105 active:scale-95 border",
+                                        "flex w-fit max-w-full cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold transition-colors",
                                         item.batches && item.batches.length > 0
-                                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                                            : "bg-amber-500/10 text-amber-600 dark:text-amber-500 border-amber-500/20 animate-pulse animate-duration-3000"
+                                            ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/16 dark:text-emerald-400"
+                                            : "border-amber-500/30 bg-amber-500/12 text-amber-700 hover:bg-amber-500/20 dark:text-amber-400"
                                     )}
                                 >
-                                    <Calendar size={10} className="shrink-0" />
+                                    <Calendar size={10.5} className="shrink-0" />
                                     {item.batches && item.batches.length > 0 ? (
-                                        <span>生产日期: {new Date(item.batches[0].productionDate!).toISOString().split('T')[0]}</span>
+                                        <span className="font-mono tabular-nums">生产日期: {new Date(item.batches[0].productionDate!).toISOString().split("T")[0]}</span>
                                     ) : (
-                                        <span>未录入生产日期 (点击录入)</span>
+                                        <span>未录生产日期 · 点击录入</span>
                                     )}
                                 </button>
-                            )}
+                            ) : null}
                         </div>
                     </div>
                 </div>
             </div>
-            
-            {/* Mobile Stats Row / Desktop Columns */}
-            <div className="grid grid-cols-3 sm:contents gap-2 w-full pt-2.5 sm:pt-0 border-t border-border/40 sm:border-0 items-center">
-                {/* Quantity Column */}
-                <div className="flex flex-col sm:block items-center justify-center">
-                    <label className="sm:hidden text-[9px] text-muted-foreground/60 font-bold uppercase tracking-tighter mb-0.5">数量</label>
+
+            {/* 数量 / 单价 / 小计 */}
+            <div className="grid w-full grid-cols-3 items-center gap-2 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.06] sm:contents sm:border-0 sm:pt-0">
+                <div className="flex flex-col items-center justify-center sm:block">
+                    <label className="mb-1 text-[10px] font-semibold text-muted-foreground sm:hidden">数量</label>
                     {readOnly ? (
-                        <div className="w-full h-9 flex items-center justify-center rounded-full bg-muted/40 dark:bg-white/[0.03] border border-border/70 dark:border-white/10 text-xs font-mono font-bold text-foreground shadow-2xs">
+                        <div className="flex h-9 w-full items-center justify-center rounded-full border border-black/8 bg-black/[0.025] font-mono text-xs font-bold tabular-nums text-foreground dark:border-white/10 dark:bg-white/[0.04]">
                             {item.quantity}
                         </div>
                     ) : (
-                        <input 
-                            type="number" 
+                        <input
+                            type="number"
                             min="1"
                             value={quantityInput ?? ""}
                             onChange={(e) => onQuantityInputChange?.(itemKey, e.target.value)}
                             onBlur={() => onQuantityInputBlur?.(itemKey)}
-                            className="w-full h-9 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 px-2 py-1 text-foreground outline-none text-center focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all font-mono text-xs font-bold no-spinner shadow-2xs"
+                            className="h-9 w-full rounded-full border border-black/10 bg-black/[0.02] px-2 py-1 text-center font-mono text-xs font-bold tabular-nums text-foreground outline-none transition-colors focus:border-sky-500/50 focus:bg-white no-spinner dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
                         />
                     )}
                 </div>
 
-                {/* Price Column */}
-                <div className="flex flex-col sm:block items-center justify-center">
-                    <label className="sm:hidden text-[9px] text-muted-foreground/60 font-bold uppercase tracking-tighter mb-0.5">单价</label>
+                <div className="flex flex-col items-center justify-center sm:block">
+                    <label className="mb-1 text-[10px] font-semibold text-muted-foreground sm:hidden">单价</label>
                     {readOnly && !allowCostEdit ? (
-                        <div className="relative w-full h-9 flex items-center justify-center rounded-full bg-muted/40 dark:bg-white/[0.03] border border-border/70 dark:border-white/10 text-xs font-mono font-bold text-foreground shadow-2xs">
-                            <span className="text-[10px] text-muted-foreground mr-0.5">￥</span>
-                            {item.costPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
+                        <div className="flex h-9 w-full items-center justify-center rounded-full border border-black/8 bg-black/[0.025] font-mono text-xs font-bold tabular-nums text-foreground dark:border-white/10 dark:bg-white/[0.04]">
+                            <span className="mr-0.5 text-[10.5px] font-normal text-muted-foreground">¥</span>
+                            {item.costPrice.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                         </div>
                     ) : (
                         <div className="relative w-full">
-                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-mono">￥</span>
-                            <input 
-                                type="number" 
+                            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[11px] font-semibold text-muted-foreground">¥</span>
+                            <input
+                                type="number"
                                 step="any"
                                 inputMode="decimal"
                                 value={costPriceInput ?? ""}
-                                onChange={(e) => onCostPriceInputChange?.(itemKey, e.target.value.replace(/[。．，]/g, '.'))}
+                                onChange={(e) => onCostPriceInputChange?.(itemKey, e.target.value.replace(/[。．，]/g, "."))}
                                 onBlur={() => onCostPriceInputBlur?.(itemKey)}
-                                className="w-full h-9 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 pl-6 pr-2 py-1 text-foreground outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all font-mono text-xs font-bold text-center no-spinner shadow-2xs"
+                                className="h-9 w-full rounded-full border border-black/10 bg-black/[0.02] py-1 pl-6 pr-2 text-center font-mono text-xs font-bold tabular-nums text-foreground outline-none transition-colors focus:border-sky-500/50 focus:bg-white no-spinner dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
                             />
                         </div>
                     )}
                 </div>
 
-                {/* Total Column */}
-                <div className="flex flex-col sm:block items-center justify-center">
-                    <label className="sm:hidden text-[9px] text-muted-foreground/60 font-bold uppercase tracking-tighter mb-0.5">小计</label>
+                <div className="flex flex-col items-center justify-center sm:block">
+                    <label className="mb-1 text-[10px] font-semibold text-muted-foreground sm:hidden">小计</label>
                     {readOnly || allowCostEdit ? (
-                        <div className="h-9 flex items-center justify-end px-3 rounded-full bg-muted/40 dark:bg-white/[0.03] border border-border/70 dark:border-white/10 text-foreground font-bold font-mono text-xs overflow-hidden whitespace-nowrap shadow-2xs">
-                            <span className="text-muted-foreground mr-0.5 font-normal text-[10px]">￥</span>
-                            {(item.quantity * item.costPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <div className="flex h-9 items-center justify-end overflow-hidden whitespace-nowrap rounded-full border border-black/8 bg-black/[0.025] px-3 font-mono text-xs font-bold tabular-nums text-foreground dark:border-white/10 dark:bg-white/[0.04]">
+                            <span className="mr-0.5 text-[10.5px] font-normal text-muted-foreground">¥</span>
+                            {(item.quantity * item.costPrice).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
                     ) : (
                         <div className="relative w-full">
-                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-mono">￥</span>
+                            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[11px] font-semibold text-muted-foreground">¥</span>
                             <input
                                 type="number"
                                 step="0.01"
@@ -286,31 +280,31 @@ const PurchaseItemRow = memo(({
                                 value={lineTotalInput ?? ""}
                                 onChange={(e) => onLineTotalInputChange?.(itemKey, e.target.value)}
                                 onBlur={() => onLineTotalInputBlur?.(itemKey)}
-                                className="w-full h-9 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 pl-6 pr-3 py-1 text-foreground outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all font-mono text-xs font-bold text-right no-spinner shadow-2xs"
+                                className="h-9 w-full rounded-full border border-black/10 bg-black/[0.02] py-1 pl-6 pr-3 text-right font-mono text-xs font-bold tabular-nums text-foreground outline-none transition-colors focus:border-sky-500/50 focus:bg-white no-spinner dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
                             />
                         </div>
                     )}
                 </div>
-                {!readOnly && (
-                    <div className="hidden sm:flex w-full sm:w-auto justify-end">
-                        {!isBatchMode && (
-                            <button 
+                {!readOnly ? (
+                    <div className="hidden w-full justify-end sm:flex sm:w-auto">
+                        {!isBatchMode ? (
+                            <button
                                 type="button"
                                 onClick={handleDeleteClick}
                                 className={cn(
-                                    "h-8 px-2 rounded-full transition-all inline-flex items-center justify-center gap-1 active:scale-95 shrink-0 flex-nowrap",
+                                    "inline-flex h-8 shrink-0 cursor-pointer flex-nowrap items-center justify-center gap-1 rounded-full px-2 transition-colors",
                                     confirmingDelete
-                                        ? 'bg-destructive text-white shadow-xs min-w-[54px]'
-                                        : 'text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 min-w-[32px] sm:opacity-0 group-hover:opacity-100'
+                                        ? "min-w-[54px] bg-rose-600 text-white"
+                                        : "min-w-[32px] text-muted-foreground/60 hover:bg-rose-500/12 hover:text-rose-600 sm:opacity-0 sm:group-hover:opacity-100"
                                 )}
                                 title="移除商品"
                             >
                                 <Trash2 size={14} className="shrink-0" />
-                                {confirmingDelete && <span className="text-[10px] font-bold whitespace-nowrap">确认</span>}
+                                {confirmingDelete ? <span className="whitespace-nowrap text-[10px] font-bold">确认</span> : null}
                             </button>
-                        )}
+                        ) : null}
                     </div>
-                )}
+                ) : null}
             </div>
         </div>
     );
@@ -318,44 +312,42 @@ const PurchaseItemRow = memo(({
 
 PurchaseItemRow.displayName = "PurchaseItemRow";
 
-const FeePill = memo(({ 
-    icon: Icon, 
-    label, 
-    value, 
-    inputValue, 
-    onChange, 
+const FeePill = memo(({
+    icon: Icon,
+    label,
+    value,
+    inputValue,
+    onChange,
     onBlur,
-    readOnly, 
-    colorClass, 
-    prefix = "￥" 
-}: { 
-    icon: React.ComponentType<{ size?: number; className?: string }>; 
-    label: string; 
-    value: number; 
-    inputValue: string; 
-    onChange: (val: string) => void; 
+    readOnly,
+    colorClass,
+    prefix = "¥"
+}: {
+    icon: React.ComponentType<{ size?: number; className?: string }>;
+    label: string;
+    value: number;
+    inputValue: string;
+    onChange: (val: string) => void;
     onBlur?: () => void;
-    readOnly: boolean; 
+    readOnly: boolean;
     colorClass: string;
     prefix?: string;
 }) => (
-    <div className={cn("flex min-w-0 items-center gap-1 rounded-full border border-border/80 bg-white px-2 py-2 shadow-2xs transition-all hover:border-primary/40 sm:gap-2 sm:px-3 sm:py-1.5 dark:border-white/10 dark:bg-white/5", colorClass)}>
-        <div className={cn("hidden rounded-full p-1 sm:block", colorClass.replace('border-', 'bg-').replace('/30', '/10'))}>
-            <Icon size={11} />
-        </div>
-        <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-muted-foreground">{label}</span>
+    <div className={cn("flex h-9.5 min-w-0 items-center gap-1.5 rounded-full border border-black/10 bg-white px-2.5 transition-colors dark:border-white/10 dark:bg-[#161c2a] sm:gap-2 sm:px-3", colorClass)}>
+        <Icon size={12} className="hidden shrink-0 text-muted-foreground sm:block" />
+        <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-muted-foreground">{label}</span>
         {readOnly ? (
-            <span className="min-w-0 wrap-anywhere text-xs font-mono font-black text-foreground">{prefix}{value}</span>
+            <span className="min-w-0 truncate font-mono text-xs font-bold tabular-nums text-foreground">{prefix}{value}</span>
         ) : (
-            <div className="flex min-w-0 flex-1 items-center text-xs font-mono font-black">
-                <span className="text-[10px] text-muted-foreground/60 mr-0.5">{prefix}</span>
-                <input 
-                    type="number" 
+            <div className="flex min-w-0 flex-1 items-center font-mono text-xs font-bold tabular-nums">
+                <span className="mr-0.5 text-[11px] font-normal text-muted-foreground">{prefix}</span>
+                <input
+                    type="number"
                     aria-label={label}
                     value={inputValue}
                     onChange={(e) => onChange(e.target.value)}
                     onBlur={onBlur}
-                    className="h-auto w-full min-w-0 bg-transparent p-0 font-mono font-bold text-foreground outline-none no-spinner"
+                    className="h-auto w-full min-w-0 bg-transparent p-0 font-mono text-xs font-bold tabular-nums text-foreground outline-none no-spinner"
                 />
             </div>
         )}
@@ -1066,616 +1058,689 @@ export function PurchaseOrderModal({
       return () => document.removeEventListener('paste', handleGlobalPaste);
   }, [isOpen, hoveredZone, handlePasteUpload]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (isSelectionModalOpen || galleryState.isOpen) return;
+      if (shelfLifeModalOpen) {
+        if (!isSavingShelfLife) setShelfLifeModalOpen(false);
+        return;
+      }
+      if (!isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isSelectionModalOpen, galleryState.isOpen, shelfLifeModalOpen, isSavingShelfLife, isSubmitting, onClose]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (effectiveReadOnly && !canBackfillReceivedCosts && formData.status !== "Confirmed" && formData.status !== "Shipped") return;
     handleAction(formData.status);
   };
 
-  if (!mounted) return null;
+  if (!mounted || !isOpen) return null;
+
+  const isInboundLike =
+    formData.type === "Inbound" ||
+    formData.type === AUTO_INBOUND_TYPE ||
+    formData.type === "Return" ||
+    formData.type === "InternalReturn";
 
   return createPortal(
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <div className="fixed inset-0 z-80000 flex items-center justify-center overflow-hidden px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4 md:p-6">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 16 }}
-            transition={{ type: "spring", stiffness: 350, damping: 28 }}
-            className="relative z-10 flex h-full max-h-[min(100dvh,920px)] w-full max-w-5xl flex-col overflow-hidden rounded-[24px] border border-border/60 bg-white shadow-2xl backdrop-blur-2xl sm:max-h-[min(92dvh,920px)] sm:rounded-[32px] dark:border-white/10 dark:bg-gray-900/75"
-          >
-            {/* Expiration Batch Form Modal */}
-            {shelfLifeModalOpen && activeShelfLifeItem && (
-              <div className="fixed inset-0 z-90000 flex items-center justify-center p-4">
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShelfLifeModalOpen(false)} />
-                <div className="relative w-full max-w-md rounded-[28px] border border-border/60 dark:border-white/10 bg-white dark:bg-gray-900/80 backdrop-blur-2xl p-6 shadow-2xl overflow-hidden">
-                  <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-blue-500/10 blur-2xl" />
-                  <div className="relative mb-4 flex items-center justify-between">
-                    <h3 className="text-lg font-black text-foreground flex items-center gap-2">
-                      <Calendar size={18} className="text-primary" />
-                      录入到货生产日期
-                    </h3>
-                    <button onClick={() => setShelfLifeModalOpen(false)} className="rounded-full p-1.5 hover:bg-black/5 dark:hover:bg-white/10 text-muted-foreground transition-colors">
-                      <X size={18} />
-                    </button>
+    <>
+      <div className="fixed inset-0 z-80000 flex items-center justify-center overflow-hidden px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4 md:p-6">
+        <div
+          className="fixed inset-0 bg-black/55 animate-modal-overlay"
+          onClick={() => {
+            if (!isSubmitting) onClose();
+          }}
+        />
+        <div className="relative z-10 flex h-full max-h-[min(100dvh,920px)] w-full max-w-5xl flex-col overflow-hidden rounded-[24px] border border-black/10 bg-white shadow-2xl animate-modal-content sm:max-h-[min(92dvh,920px)] sm:rounded-[28px] dark:border-white/12 dark:bg-[#111622]">
+          {/* 保质期批次子弹窗 */}
+          {shelfLifeModalOpen && activeShelfLifeItem ? (
+            <div className="fixed inset-0 z-90000 flex items-center justify-center p-4">
+              <div
+                className="fixed inset-0 bg-black/55 animate-modal-overlay"
+                onClick={() => {
+                  if (!isSavingShelfLife) setShelfLifeModalOpen(false);
+                }}
+              />
+              <div className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl animate-modal-content dark:border-white/12 dark:bg-[#111622]">
+                <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                      <Calendar size={17} />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-[16px] font-bold tracking-tight text-foreground">录入到货生产日期</h3>
+                      <p className="mt-0.5 text-xs text-muted-foreground">关联批次保质期追踪管理</p>
+                    </div>
                   </div>
-                  
-                  <div className="space-y-4">
-                    <div className="bg-primary/5 border border-primary/10 rounded-2xl p-3 text-xs space-y-1">
-                      <p className="font-bold text-primary">商品名称: {activeShelfLifeItem.shopProduct?.productName || activeShelfLifeItem.product?.name}</p>
-                      <p className="text-muted-foreground/80">到货数量: {activeShelfLifeItem.quantity} 件</p>
-                      <p className="text-muted-foreground/80">保质期设定: {activeShelfLifeItem.shopProduct?.shelfLifeDays} 天</p>
-                    </div>
+                  <button
+                    type="button"
+                    onClick={() => setShelfLifeModalOpen(false)}
+                    disabled={isSavingShelfLife}
+                    aria-label="关闭弹窗"
+                    className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-black/[0.02] text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
 
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">生产日期</label>
-                      <DatePicker 
-                        value={selectedProductionDate}
-                        onChange={(val) => setSelectedProductionDate(val)}
-                        placeholder="请选择生产日期"
-                        showClear={true}
-                        className="w-full h-10"
-                        triggerClassName="rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 px-4 h-10 text-sm text-foreground font-mono shadow-2xs"
-                      />
-                    </div>
+                <div className="space-y-4 px-5 py-5 sm:px-6">
+                  <div className="space-y-1 rounded-2xl border border-black/[0.07] bg-black/[0.02] px-3.5 py-3 text-xs dark:border-white/[0.08] dark:bg-white/[0.03]">
+                    <p className="font-bold text-foreground">
+                      {activeShelfLifeItem.shopProduct?.productName || activeShelfLifeItem.product?.name}
+                    </p>
+                    <p className="font-mono tabular-nums text-muted-foreground">
+                      到货数量 {activeShelfLifeItem.quantity} 件 · 保质期设定 {activeShelfLifeItem.shopProduct?.shelfLifeDays} 天
+                    </p>
+                  </div>
 
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">批次备注 (可选)</label>
-                      <input 
-                        type="text"
-                        placeholder="例如: 瓶身喷码/箱体完好"
-                        value={shelfLifeRemark}
-                        onChange={(e) => setShelfLifeRemark(e.target.value)}
-                        className="w-full h-10 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 px-4 text-foreground text-sm outline-none focus:ring-2 focus:ring-primary/20 transition-all shadow-2xs"
-                      />
-                    </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-muted-foreground">生产日期</label>
+                    <DatePicker
+                      value={selectedProductionDate}
+                      onChange={(val) => setSelectedProductionDate(val)}
+                      placeholder="请选择生产日期"
+                      showClear={true}
+                      className="h-10.5 w-full"
+                      triggerClassName="h-10.5 rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 font-mono text-sm font-semibold text-foreground shadow-none dark:border-white/10 dark:bg-white/[0.04]"
+                    />
+                  </div>
 
-                    <div className="flex gap-3 pt-2">
-                      <button
-                        onClick={() => setShelfLifeModalOpen(false)}
-                        className="flex-1 h-10 rounded-full border border-border/80 dark:border-white/10 text-sm font-bold text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 transition-all active:scale-95 shadow-2xs"
-                      >
-                        取消
-                      </button>
-                      <button
-                        onClick={handleSaveShelfLife}
-                        disabled={isSavingShelfLife || !selectedProductionDate}
-                        className="flex-1 h-10 rounded-full bg-primary text-primary-foreground text-sm font-bold shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all active:scale-95 disabled:opacity-50"
-                      >
-                        {isSavingShelfLife ? "保存中..." : "保存批次"}
-                      </button>
-                    </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-muted-foreground">批次备注（可选）</label>
+                    <input
+                      type="text"
+                      placeholder="例如：瓶身喷码 / 箱体完好"
+                      value={shelfLifeRemark}
+                      onChange={(e) => setShelfLifeRemark(e.target.value)}
+                      className="h-10.5 w-full rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/45 focus:border-amber-500/45 focus:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
+                    />
                   </div>
                 </div>
+
+                <div className="flex items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+                  <button
+                    type="button"
+                    onClick={() => setShelfLifeModalOpen(false)}
+                    disabled={isSavingShelfLife}
+                    className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-transparent px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/12 dark:hover:bg-white/[0.06]"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveShelfLife()}
+                    disabled={isSavingShelfLife || !selectedProductionDate}
+                    className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black"
+                  >
+                    {isSavingShelfLife ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                    <span>{isSavingShelfLife ? "保存中..." : "保存批次"}</span>
+                  </button>
+                </div>
               </div>
-            )}
-            
-            <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-3 py-3 sm:px-8 sm:py-6 dark:border-white/10">
-              <div className="flex flex-col gap-0.5 min-w-0">
-                <h2 className="text-lg sm:text-2xl font-black text-foreground flex items-center gap-2 sm:gap-3 truncate">
-                  {formData.type === "Inbound" || formData.type === AUTO_INBOUND_TYPE || formData.type === "Return" || formData.type === "InternalReturn" ? (
-                      <div className="flex items-center gap-2 truncate">
-                          <Package size={20} className="text-primary shrink-0 sm:w-6 sm:h-6" />
-                          <span className="truncate">
-                            {formData.type === AUTO_INBOUND_TYPE
-                              ? "自动补库存详情"
-                              : (Boolean(formData.id?.startsWith("PO-TR-")) || Boolean(formData.note?.includes("调货入库")) || Boolean(formData.note?.includes("调拨入库")))
-                              ? "调货入库详情"
-                              : effectiveReadOnly
-                              ? "单据详情"
-                              : (initialData ? "编辑单据" : "新增入库")}
-                          </span>
-                      </div>
-                  ) : (
-                      <div className="flex items-center gap-2 truncate">
-                          <ShoppingBag size={20} className="text-secondary shrink-0 sm:w-6 sm:h-6" />
-                          <span className="truncate">{effectiveReadOnly ? "采购详情" : (initialData && !initialData.isDraft ? "编辑采购单" : "新建采购单")}</span>
-                      </div>
-                  )}
+            </div>
+          ) : null}
+
+          {/* 弹窗顶栏 */}
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] px-4 py-3.5 dark:border-white/[0.07] sm:px-6 sm:py-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div
+                className={cn(
+                  "flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-xl border",
+                  isInboundLike
+                    ? "border-teal-500/20 bg-teal-500/10 text-teal-600 dark:text-teal-400"
+                    : "border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                )}
+              >
+                {isInboundLike ? <Package size={18} /> : <ShoppingBag size={18} />}
+              </div>
+              <div className="min-w-0">
+                <h2 className="truncate text-[16px] font-bold tracking-tight text-foreground sm:text-lg">
+                  {isInboundLike
+                    ? formData.type === AUTO_INBOUND_TYPE
+                      ? "自动补库存详情"
+                      : Boolean(formData.id?.startsWith("PO-TR-")) ||
+                          Boolean(formData.note?.includes("调货入库")) ||
+                          Boolean(formData.note?.includes("调拨入库"))
+                        ? "调货入库详情"
+                        : effectiveReadOnly
+                          ? "单据详情"
+                          : initialData
+                            ? "编辑单据"
+                            : "新增入库"
+                    : effectiveReadOnly
+                      ? "采购单详情"
+                      : initialData && !initialData.isDraft
+                        ? "编辑采购单"
+                        : "新建采购单"}
                 </h2>
-                {isSystemGenerated && (
-                  <p className="text-[10px] font-bold text-orange-500/80 tracking-wider flex items-center gap-1 whitespace-nowrap overflow-hidden">
-                    <AlertCircle size={10} strokeWidth={3} className="shrink-0" /> <span className="truncate">{formData.type === AUTO_INBOUND_TYPE ? "系统自动补库存记录，不支持修改" : "系统自动生成的记录，不支持修改"}</span>
+                {isSystemGenerated ? (
+                  <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                    <AlertCircle size={11} className="shrink-0" />
+                    <span className="truncate">
+                      {formData.type === AUTO_INBOUND_TYPE ? "系统自动补库存记录，不支持修改" : "系统自动生成的记录，不支持修改"}
+                    </span>
+                  </p>
+                ) : (
+                  <p className="mt-0.5 truncate font-mono text-[11.5px] tabular-nums text-muted-foreground">
+                    {formData.id}
                   </p>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                {onCreateNew ? (
-                  <button
-                    type="button"
-                    onClick={onCreateNew}
-                    className="inline-flex h-8.5 items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3.5 text-xs font-bold text-primary transition-all hover:bg-primary/20 active:scale-95"
-                    title="不使用当前在途采购单，按本次缺口新建一张采购单"
-                  >
-                    <Plus size={15} />
-                    <span className="hidden sm:inline">新建采购单</span>
-                    <span className="sm:hidden">新建</span>
-                  </button>
-                ) : null}
-                {initialData && !initialData.isDraft && (
-                  <div className="flex items-center gap-1.5 sm:gap-2 mr-1 sm:mr-2 border-r border-border/60 dark:border-white/10 pr-2 sm:pr-4">
-                    {onOverview && (
-                      <button 
-                        type="button"
-                        onClick={() => onOverview(formData)}
-                        className="h-8.5 px-3.5 rounded-full border border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 transition-all flex items-center gap-1.5 active:scale-95 shadow-2xs font-bold"
-                        title="查看货品明细汇总"
-                      >
-                        <BarChart3 size={15} className="shrink-0" />
-                        <span className="hidden md:inline text-xs">汇总</span>
-                      </button>
-                    )}
-                    {onExport && (
-                      <button 
-                        type="button"
-                        onClick={() => onExport(formData)}
-                        className="h-8.5 px-3.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-all flex items-center gap-1.5 active:scale-95 shadow-2xs font-bold"
-                        title="导出采购明细到 Excel"
-                      >
-                        <Download size={15} className="shrink-0" />
-                        <span className="hidden md:inline text-xs">导出</span>
-                      </button>
-                    )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {onCreateNew ? (
+                <button
+                  type="button"
+                  onClick={onCreateNew}
+                  className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-sky-500/25 bg-sky-500/10 px-3 text-xs font-bold text-sky-700 transition-colors hover:bg-sky-500/18 dark:text-sky-300"
+                  title="不使用当前在途采购单，按本次缺口新建一张采购单"
+                >
+                  <Plus size={14} />
+                  <span className="hidden sm:inline">新建采购单</span>
+                  <span className="sm:hidden">新建</span>
+                </button>
+              ) : null}
+              {initialData && !initialData.isDraft ? (
+                <div className="mr-0.5 flex items-center gap-1.5 border-r border-black/[0.08] pr-2 dark:border-white/[0.1] sm:mr-1 sm:gap-2 sm:pr-3">
+                  {onOverview ? (
+                    <button
+                      type="button"
+                      onClick={() => onOverview(formData)}
+                      className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-sky-500/25 bg-sky-500/10 px-3 text-xs font-bold text-sky-700 transition-colors hover:bg-sky-500/18 dark:text-sky-300"
+                      title="查看货品明细汇总"
+                    >
+                      <BarChart3 size={14} className="shrink-0" />
+                      <span className="hidden md:inline">汇总</span>
+                    </button>
+                  ) : null}
+                  {onExport ? (
+                    <button
+                      type="button"
+                      onClick={() => onExport(formData)}
+                      className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-700 transition-colors hover:bg-emerald-500/18 dark:text-emerald-300"
+                      title="导出采购明细"
+                    >
+                      <Download size={14} className="shrink-0" />
+                      <span className="hidden md:inline">导出</span>
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              <button
+                type="button"
+                aria-label="关闭采购单"
+                onClick={onClose}
+                disabled={isSubmitting}
+                className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-black/[0.02] text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 custom-scrollbar sm:space-y-5 sm:p-6">
+              {/* 基础信息区 */}
+              <div className="rounded-2xl border border-black/[0.07] bg-black/[0.015] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.02] sm:p-4">
+                {formData.type === "Purchase" ? (
+                  <div className="grid grid-cols-[minmax(7.25rem,1fr)_minmax(0,1fr)] gap-x-2.5 gap-y-3 sm:gap-x-3.5 lg:grid-cols-3">
+                    <div className="col-span-2 min-w-0 space-y-1.5 lg:col-span-1">
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                        <FileText size={12.5} className="text-sky-600 dark:text-sky-400" />
+                        <span>单据编号</span>
+                      </label>
+                      <div className="flex h-10.5 items-center truncate rounded-2xl border border-black/8 bg-white px-3.5 font-mono text-xs font-semibold text-foreground/90 dark:border-white/10 dark:bg-[#151c2b] sm:text-sm">
+                        {formData.id}
+                      </div>
+                    </div>
+
+                    <div className="min-w-0 space-y-1.5">
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                        <Calendar size={12.5} className="text-sky-600 dark:text-sky-400" />
+                        <span>下单时间</span>
+                      </label>
+                      {effectiveReadOnly ? (
+                        <div className="flex min-h-10.5 flex-col items-center justify-center rounded-2xl border border-black/8 bg-white px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-foreground dark:border-white/10 dark:bg-[#151c2b] sm:px-3.5 sm:text-sm">
+                          <span>{purchaseDate || "未设置时间"}</span>
+                          {purchaseTime ? <span className="text-[11px] leading-tight text-muted-foreground">{purchaseTime}</span> : null}
+                        </div>
+                      ) : (
+                        <DatePicker
+                          value={purchaseTime ? purchaseDate : ""}
+                          onChange={(value) => {
+                            if (value === purchaseDate) return;
+                            setFormData((current) => ({
+                              ...current,
+                              date: purchaseTime ? `${value} ${purchaseTime}` : value,
+                            }));
+                          }}
+                          placeholder="选择日期"
+                          showClear={false}
+                          isCompact
+                          secondaryLabel={purchaseTime}
+                          className="h-10.5 w-full"
+                          triggerClassName="h-10.5 rounded-2xl border border-black/8 bg-white px-2.5 font-mono text-xs font-semibold text-foreground shadow-none dark:border-white/10 dark:bg-[#151c2b] sm:px-3.5 sm:text-sm"
+                        />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 space-y-1.5">
+                      <label className="flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-muted-foreground">
+                        <MapPin size={12.5} className="shrink-0 text-sky-600 dark:text-sky-400" />
+                        <span>收货店铺</span>
+                      </label>
+                      {effectiveReadOnly || isPurchaseShopLocked ? (
+                        <div className="flex h-10.5 items-center rounded-2xl border border-black/8 bg-white px-3 text-xs font-semibold text-foreground dark:border-white/10 dark:bg-[#151c2b] sm:px-3.5 sm:text-sm">
+                          <span className="min-w-0 truncate">
+                            {formData.shopName?.trim()
+                              || addressList.find((item) => item.address && item.address === formData.shippingAddress)?.label?.trim()
+                              || "未设置店铺简称"}
+                          </span>
+                        </div>
+                      ) : (
+                        <CustomSelect
+                          value={formData.shippingAddress || ""}
+                          onChange={(val) => {
+                            const matched = addressList.find((a) => a.address === val);
+                            setFormData({
+                              ...formData,
+                              shippingAddress: val,
+                              shopName: matched?.label || formData.shopName || "",
+                            });
+                          }}
+                          options={addressList
+                            .filter((item) => !!item.address)
+                            .sort((left, right) => Number(Boolean(right.isDefault)) - Number(Boolean(left.isDefault)))
+                            .map((item) => ({
+                              value: item.address || "",
+                              label: item.label?.trim() || "未命名店铺",
+                            }))}
+                          placeholder="选择店铺"
+                          className="h-10.5"
+                          triggerClassName="h-10.5 rounded-2xl border border-black/8 bg-white px-3 text-xs font-semibold shadow-none dark:border-white/10 dark:bg-[#151c2b] sm:px-3.5 sm:text-sm"
+                          onAddNew={() => router.push("/profile#address-library")}
+                          addNewLabel="管理地址"
+                        />
+                      )}
+                    </div>
+                    {isPurchaseShopLocked && !effectiveReadOnly ? (
+                      <p className="col-span-full text-[11px] leading-snug text-muted-foreground lg:col-start-3">
+                        如需更换归属店铺，请新建采购单。
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                        <FileText size={12.5} className="text-teal-600 dark:text-teal-400" />
+                        <span>单据编号</span>
+                      </label>
+                      <div className="flex h-10.5 items-center truncate rounded-2xl border border-black/8 bg-white px-3.5 font-mono text-xs font-semibold text-foreground/90 dark:border-white/10 dark:bg-[#151c2b] sm:text-sm">
+                        {formData.id}
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                        <Calendar size={12.5} className="text-teal-600 dark:text-teal-400" />
+                        <span>{formData.type === "Inbound" ? "入库时间" : effectiveReadOnly ? "订单时间" : "时间"}</span>
+                      </label>
+                      <div className={cn("h-10.5", effectiveReadOnly && "pointer-events-none opacity-80")}>
+                        <DatePicker
+                          value={formData.date}
+                          onChange={(val) => setFormData({ ...formData, date: val })}
+                          placeholder="选择日期"
+                          showClear={false}
+                          className="h-10.5 w-full"
+                          triggerClassName="h-10.5 rounded-2xl border border-black/8 bg-white px-3.5 font-mono text-xs font-semibold text-foreground shadow-none dark:border-white/10 dark:bg-[#151c2b] sm:text-sm"
+                        />
+                      </div>
+                    </div>
                   </div>
                 )}
-                <button type="button" aria-label="关闭采购单" onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors active:scale-95 shrink-0">
-                  <X className="w-5 h-5 sm:w-5.5 sm:h-5.5" />
-                </button>
+              </div>
+
+              {/* 商品项目明细区 */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                  <div className="flex shrink-0 items-center gap-2 text-sm font-bold text-foreground">
+                    <div className="flex h-6.5 w-6.5 items-center justify-center rounded-lg border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                      <ListOrdered size={13} />
+                    </div>
+                    <span>{formData.type === "Inbound" ? "入库项目" : "采购项目"}</span>
+                    {formData.items.length > 0 ? (
+                      <span className="rounded-full border border-black/8 bg-black/[0.03] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground dark:border-white/10 dark:bg-white/[0.05]">
+                        {formData.items.length}
+                      </span>
+                    ) : null}
+                  </div>
+                  {formData.items.length > 0 && !effectiveReadOnly ? (
+                    <div className="flex items-center gap-1.5">
+                      {batchMode ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const allIds = filteredItems.map((i) => getPurchaseItemKey(i)).filter(Boolean);
+                              const allSelected = allIds.every((id) => batchSelected.has(id));
+                              setBatchSelected(allSelected ? new Set() : new Set(allIds));
+                            }}
+                            className="h-8 cursor-pointer whitespace-nowrap rounded-full border border-black/10 px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/12 dark:hover:bg-white/[0.06]"
+                          >
+                            {filteredItems.every((i) => batchSelected.has(getPurchaseItemKey(i))) ? "取消全选" : "全选"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (batchConfirming) {
+                                batchDelete();
+                                setBatchConfirming(false);
+                              } else {
+                                setBatchConfirming(true);
+                                setTimeout(() => setBatchConfirming(false), 3000);
+                              }
+                            }}
+                            disabled={batchSelected.size === 0}
+                            className={cn(
+                              "inline-flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors disabled:pointer-events-none disabled:opacity-40",
+                              batchConfirming
+                                ? "bg-rose-600 text-white"
+                                : "border border-rose-500/25 bg-rose-500/10 text-rose-600 hover:bg-rose-500/18 dark:text-rose-400"
+                            )}
+                          >
+                            <Trash2 size={12} />
+                            <span>{batchConfirming ? "确认删除？" : batchSelected.size > 0 ? `删除 ${batchSelected.size}` : "删除"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBatchMode(false);
+                              setBatchSelected(new Set());
+                              setBatchConfirming(false);
+                            }}
+                            className="h-8 cursor-pointer rounded-full border border-black/10 px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/12 dark:hover:bg-white/[0.06]"
+                          >
+                            取消
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setBatchMode(true)}
+                            className="h-8 cursor-pointer rounded-full border border-transparent px-3 text-xs font-semibold text-muted-foreground transition-colors hover:border-rose-500/20 hover:bg-rose-500/8 hover:text-rose-600 dark:hover:text-rose-400"
+                          >
+                            批量删除
+                          </button>
+                          <button
+                            type="button"
+                            onClick={addItem}
+                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-foreground px-3.5 text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black"
+                          >
+                            <Plus size={13} />
+                            <span>继续添加</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+
+                {formData.items.length > 0 ? (
+                  <div className="relative">
+                    <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="搜索本单商品名称或货号..."
+                      className="h-9.5 w-full rounded-full border border-black/10 bg-black/[0.02] pl-9.5 pr-8 text-xs font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-foreground/30 focus:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus:border-white/25 dark:focus:bg-[#0e131e]"
+                    />
+                    {searchQuery ? (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery("")}
+                        aria-label="清空搜索"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-muted-foreground hover:text-foreground"
+                      >
+                        <X size={13} />
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {/* 极净实底商品明细表 */}
+                <div className="overflow-hidden rounded-2xl border border-black/[0.08] bg-white dark:border-white/[0.08] dark:bg-[#151c2b]">
+                  {formData.items.length > 0 ? (
+                    <div className={cn(
+                      "hidden gap-4 border-b border-black/[0.06] bg-black/[0.025] px-5 py-3 text-xs font-bold text-muted-foreground dark:border-white/[0.07] dark:bg-white/[0.03] sm:grid",
+                      effectiveReadOnly ? "grid-cols-[1fr_100px_120px_120px]" : "grid-cols-[1fr_90px_120px_120px_48px]"
+                    )}>
+                      <div className="text-left">商品明细 <span className="text-rose-500">*</span></div>
+                      <div className="text-center">数量 <span className="text-rose-500">*</span></div>
+                      <div className="text-center">单价 <span className="text-rose-500">*</span></div>
+                      <div className="pr-2 text-right">小计</div>
+                      {!effectiveReadOnly ? <div /> : null}
+                    </div>
+                  ) : null}
+
+                  <div className="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
+                    {filteredItems.map((item) => (
+                      <PurchaseItemRow
+                        key={getPurchaseItemKey(item)}
+                        item={item}
+                        readOnly={effectiveReadOnly}
+                        products={products}
+                        suppliers={suppliers}
+                        onUpdate={updateItem}
+                        onRemove={removeItem}
+                        quantityInput={quantityDrafts[getPurchaseItemKey(item)] ?? (item.quantity ? String(item.quantity) : "")}
+                        onQuantityInputChange={handleQuantityInputChange}
+                        onQuantityInputBlur={handleQuantityInputBlur}
+                        costPriceInput={costPriceDrafts[getPurchaseItemKey(item)] ?? (item.costPrice ? String(item.costPrice) : "")}
+                        onCostPriceInputChange={handleCostPriceInputChange}
+                        onCostPriceInputBlur={handleCostPriceInputBlur}
+                        lineTotalInput={
+                          lineTotalDrafts[getPurchaseItemKey(item)] ??
+                          (item.quantity ? String(Number((item.quantity * (item.costPrice ?? 0)).toFixed(2))) : "")
+                        }
+                        onLineTotalInputChange={handleLineTotalInputChange}
+                        onLineTotalInputBlur={handleLineTotalInputBlur}
+                        allowCostEdit={canBackfillReceivedCosts}
+                        isChecked={batchMode ? batchSelected.has(getPurchaseItemKey(item)) : undefined}
+                        onToggle={batchMode && !effectiveReadOnly ? toggleBatchSelect : undefined}
+                        onManageShelfLife={handleOpenShelfLifeModal}
+                      />
+                    ))}
+                  </div>
+
+                  {formData.items.length > 0 && filteredItems.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground">
+                      <span className="text-sm font-bold text-foreground">未找到匹配商品</span>
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery("")}
+                        className="cursor-pointer text-xs font-bold text-sky-600 hover:underline dark:text-sky-400"
+                      >
+                        清除搜索内容
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {formData.items.length === 0 ? (
+                    <button
+                      type="button"
+                      onClick={addItem}
+                      disabled={effectiveReadOnly}
+                      className="group flex h-44 w-full cursor-pointer flex-col items-center justify-center gap-2 p-8 text-muted-foreground transition-colors hover:bg-black/[0.02] hover:text-foreground disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-white/[0.02]"
+                    >
+                      <div className="flex h-11 w-11 items-center justify-center rounded-full border border-black/10 bg-black/[0.03] transition-colors group-hover:border-foreground/25 dark:border-white/10 dark:bg-white/[0.05]">
+                        <Plus size={19} />
+                      </div>
+                      <div className="flex flex-col text-center">
+                        <span className="text-sm font-bold text-foreground">{effectiveReadOnly ? "暂无采购项目" : "添加采购项目"}</span>
+                        <span className="mt-0.5 text-xs text-muted-foreground">
+                          {effectiveReadOnly ? "该采购单中不包含任何商品明细" : "点击开始为这张采购单挑选商品"}
+                        </span>
+                      </div>
+                    </button>
+                  ) : null}
+                </div>
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1 overflow-hidden">
-                <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:space-y-6 sm:p-7">
-                    {/* Basic Info - 通透无套盒的高级卡片 */}
-                    <div className="rounded-[20px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-3 shadow-xs backdrop-blur-md sm:rounded-[26px] sm:p-5 dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent">
-                        {formData.type === "Purchase" ? (
-                            <div className="grid grid-cols-[minmax(7.25rem,1fr)_minmax(0,1fr)] gap-x-2 gap-y-3.5 sm:gap-x-3.5 lg:grid-cols-3">
-                                <div className="col-span-2 min-w-0 space-y-1.5 lg:col-span-1">
-                                    <label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                                        <FileText size={13} className="text-primary/70" /> 单据编号
-                                    </label>
-                                    <div className="h-10 px-4 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 flex items-center text-xs sm:text-sm font-mono font-semibold text-foreground/85 shadow-2xs truncate">
-                                        {formData.id}
-                                    </div>
-                                </div>
-
-                                <div className="min-w-0 space-y-1.5">
-                                    <label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                                        <Calendar size={13} className="text-primary/70" /> 下单时间
-                                    </label>
-                                    {effectiveReadOnly ? (
-                                        <div className="flex min-h-11 flex-col items-center justify-center rounded-full border border-border/80 bg-white px-2.5 py-1 text-xs font-semibold text-foreground tabular-nums shadow-2xs sm:px-4 sm:text-sm dark:border-white/10 dark:bg-white/5">
-                                            <span>{purchaseDate || "未设置时间"}</span>
-                                            {purchaseTime && <span className="text-[11px] leading-tight text-muted-foreground">{purchaseTime}</span>}
-                                        </div>
-                                    ) : (
-                                        <DatePicker 
-                                            value={purchaseTime ? purchaseDate : ""}
-                                            onChange={(value) => {
-                                                if (value === purchaseDate) return;
-                                                setFormData((current) => ({
-                                                    ...current,
-                                                    date: purchaseTime ? `${value} ${purchaseTime}` : value,
-                                                }));
-                                            }}
-                                            placeholder="选择日期"
-                                            showClear={false}
-                                            isCompact
-                                            secondaryLabel={purchaseTime}
-                                            className="h-11 w-full"
-                                            triggerClassName="h-11 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 px-2 sm:px-4 text-xs sm:text-sm text-foreground shadow-2xs font-mono"
-                                        />
-                                    )}
-                                </div>
-
-                                <div className="min-w-0 space-y-1.5">
-                                    <label className="flex items-center gap-1 whitespace-nowrap text-xs font-bold text-muted-foreground sm:gap-1.5 sm:tracking-wider">
-                                        <MapPin size={13} className="shrink-0 text-primary/70" /> 收货店铺
-                                    </label>
-                                    {effectiveReadOnly || isPurchaseShopLocked ? (
-                                        <div className="flex h-11 items-center rounded-full border border-border/80 bg-white px-2.5 text-xs font-semibold shadow-2xs sm:px-4 sm:text-sm dark:border-white/10 dark:bg-white/5">
-                                            <span className="min-w-0 truncate">
-                                                {formData.shopName?.trim()
-                                                    || addressList.find((item) => item.address && item.address === formData.shippingAddress)?.label?.trim()
-                                                    || "未设置店铺简称"}
-                                            </span>
-                                        </div>
-                                    ) : (
-                                        <CustomSelect 
-                                            value={formData.shippingAddress || ""}
-                                            onChange={(val) => {
-                                                const matched = addressList.find(a => a.address === val);
-                                                setFormData({
-                                                    ...formData,
-                                                    shippingAddress: val,
-                                                    shopName: matched?.label || formData.shopName || ""
-                                                });
-                                            }}
-                                            options={addressList
-                                                .filter((item) => !!item.address)
-                                                .sort((left, right) => Number(Boolean(right.isDefault)) - Number(Boolean(left.isDefault)))
-                                                .map((item) => ({
-                                                    value: item.address || "",
-                                                    label: item.label?.trim() || "未命名店铺"
-                                                }))}
-                                            placeholder="选择店铺"
-                                            className="h-11"
-                                            triggerClassName="h-11 rounded-full border border-border/80 dark:border-white/10 bg-white dark:bg-white/5 px-2.5 sm:px-4 text-xs sm:text-sm shadow-2xs"
-                                            onAddNew={() => router.push("/profile#address-library")}
-                                            addNewLabel="管理地址"
-                                        />
-                                    )}
-                                </div>
-                                {isPurchaseShopLocked && !effectiveReadOnly && (
-                                    <p className="col-span-full text-[11px] leading-snug text-muted-foreground lg:col-start-3">更换店铺需新建采购单。</p>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                                <div className="space-y-1.5">
-                                    <label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                                        <FileText size={13} className="text-primary/70" /> 单据编号
-                                    </label>
-                                    <div className="h-10 px-4 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 flex items-center text-xs sm:text-sm font-mono font-semibold text-foreground/85 shadow-2xs truncate">
-                                        {formData.id}
-                                    </div>
-                                </div>
-                                <div className="space-y-1.5">
-                                    <label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                                        <Calendar size={13} className="text-primary/70" /> {formData.type === "Inbound" ? "入库时间" : (effectiveReadOnly ? "订单时间" : "时间")}
-                                    </label>
-                                    <div className={`h-10 ${effectiveReadOnly ? "pointer-events-none opacity-80" : ""}`}>
-                                        <DatePicker 
-                                            value={formData.date}
-                                            onChange={(val) => setFormData({...formData, date: val})}
-                                            placeholder="选择日期"
-                                            showClear={false}
-                                            className="h-10 w-full"
-                                            triggerClassName="h-10 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 px-4 text-xs sm:text-sm text-foreground shadow-2xs font-mono"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        )}
+            {/* 底栏：费用汇总 + 操作按钮 */}
+            <div className="relative z-10 shrink-0 border-t border-black/[0.06] bg-black/[0.015] px-4 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6 sm:py-4">
+              <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center lg:gap-6">
+                {!isSystemGenerated && formData.type !== "Inbound" ? (
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <div className="grid grid-cols-3 items-center gap-2">
+                      <FeePill
+                        icon={Truck}
+                        label="运费"
+                        value={formData.shippingFees}
+                        inputValue={shippingFeeInput}
+                        onChange={setShippingFeeInput}
+                        onBlur={() => commitFeeInput("shippingFees", shippingFeeInput, setShippingFeeInput)}
+                        readOnly={effectiveReadOnly}
+                        colorClass="focus-within:border-sky-500/45"
+                      />
+                      <FeePill
+                        icon={Plus}
+                        label="其它"
+                        value={formData.extraFees}
+                        inputValue={extraFeeInput}
+                        onChange={setExtraFeeInput}
+                        onBlur={() => commitFeeInput("extraFees", extraFeeInput, setExtraFeeInput)}
+                        readOnly={effectiveReadOnly}
+                        colorClass="focus-within:border-sky-500/45"
+                      />
+                      <FeePill
+                        icon={Minus}
+                        label="折扣"
+                        value={formData.discountAmount || 0}
+                        inputValue={discountInput}
+                        onChange={setDiscountInput}
+                        onBlur={() => commitFeeInput("discountAmount", discountInput, setDiscountInput)}
+                        readOnly={effectiveReadOnly}
+                        colorClass="border-amber-500/25 bg-amber-500/[0.05] dark:bg-amber-500/[0.08]"
+                      />
                     </div>
+                    <p className="text-[11px] leading-snug text-muted-foreground">
+                      运费与其它费用按总件数均摊至单件成本，折扣仅抵扣整单实付。
+                    </p>
+                  </div>
+                ) : null}
 
-                    {/* Items Section */}
-                    <div className="space-y-3">
-                        {/* Title & Buttons Row */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                            <label className="text-sm font-black text-foreground flex items-center gap-2 shrink-0 tracking-wide">
-                                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                    <ListOrdered size={13} />
-                                </div>
-                                {formData.type === "Inbound" ? "入库项目" : "采购项目"} {formData.items.length > 0 && `(${formData.items.length})`}
-                            </label>
-                            {formData.items.length > 0 && !effectiveReadOnly && (
-                                <div className="flex items-center gap-2">
-                                    {batchMode ? (
-                                        <>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    const allIds = filteredItems.map(i => getPurchaseItemKey(i)).filter(Boolean);
-                                                    const allSelected = allIds.every(id => batchSelected.has(id));
-                                                    setBatchSelected(allSelected ? new Set() : new Set(allIds));
-                                                }}
-                                                className="text-xs font-bold text-muted-foreground hover:text-foreground px-3.5 py-1.5 rounded-full border border-border/80 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 transition-all active:scale-95 whitespace-nowrap shadow-2xs"
-                                            >
-                                                {filteredItems.every(i => batchSelected.has(getPurchaseItemKey(i))) ? "取消全选" : "全选"}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (batchConfirming) {
-                                                        batchDelete();
-                                                        setBatchConfirming(false);
-                                                    } else {
-                                                        setBatchConfirming(true);
-                                                        setTimeout(() => setBatchConfirming(false), 3000);
-                                                    }
-                                                }}
-                                                disabled={batchSelected.size === 0}
-                                                className={cn(
-                                                    "flex items-center gap-1 text-xs font-bold px-3.5 py-1.5 rounded-full transition-all active:scale-95 disabled:opacity-30 disabled:pointer-events-none whitespace-nowrap shadow-2xs",
-                                                    batchConfirming
-                                                        ? "text-white bg-destructive hover:bg-destructive/90"
-                                                        : "text-destructive bg-destructive/10 hover:bg-destructive/20 border border-destructive/20"
-                                                )}
-                                            >
-                                                <Trash2 size={12} /> {batchConfirming ? `确认？` : (batchSelected.size > 0 ? `删除 ${batchSelected.size}` : "删除")}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => { setBatchMode(false); setBatchSelected(new Set()); setBatchConfirming(false); }}
-                                                className="text-xs font-bold text-muted-foreground px-3.5 py-1.5 rounded-full border border-border/80 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 transition-all active:scale-95 shadow-2xs"
-                                            >
-                                                取消
-                                            </button>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <button
-                                                type="button"
-                                                onClick={() => setBatchMode(true)}
-                                                className="text-xs font-bold text-muted-foreground hover:text-destructive hover:bg-destructive/5 px-3 py-1.5 rounded-full border border-transparent hover:border-destructive/20 transition-all active:scale-95"
-                                            >
-                                                批量删除
-                                            </button>
-                                            <button 
-                                                type="button"
-                                                onClick={addItem}
-                                                className="flex items-center gap-1.5 text-xs font-black text-primary hover:bg-primary/15 bg-primary/10 px-4 py-1.5 rounded-full border border-primary/20 transition-all active:scale-95 shadow-2xs"
-                                            >
-                                                <Plus size={14} /> 继续添加
-                                            </button>
-                                        </>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                        
-                        {/* Search Bar Row */}
-                        {formData.items.length > 0 && (
-                            <div className="relative">
-                                <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                                <input 
-                                    type="text"
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder="搜索商品名或货号..."
-                                    className="w-full h-10 pl-9.5 pr-8 rounded-full bg-white dark:bg-white/5 border border-border/80 dark:border-white/10 text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all font-semibold placeholder:font-normal placeholder:text-muted-foreground/50 shadow-2xs"
-                                />
-                                {searchQuery && (
-                                    <button 
-                                        type="button" 
-                                        onClick={() => setSearchQuery("")}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground active:scale-90 rounded-full"
-                                    >
-                                        <X size={13} />
-                                    </button>
-                                )}
-                            </div>
-                        )}
-
-                        {/* 一体化现代平铺表格容器 */}
-                        <div className="rounded-[22px] sm:rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background dark:border-white/10 dark:from-white/[0.05] dark:via-blue-500/[0.02] dark:to-transparent overflow-hidden shadow-xs backdrop-blur-md">
-                            {/* Desktop Header */}
-                            {formData.items.length > 0 && (
-                                <div className={`hidden sm:grid ${batchMode ? (effectiveReadOnly ? 'grid-cols-[1fr_100px_120px_120px]' : 'grid-cols-[1fr_90px_120px_120px_48px]') : (effectiveReadOnly ? 'grid-cols-[1fr_100px_120px_120px]' : 'grid-cols-[1fr_90px_120px_120px_48px]')} gap-4 px-5 py-3 text-xs font-black text-foreground bg-muted/40 dark:bg-white/[0.03] border-b border-border/60 dark:border-white/10`}>
-                                    <div className="text-left">商品明细 <span className="text-red-500">*</span></div>
-                                    <div className="text-center">数量 <span className="text-red-500">*</span></div>
-                                    <div className="text-center">单价 <span className="text-red-500">*</span></div>
-                                    <div className="text-right pr-2">小计</div>
-                                    {!effectiveReadOnly && <div></div>}
-                                </div>
-                            )}
-
-                            <div className="divide-y divide-border/60 dark:divide-white/[0.06]">
-                                {filteredItems.map((item) => (
-                                    <PurchaseItemRow 
-                                        key={getPurchaseItemKey(item)}
-                                        item={item}
-                                        readOnly={effectiveReadOnly}
-                                        products={products}
-                                        suppliers={suppliers}
-                                        onUpdate={updateItem}
-                                        onRemove={removeItem}
-                                        quantityInput={quantityDrafts[getPurchaseItemKey(item)] ?? (item.quantity ? String(item.quantity) : "")}
-                                        onQuantityInputChange={handleQuantityInputChange}
-                                        onQuantityInputBlur={handleQuantityInputBlur}
-                                        costPriceInput={costPriceDrafts[getPurchaseItemKey(item)] ?? (item.costPrice ? String(item.costPrice) : "")}
-                                        onCostPriceInputChange={handleCostPriceInputChange}
-                                        onCostPriceInputBlur={handleCostPriceInputBlur}
-                                        lineTotalInput={
-                                            lineTotalDrafts[getPurchaseItemKey(item)] ??
-                                            (item.quantity ? String(Number((item.quantity * (item.costPrice ?? 0)).toFixed(2))) : "")
-                                        }
-                                        onLineTotalInputChange={handleLineTotalInputChange}
-                                        onLineTotalInputBlur={handleLineTotalInputBlur}
-                                        allowCostEdit={canBackfillReceivedCosts}
-                                        isChecked={batchMode ? batchSelected.has(getPurchaseItemKey(item)) : undefined}
-                                        onToggle={batchMode && !effectiveReadOnly ? toggleBatchSelect : undefined}
-                                        onManageShelfLife={handleOpenShelfLifeModal}
-                                    />
-                                ))}
-                            </div>
-                            
-                            {formData.items.length > 0 && filteredItems.length === 0 && (
-                                <div className="py-12 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                                    <span className="text-sm font-bold text-foreground">未找到匹配商品</span>
-                                    <button 
-                                        type="button" 
-                                        onClick={() => setSearchQuery("")}
-                                        className="text-xs text-primary hover:underline font-bold"
-                                    >
-                                        清除搜索内容
-                                    </button>
-                                </div>
-                            )}
-                            
-                            {formData.items.length === 0 && (
-                                <button
-                                    type="button"
-                                    onClick={addItem}
-                                    className="w-full h-44 flex flex-col items-center justify-center gap-2 p-8 hover:bg-primary/5 transition-all text-muted-foreground hover:text-primary group"
-                                >
-                                    <div className="h-11 w-11 rounded-full bg-muted/60 dark:bg-white/5 group-hover:bg-primary/10 flex items-center justify-center transition-colors">
-                                        <Plus size={20} />
-                                    </div>
-                                    <div className="flex flex-col text-center">
-                                        <span className="text-sm font-bold">{effectiveReadOnly ? "暂无采购项目" : "添加采购项目"}</span>
-                                        <span className="text-xs opacity-60">
-                                            {effectiveReadOnly ? "该采购单中不包含任何商品明细" : "点击开始为这张采购单添加商品项目"}
-                                        </span>
-                                    </div>
-                                </button>
-                            )}
-                        </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end sm:gap-6">
+                  <div className="flex flex-col sm:items-end">
+                    <span className="text-[11px] font-medium text-muted-foreground">实付总计</span>
+                    <div className="flex items-baseline gap-0.5 font-mono leading-none tabular-nums">
+                      <span className="text-xs font-bold text-muted-foreground">¥</span>
+                      <span className="text-xl font-black text-foreground sm:text-2xl">
+                        {calculateTotal().toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
                     </div>
+                  </div>
 
+                  {!readOnly ? (
+                    <div className="flex items-center gap-2 sm:border-l sm:border-black/[0.08] sm:pl-5 dark:sm:border-white/[0.1]">
+                      {canBackfillReceivedCosts ? (
+                        <button
+                          type="submit"
+                          disabled={isSubmitting}
+                          className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-5 text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50 dark:bg-white dark:text-black"
+                        >
+                          {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : <Check size={14} />}
+                          <span>{isSubmitting ? "保存中..." : "保存成本"}</span>
+                        </button>
+                      ) : null}
+                      {formData.status === "Received" && !isSystemGenerated ? (
+                        <button
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={() => void handleRevokeReceived()}
+                          className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/12 px-4.5 text-xs font-bold text-amber-700 transition-colors hover:bg-amber-500/20 disabled:pointer-events-none disabled:opacity-50 dark:text-amber-300"
+                        >
+                          {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : null}
+                          <span>{isSubmitting ? "处理中..." : "撤销入库"}</span>
+                        </button>
+                      ) : null}
+                      {!canBackfillReceivedCosts && ((formData.status as string) === "Confirmed" || (formData.status as string) === "Ordered" || formData.status === "Shipped") ? (
+                        <>
+                          <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-black/12 bg-transparent px-4 text-xs font-semibold text-foreground transition-colors hover:bg-black/[0.04] disabled:pointer-events-none disabled:opacity-50 dark:border-white/14 dark:hover:bg-white/[0.06]"
+                          >
+                            {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : null}
+                            <span>{isSubmitting ? "保存中..." : "保存采购单"}</span>
+                          </button>
+
+                          {isNewPurchase ? (
+                            <button
+                              type="submit"
+                              disabled={isSubmitting}
+                              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-5 text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50 dark:bg-white dark:text-black"
+                            >
+                              {isSubmitting ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={14} className="hidden sm:block" />}
+                              <span>{isSubmitting ? "下单中..." : "确认下单"}</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={() => void handleAction("Received")}
+                              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-5 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
+                            >
+                              {isSubmitting ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                              <span>{isSubmitting ? "入库中..." : "确认入库"}</span>
+                            </button>
+                          )}
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
-
-                {/* Modern Footer Summary Panel */}
-                <div className="relative z-10 shrink-0 border-t border-border/60 bg-white/90 p-3 backdrop-blur-xl sm:p-4 sm:px-8 dark:border-white/10 dark:bg-gray-900/80">
-                    <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center lg:gap-6">
-                        {/* Fee inputs */}
-                        {!isSystemGenerated && formData.type !== "Inbound" && (
-                            <div className="flex min-w-0 flex-1 flex-col gap-2">
-                                <div className="grid grid-cols-3 items-center gap-1.5 sm:gap-2">
-                                    <FeePill 
-                                        icon={Truck}
-                                        label="运费"
-                                        value={formData.shippingFees}
-                                        inputValue={shippingFeeInput}
-                                        onChange={setShippingFeeInput}
-                                        onBlur={() => commitFeeInput("shippingFees", shippingFeeInput, setShippingFeeInput)}
-                                        readOnly={effectiveReadOnly}
-                                        colorClass="hover:border-orange-500/30"
-                                    />
-                                    <FeePill 
-                                        icon={Plus}
-                                        label="其它"
-                                        value={formData.extraFees}
-                                        inputValue={extraFeeInput}
-                                        onChange={setExtraFeeInput}
-                                        onBlur={() => commitFeeInput("extraFees", extraFeeInput, setExtraFeeInput)}
-                                        readOnly={effectiveReadOnly}
-                                        colorClass="hover:border-blue-500/30"
-                                    />
-                                    <FeePill 
-                                        icon={Minus}
-                                        label="折扣"
-                                        value={formData.discountAmount || 0}
-                                        inputValue={discountInput}
-                                        onChange={setDiscountInput}
-                                        onBlur={() => commitFeeInput("discountAmount", discountInput, setDiscountInput)}
-                                        readOnly={effectiveReadOnly}
-                                        colorClass="bg-amber-500/5 border-amber-500/20 hover:border-amber-500/40"
-                                    />
-                                </div>
-                                <p className="text-[10px] leading-snug text-muted-foreground sm:text-[11px]">
-                                    运费和其它费用会按采购单总件数自动均摊到单件成本，折扣仅抵扣整单金额。
-                                </p>
-                            </div>
-                        )}
-
-                        {/* Total & Primary Action Container */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-8">
-                            {/* Final Total */}
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-0 sm:gap-3">
-                                <span className="text-[9px] sm:text-[10px] font-black text-muted-foreground uppercase tracking-widest opacity-60">实付总计</span>
-                                <div className="flex items-baseline gap-0.5 sm:gap-1">
-                                    <span className="text-[10px] sm:text-xs font-bold text-primary">￥</span>
-                                    <span className="text-xl sm:text-2xl font-black text-foreground font-mono tabular-nums leading-none">
-                                        {calculateTotal().toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                    </span>
-                                </div>
-                            </div>
-
-                            {/* Actions Container */}
-                            {!readOnly && (
-                                <div className="flex items-center gap-2 sm:border-l sm:border-border/60 dark:border-white/10 sm:pl-6 h-9 sm:h-10">
-                                    {canBackfillReceivedCosts && (
-                                        <button
-                                            type="submit"
-                                            disabled={isSubmitting}
-                                            className="px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-[10px] sm:text-xs font-black transition-all shadow-lg bg-primary text-primary-foreground shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none flex items-center gap-1.5"
-                                        >
-                                            {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : null}
-                                            {isSubmitting ? "保存中..." : "保存成本"}
-                                        </button>
-                                    )}
-                                    {formData.status === "Received" && !isSystemGenerated && (
-                                        <button
-                                            type="button"
-                                            disabled={isSubmitting}
-                                            onClick={handleRevokeReceived}
-                                            className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-[10px] sm:text-xs font-black transition-all shadow-2xs bg-amber-500/12 text-amber-600 hover:bg-amber-500/20 dark:text-amber-400 disabled:opacity-50 disabled:pointer-events-none flex items-center gap-1.5"
-                                        >
-                                            {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : null}
-                                            {isSubmitting ? "处理中..." : "撤销入库"}
-                                        </button>
-                                    )}
-                                    {!canBackfillReceivedCosts && ((formData.status as string) === "Confirmed" || (formData.status as string) === "Ordered" || formData.status === "Shipped") && (
-                                        <>
-                                            <button
-                                                type="submit"
-                                                disabled={isSubmitting}
-                                                className="px-3.5 sm:px-4 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5 rounded-full border border-border/80 dark:border-white/10 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center gap-1.5 shadow-2xs"
-                                            >
-                                                {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : null}
-                                                {isSubmitting ? "保存中..." : "保存采购单"}
-                                            </button>
-
-                                            {isNewPurchase ? (
-                                                <button
-                                                    type="submit"
-                                                    disabled={isSubmitting}
-                                                    className="px-5 sm:px-6 py-2 sm:py-2.5 bg-primary text-primary-foreground text-[10px] sm:text-xs font-black rounded-full shadow-lg shadow-primary/25 hover:shadow-primary/35 hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center gap-1.5 sm:gap-2 disabled:opacity-50 disabled:pointer-events-none"
-                                                >
-                                                    {isSubmitting ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={14} className="hidden sm:block" />}
-                                                    {isSubmitting ? "下单中..." : "确认下单"}
-                                                </button>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    disabled={isSubmitting}
-                                                    onClick={() => handleAction("Received")}
-                                                    className="px-6 sm:px-8 py-2 sm:py-2.5 rounded-full text-[10px] sm:text-xs font-black transition-all shadow-lg bg-emerald-500 text-white shadow-emerald-500/25 hover:shadow-emerald-500/35 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none flex items-center gap-1.5"
-                                                >
-                                                    {isSubmitting ? <Loader2 size={14} className="animate-spin" /> : null}
-                                                    {isSubmitting ? "入库中..." : "确认入库"}
-                                                </button>
-                                            )}
-                                        </>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            </form>
-          </motion.div>
+              </div>
+            </div>
+          </form>
         </div>
+      </div>
 
-        <ProductSelectionModal 
-          isOpen={isSelectionModalOpen}
-          onClose={() => setIsSelectionModalOpen(false)}
-          onSelect={handleBatchAdd}
-          showPrice={true}
-          selectedIds={selectedProductIds}
-          selectedBadgeLabel="已在采购单中"
-          unselectedOnlyLabel="显示未添加"
-          unselectedOnlyTitle="切换是否只显示当前采购单未添加的商品"
-          fetchPath={purchaseCatalogFetchPath}
-          respectPublicVisibility={false}
-          showPlatformSelector={false}
-          query={purchaseCatalogQuery}
-          loadAllOnOpen
-          lockLibraryId={lockedLibraryIdForPurchase}
-          defaultViewMode="list"
-        />
+      <ProductSelectionModal
+        isOpen={isSelectionModalOpen}
+        onClose={() => setIsSelectionModalOpen(false)}
+        onSelect={handleBatchAdd}
+        showPrice={true}
+        selectedIds={selectedProductIds}
+        selectedBadgeLabel="已在采购单中"
+        unselectedOnlyLabel="显示未添加"
+        unselectedOnlyTitle="切换是否只显示当前采购单未添加的商品"
+        fetchPath={purchaseCatalogFetchPath}
+        respectPublicVisibility={false}
+        showPlatformSelector={false}
+        query={purchaseCatalogQuery}
+        loadAllOnOpen
+        lockLibraryId={lockedLibraryIdForPurchase}
+        defaultViewMode="list"
+      />
 
-        {/* Image Gallery Preview */}
-        <ImageGallery 
-          isOpen={galleryState.isOpen}
-          images={galleryState.images}
-          initialIndex={galleryState.currentIndex}
-          onClose={() => setGalleryState(prev => ({ ...prev, isOpen: false }))}
-        />
-      </>
-    )}
-  </AnimatePresence>,
+      <ImageGallery
+        isOpen={galleryState.isOpen}
+        images={galleryState.images}
+        initialIndex={galleryState.currentIndex}
+        onClose={() => setGalleryState((prev) => ({ ...prev, isOpen: false }))}
+      />
+    </>,
     document.body
   );
 }

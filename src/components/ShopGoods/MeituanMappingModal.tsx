@@ -5,14 +5,11 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   UploadCloud,
-  FileSpreadsheet,
   Download,
   Search,
   CheckCircle2,
-  AlertTriangle,
   Link2,
   Trash2,
-  RotateCcw,
   Sparkles,
   ChevronLeft,
   ChevronRight,
@@ -22,10 +19,7 @@ import {
   Store,
   RefreshCw,
   Loader2,
-  Layers,
-  HelpCircle,
   Tag,
-  ArrowRight,
   ChevronDown,
   Check,
 } from "lucide-react";
@@ -405,8 +399,8 @@ export function MeituanMappingModal({
       showToast(`已保存${activePlatformConfig.idLabel}`, "success");
       setPlatformIdDrafts((prev) => ({ ...prev, [draftKey]: value }));
       refreshMapping();
-    } catch (err: any) {
-      showToast(err?.message || "保存平台商品 ID 失败", "error");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "保存平台商品 ID 失败", "error");
     } finally {
       setSavingPlatformIds((prev) => ({ ...prev, [draftKey]: false }));
     }
@@ -568,7 +562,7 @@ export function MeituanMappingModal({
       document.body.removeChild(a);
 
       showToast("已成功导出回写表格！可使用油猴助手在美团后台批量回填店内码", "success");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("导出异常", err);
       showToast(err instanceof Error ? err.message : "导出表格失败", "error");
     } finally {
@@ -629,47 +623,68 @@ export function MeituanMappingModal({
     });
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (isUploadOpen || Boolean(targetProductForPicker) || confirmConfig.isOpen) return;
+      if (isShopDropdownOpen) {
+        setIsShopDropdownOpen(false);
+        return;
+      }
+      onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isUploadOpen, targetProductForPicker, confirmConfig.isOpen, isShopDropdownOpen, onClose]);
+
   if (!isOpen) return null;
 
   return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-[10001] flex items-center justify-center bg-black/60 dark:bg-[#080c16]/75 backdrop-blur-md p-2 sm:p-6 md:p-8 overflow-hidden">
+      <div
+        className="fixed inset-0 z-[10001] flex items-center justify-center bg-black/55 p-2 sm:p-5 md:p-6 overflow-hidden"
+        onClick={() => {
+          if (!isUploadOpen && !targetProductForPicker && !confirmConfig.isOpen) {
+            onClose();
+          }
+        }}
+      >
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
+          initial={{ opacity: 0, scale: 0.98, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          className="relative flex flex-col w-full max-w-7xl h-[96dvh] max-h-[96dvh] rounded-[24px] sm:h-[92vh] sm:max-h-[92vh] sm:rounded-[36px] border border-border/80 dark:border-white/10 bg-card/98 dark:bg-[#0b111e]/98 backdrop-blur-2xl shadow-2xl overflow-hidden"
+          exit={{ opacity: 0, scale: 0.98, y: 10 }}
+          transition={{ duration: 0.16 }}
+          onClick={(e) => e.stopPropagation()}
+          className="relative flex flex-col w-full max-w-7xl h-[96dvh] max-h-[96dvh] rounded-[24px] sm:h-[92vh] sm:max-h-[92vh] sm:rounded-[28px] border border-black/10 dark:border-white/12 bg-white dark:bg-[#111622] shadow-2xl overflow-hidden"
         >
-          {/* 装饰光晕背景 */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-primary/5 dark:bg-sky-500/5 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-primary/5 dark:bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
-
           {/* 1. 顶部 Header */}
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-8 py-4 sm:py-5 border-b border-border/60 dark:border-white/10 bg-muted/20 dark:bg-white/[0.02] shrink-0">
-            <div className="flex items-start gap-3.5">
-              <div className="hidden h-11 sm:flex sm:h-12 w-11 sm:w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-inner">
-                <Link2 className="h-5 sm:h-6 w-5 sm:w-6" />
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-black/[0.06] dark:border-white/[0.07] shrink-0">
+            <div className="flex items-start gap-3">
+              <div className="hidden h-9.5 sm:flex w-9.5 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                <Link2 className="h-4.5 w-4.5" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-3 sm:hidden">
                   <div className="min-w-0">
-                    <h2 className="text-lg font-black leading-tight tracking-tight text-foreground">
+                    <h2 className="text-base font-black leading-tight tracking-tight text-foreground">
                       店铺商品 · 商品配对工作台
                     </h2>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       统一维护三平台商品 ID
                     </p>
                   </div>
                   <button
+                    type="button"
                     onClick={onClose}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border dark:border-white/10 bg-white dark:bg-white/5 text-muted-foreground hover:text-foreground hover:bg-muted active:scale-95 transition-all"
+                    aria-label="关闭弹窗"
+                    className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
                 <div className="hidden sm:flex sm:items-center gap-2.5 flex-wrap">
-                  <h2 className="text-xl font-black tracking-tight text-foreground">
+                  <h2 className="text-base sm:text-lg font-black tracking-tight text-foreground">
                     店铺商品 · 商品配对工作台
                   </h2>
                   <div className="relative inline-block" ref={shopDropdownRef}>
@@ -677,19 +692,19 @@ export function MeituanMappingModal({
                       type="button"
                       onClick={() => setIsShopDropdownOpen((prev) => !prev)}
                       className={cn(
-                        "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-black transition-all shadow-xs group cursor-pointer border select-none",
+                        "inline-flex h-8 items-center gap-1.5 px-3 rounded-full text-xs font-bold transition-colors group cursor-pointer border select-none",
                         isShopDropdownOpen
-                          ? "bg-primary/20 text-primary border-primary/40 ring-2 ring-primary/20 shadow-sm"
-                          : "bg-primary/10 text-primary border-primary/20 hover:bg-primary/15 hover:border-primary/35 active:scale-95"
+                          ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/35"
+                          : "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20 hover:bg-sky-500/15"
                       )}
                       title="点击切换当前门店"
                     >
-                      <Store className="h-3.5 w-3.5 text-primary/80 group-hover:text-primary transition-colors shrink-0" />
+                      <Store className="h-3.5 w-3.5 shrink-0" />
                       <span className="max-w-[160px] truncate">{selectedShop?.name || "选择门店"}</span>
                       <ChevronDown
                         className={cn(
-                          "h-3.5 w-3.5 text-primary/60 group-hover:text-primary transition-transform duration-200 shrink-0",
-                          isShopDropdownOpen && "rotate-180 text-primary"
+                          "h-3.5 w-3.5 opacity-70 transition-transform duration-150 shrink-0",
+                          isShopDropdownOpen && "rotate-180"
                         )}
                       />
                     </button>
@@ -697,24 +712,22 @@ export function MeituanMappingModal({
                     <AnimatePresence>
                       {isShopDropdownOpen && (
                         <motion.div
-                          initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                          className="absolute left-0 top-full mt-2 w-72 max-h-80 flex flex-col rounded-2xl bg-white/95 dark:bg-[#0c1222]/95 backdrop-blur-2xl border border-black/10 dark:border-white/10 shadow-2xl z-50 p-2 overflow-hidden ring-1 ring-black/5 dark:ring-white/5"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 6 }}
+                          transition={{ duration: 0.14 }}
+                          className="absolute left-0 top-full mt-2 w-72 max-h-80 flex flex-col rounded-2xl bg-white dark:bg-[#182032] border border-black/10 dark:border-white/12 shadow-2xl z-50 p-2 overflow-hidden"
                         >
-                          {/* 标题提示 */}
-                          <div className="flex items-center justify-between px-2.5 pt-1.5 pb-2 text-[11px] font-bold text-muted-foreground/80 select-none">
+                          <div className="flex items-center justify-between px-2.5 pt-1.5 pb-2 text-[11px] font-bold text-muted-foreground select-none">
                             <span className="flex items-center gap-1.5">
-                              <Store className="h-3.5 w-3.5 text-primary" />
+                              <Store className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                               切换工作台门店
                             </span>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted dark:bg-white/5 font-medium text-muted-foreground">
+                            <span className="rounded-full bg-black/[0.05] dark:bg-white/[0.08] px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-muted-foreground">
                               共 {shopList.length} 家
                             </span>
                           </div>
 
-                          {/* 搜索框 */}
                           {shopList.length >= 4 && (
                             <div className="relative flex items-center mb-1.5 px-0.5">
                               <Search className="absolute left-3 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
@@ -723,23 +736,22 @@ export function MeituanMappingModal({
                                 value={shopSearchQuery}
                                 onChange={(e) => setShopSearchQuery(e.target.value)}
                                 placeholder="搜索门店名称 / 拼音..."
-                                className="w-full h-8 pl-8 pr-7 text-xs bg-muted/60 dark:bg-white/5 rounded-xl outline-none border border-border/50 dark:border-white/10 focus:border-primary/40 text-foreground placeholder:text-muted-foreground transition-colors"
+                                className="w-full h-8.5 pl-8 pr-7 text-xs bg-black/[0.03] dark:bg-white/[0.05] rounded-full outline-none border border-black/10 dark:border-white/12 focus:border-sky-500/50 text-foreground placeholder:text-muted-foreground transition-colors"
                                 autoFocus
                               />
                               {shopSearchQuery && (
                                 <button
                                   type="button"
                                   onClick={() => setShopSearchQuery("")}
-                                  className="absolute right-2.5 h-4 w-4 rounded-full bg-muted-foreground/20 hover:bg-muted-foreground/30 text-muted-foreground text-[10px] flex items-center justify-center transition-colors"
+                                  className="absolute right-2.5 h-4 w-4 rounded-full text-muted-foreground hover:text-foreground text-[10px] flex items-center justify-center cursor-pointer"
                                 >
-                                  ✕
+                                  <X size={11} />
                                 </button>
                               )}
                             </div>
                           )}
 
-                          {/* 门店列表 */}
-                          <div className="overflow-y-auto space-y-1 max-h-56 pr-0.5 scrollbar-thin">
+                          <div className="overflow-y-auto space-y-1 max-h-56 pr-0.5 custom-scrollbar">
                             {filteredShopList.length === 0 ? (
                               <div className="py-6 text-center text-xs text-muted-foreground">
                                 未找到匹配门店
@@ -753,10 +765,10 @@ export function MeituanMappingModal({
                                     type="button"
                                     onClick={() => handleSelectShop(shop)}
                                     className={cn(
-                                      "group w-full flex items-center justify-between p-2 rounded-xl text-xs text-left transition-all cursor-pointer select-none",
+                                      "group w-full flex items-center justify-between p-2 rounded-xl text-xs text-left transition-colors cursor-pointer select-none border",
                                       isSelected
-                                        ? "bg-primary/10 dark:bg-primary/20 text-primary font-bold border border-primary/25 shadow-xs"
-                                        : "text-foreground hover:bg-muted/70 dark:hover:bg-white/8 active:scale-[0.98] border border-transparent"
+                                        ? "bg-sky-500/10 text-sky-700 dark:text-sky-300 font-bold border-sky-500/25"
+                                        : "text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] border-transparent"
                                     )}
                                   >
                                     <div className="flex items-center gap-2.5 truncate min-w-0">
@@ -764,8 +776,8 @@ export function MeituanMappingModal({
                                         className={cn(
                                           "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors",
                                           isSelected
-                                            ? "bg-primary text-primary-foreground shadow-xs"
-                                            : "bg-muted/80 dark:bg-white/5 text-muted-foreground group-hover:text-foreground"
+                                            ? "bg-sky-600 text-white"
+                                            : "bg-black/[0.04] dark:bg-white/[0.06] text-muted-foreground"
                                         )}
                                       >
                                         <Store className="h-3.5 w-3.5" />
@@ -774,7 +786,7 @@ export function MeituanMappingModal({
                                     </div>
 
                                     {isSelected && (
-                                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 dark:bg-primary/30 text-primary">
+                                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400">
                                         <Check className="h-3 w-3 stroke-[3]" />
                                       </div>
                                     )}
@@ -788,32 +800,32 @@ export function MeituanMappingModal({
                     </AnimatePresence>
                   </div>
                 </div>
-                <div className="mt-3 sm:hidden">
+                <div className="mt-2.5 sm:hidden">
                   <div className="relative inline-block w-full" ref={shopDropdownRef}>
                     <button
                       type="button"
                       onClick={() => setIsShopDropdownOpen((prev) => !prev)}
                       className={cn(
-                        "inline-flex h-10 w-full items-center justify-center gap-2 px-3.5 rounded-full text-xs font-black transition-all shadow-xs group cursor-pointer border select-none",
+                        "inline-flex h-9.5 w-full items-center justify-center gap-2 px-3.5 rounded-full text-xs font-bold transition-colors group cursor-pointer border select-none",
                         isShopDropdownOpen
-                          ? "bg-primary/20 text-primary border-primary/40 ring-2 ring-primary/20 shadow-sm"
-                          : "bg-primary/10 text-primary border-primary/20 hover:bg-primary/15 hover:border-primary/35 active:scale-95"
+                          ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/35"
+                          : "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20"
                       )}
                       title="点击切换当前门店"
                     >
-                      <Store className="h-3.5 w-3.5 text-primary/80 group-hover:text-primary transition-colors shrink-0" />
+                      <Store className="h-3.5 w-3.5 shrink-0" />
                       <span className="min-w-0 truncate">{selectedShop?.name || "选择门店"}</span>
-                      <ChevronDown className={cn("h-3.5 w-3.5 text-primary/60 group-hover:text-primary transition-transform duration-200 shrink-0", isShopDropdownOpen && "rotate-180 text-primary")} />
+                      <ChevronDown className={cn("h-3.5 w-3.5 opacity-70 transition-transform duration-150 shrink-0", isShopDropdownOpen && "rotate-180")} />
                     </button>
 
                     <AnimatePresence>
                       {isShopDropdownOpen && (
                         <motion.div
-                          initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                          className="absolute left-0 top-full mt-2 w-full max-h-72 flex flex-col rounded-2xl bg-white/95 dark:bg-[#0c1222]/95 backdrop-blur-2xl border border-black/10 dark:border-white/10 shadow-2xl z-50 p-2 overflow-hidden ring-1 ring-black/5 dark:ring-white/5"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 6 }}
+                          transition={{ duration: 0.14 }}
+                          className="absolute left-0 top-full mt-2 w-full max-h-72 flex flex-col rounded-2xl bg-white dark:bg-[#182032] border border-black/10 dark:border-white/12 shadow-2xl z-50 p-2 overflow-hidden"
                         >
                           {shopList.length >= 4 && (
                             <div className="relative flex items-center mb-1.5 px-0.5">
@@ -823,12 +835,12 @@ export function MeituanMappingModal({
                                 value={shopSearchQuery}
                                 onChange={(e) => setShopSearchQuery(e.target.value)}
                                 placeholder="搜索门店名称 / 拼音..."
-                                className="w-full h-8 pl-8 pr-7 text-xs bg-muted/60 dark:bg-white/5 rounded-xl outline-none border border-border/50 dark:border-white/10 focus:border-primary/40 text-foreground placeholder:text-muted-foreground transition-colors"
+                                className="w-full h-8.5 pl-8 pr-7 text-xs bg-black/[0.03] dark:bg-white/[0.05] rounded-full outline-none border border-black/10 dark:border-white/12 focus:border-sky-500/50 text-foreground placeholder:text-muted-foreground transition-colors"
                                 autoFocus
                               />
                             </div>
                           )}
-                          <div className="overflow-y-auto space-y-1 max-h-56 pr-0.5 scrollbar-thin">
+                          <div className="overflow-y-auto space-y-1 max-h-56 pr-0.5 custom-scrollbar">
                             {filteredShopList.length === 0 ? (
                               <div className="py-6 text-center text-xs text-muted-foreground">未找到匹配门店</div>
                             ) : (
@@ -840,10 +852,10 @@ export function MeituanMappingModal({
                                     type="button"
                                     onClick={() => handleSelectShop(shop)}
                                     className={cn(
-                                      "group w-full flex items-center justify-between p-2 rounded-xl text-xs text-left transition-all cursor-pointer select-none",
+                                      "group w-full flex items-center justify-between p-2 rounded-xl text-xs text-left transition-colors cursor-pointer select-none border",
                                       isSelected
-                                        ? "bg-primary/10 dark:bg-primary/20 text-primary font-bold border border-primary/25 shadow-xs"
-                                        : "text-foreground hover:bg-muted/70 dark:hover:bg-white/8 active:scale-[0.98] border border-transparent"
+                                        ? "bg-sky-500/10 text-sky-700 dark:text-sky-300 font-bold border-sky-500/25"
+                                        : "text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] border-transparent"
                                     )}
                                   >
                                     <span className="truncate">{shop.name}</span>
@@ -858,15 +870,16 @@ export function MeituanMappingModal({
                     </AnimatePresence>
                   </div>
                 </div>
-                <p className="hidden sm:block text-xs text-muted-foreground mt-1">
+                <p className="hidden sm:block text-xs text-muted-foreground mt-0.5">
                   以店铺商品为主体，统一维护美团、京东、淘宝的平台商品 ID
                 </p>
               </div>
             </div>
 
             {/* 顶栏操作按钮 */}
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2.5 sm:flex sm:self-auto">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 sm:flex sm:self-auto shrink-0">
               <button
+                type="button"
                 onClick={activePlatform === "meituan" ? handleExportExcel : handleExportPlatformList}
                 disabled={activePlatform === "meituan" ? isExporting || !hasMeituanBatch : platformProducts.length === 0}
                 title={
@@ -875,49 +888,51 @@ export function MeituanMappingModal({
                     : `导出${activePlatformConfig.label}商品配对表`
                 }
                 className={cn(
-                  "flex items-center justify-center gap-2 px-4 sm:px-5 h-10 sm:h-11 rounded-full text-xs sm:text-sm font-black transition-all shadow-md active:scale-95",
+                  "flex items-center justify-center gap-1.5 px-4 h-9.5 sm:h-10 rounded-full text-xs font-bold transition-opacity",
                   activePlatform === "meituan"
                     ? hasMeituanBatch
-                      ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20"
-                      : "bg-muted text-muted-foreground cursor-not-allowed opacity-50 shadow-none"
+                      ? "bg-emerald-600 hover:opacity-90 text-white cursor-pointer"
+                      : "bg-black/[0.05] dark:bg-white/[0.06] text-muted-foreground cursor-not-allowed opacity-50"
                     : platformProducts.length > 0
-                    ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/20"
-                    : "bg-muted text-muted-foreground cursor-not-allowed opacity-50 shadow-none"
+                    ? "bg-emerald-600 hover:opacity-90 text-white cursor-pointer"
+                    : "bg-black/[0.05] dark:bg-white/[0.06] text-muted-foreground cursor-not-allowed opacity-50"
                 )}
               >
                 {isExporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Download className="h-4 w-4" />
+                  <Download className="h-3.5 w-3.5" />
                 )}
-                <span className="leading-tight">
+                <span className="truncate">
                   {activePlatform === "meituan" ? "导出回写美团表格" : `导出${activePlatformConfig.label}配对表`}
                 </span>
               </button>
 
               <button
+                type="button"
                 onClick={() => setIsUploadOpen(true)}
-                className="flex items-center justify-center gap-2 px-4 sm:px-5 h-10 sm:h-11 rounded-full text-xs sm:text-sm font-black bg-primary text-primary-foreground hover:bg-primary/90 active:scale-95 transition-all shadow-lg shadow-primary/20"
+                className="flex items-center justify-center gap-1.5 px-4 h-9.5 sm:h-10 rounded-full text-xs font-bold bg-foreground text-background dark:bg-white dark:text-black hover:opacity-90 transition-opacity cursor-pointer"
               >
-                <UploadCloud className="h-4 w-4" />
-                <span className="leading-tight">导入{activePlatformConfig.label}数据池</span>
+                <UploadCloud className="h-3.5 w-3.5" />
+                <span className="truncate">导入{activePlatformConfig.label}数据池</span>
               </button>
 
               <button
+                type="button"
                 onClick={onClose}
-                className="hidden sm:flex h-10 sm:h-11 w-10 sm:w-11 items-center justify-center rounded-full border border-border dark:border-white/10 bg-white dark:bg-white/5 text-muted-foreground hover:text-foreground hover:bg-muted active:scale-95 transition-all"
+                aria-label="关闭弹窗"
+                className="hidden sm:flex h-9 w-9 items-center justify-center rounded-full border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          {/* 2. 现代 SaaS 紧凑单行控制栏（精简占位，彻底消除重叠） */}
-          <div className="flex items-center justify-between gap-2 px-4 sm:px-8 py-2.5 border-b border-border/60 bg-zinc-50/40 dark:bg-white/[0.015] shrink-0 overflow-x-auto scrollbar-none">
-            {/* 左侧：平台选择胶囊 + 紧凑状态统计胶囊 */}
+          {/* 2. 紧凑控制栏 */}
+          <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-2.5 border-b border-black/[0.06] dark:border-white/[0.07] bg-black/[0.015] dark:bg-white/[0.02] shrink-0 overflow-x-auto no-scrollbar">
+            {/* 左侧：平台选择胶囊 + 状态统计胶囊 */}
             <div className="flex items-center gap-2 shrink-0">
-              {/* 平台选择胶囊 */}
-              <div className="h-8 inline-flex items-center gap-0.5 p-0.5 bg-muted/60 dark:bg-white/10 rounded-full border border-border/50 dark:border-white/10 shadow-inner box-border">
+              <div className="h-9 inline-flex items-center gap-0.5 p-[3px] bg-black/[0.04] dark:bg-white/[0.05] rounded-full border border-black/8 dark:border-white/10">
                 {PRODUCT_MAPPING_PLATFORMS.map((platform) => {
                   const isActive = activePlatform === platform.key;
                   return (
@@ -934,9 +949,9 @@ export function MeituanMappingModal({
                         setPage(1);
                       }}
                       className={cn(
-                        "inline-flex shrink-0 items-center justify-center px-2.5 h-6.5 rounded-full text-xs font-black transition-all cursor-pointer select-none",
+                        "inline-flex shrink-0 items-center justify-center px-3 h-full rounded-full text-xs font-bold transition-colors cursor-pointer select-none",
                         isActive
-                          ? "bg-white dark:bg-white/20 text-foreground shadow-sm"
+                          ? "bg-foreground text-background dark:bg-white dark:text-black"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -946,39 +961,40 @@ export function MeituanMappingModal({
                 })}
               </div>
 
-              {/* 状态统计筛选胶囊（精简文字占位） */}
-              <div className="h-8 inline-flex items-center gap-0.5 p-0.5 bg-muted/60 dark:bg-white/10 rounded-full border border-border/50 dark:border-white/10 shadow-inner box-border">
-                {[
-                  { key: "ALL", label: "全部", count: platformStatusCounts.TOTAL || total },
-                  { key: "UNBOUND", label: "未配对", count: platformStatusCounts.UNBOUND || 0, color: "text-amber-500" },
-                  ...(activePlatform === "meituan"
-                    ? [{ key: "HAS_SUGGESTION", label: "有推荐", count: platformStatusCounts.HAS_SUGGESTION || 0, color: "text-sky-500" }]
-                    : []),
-                  { key: "BOUND", label: "已配对", count: platformStatusCounts.BOUND || 0, color: "text-emerald-500" },
-                ].map((tab) => {
+              <div className="h-9 inline-flex items-center gap-0.5 p-[3px] bg-black/[0.04] dark:bg-white/[0.05] rounded-full border border-black/8 dark:border-white/10">
+                {(
+                  [
+                    { key: "ALL", label: "全部", count: platformStatusCounts.TOTAL || total },
+                    { key: "UNBOUND", label: "未配对", count: platformStatusCounts.UNBOUND || 0, color: "text-amber-600 dark:text-amber-400" },
+                    ...(activePlatform === "meituan"
+                      ? [{ key: "HAS_SUGGESTION", label: "有推荐", count: platformStatusCounts.HAS_SUGGESTION || 0, color: "text-sky-600 dark:text-sky-400" }]
+                      : []),
+                    { key: "BOUND", label: "已配对", count: platformStatusCounts.BOUND || 0, color: "text-emerald-600 dark:text-emerald-400" },
+                  ] as Array<{ key: "ALL" | "UNBOUND" | "BOUND" | "HAS_SUGGESTION"; label: string; count: number; color?: string }>
+                ).map((tab) => {
                   const isActive = statusFilter === tab.key;
                   return (
                     <button
                       key={tab.key}
                       type="button"
                       onClick={() => {
-                        setStatusFilter(tab.key as any);
+                        setStatusFilter(tab.key);
                         setPage(1);
                       }}
                       className={cn(
-                        "inline-flex shrink-0 items-center justify-center gap-1 px-2.5 h-6.5 rounded-full text-xs font-black transition-all cursor-pointer select-none",
+                        "inline-flex shrink-0 items-center justify-center gap-1.5 px-2.5 h-full rounded-full text-xs font-bold transition-colors cursor-pointer select-none",
                         isActive
-                          ? "bg-white dark:bg-white/20 text-foreground shadow-sm"
+                          ? "bg-foreground text-background dark:bg-white dark:text-black"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
                       <span>{tab.label}</span>
                       <span
                         className={cn(
-                          "font-number text-xs font-black",
+                          "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 font-mono text-[10.5px] font-bold leading-none tabular-nums",
                           isActive
-                            ? "text-foreground"
-                            : tab.color || "text-foreground"
+                            ? "bg-background/16 text-background dark:bg-black/10 dark:text-black/80"
+                            : cn("bg-black/[0.05] dark:bg-white/[0.07]", tab.color || "text-foreground")
                         )}
                       >
                         {tab.count}
@@ -989,11 +1005,10 @@ export function MeituanMappingModal({
               </div>
             </div>
 
-            {/* 右侧：紧凑搜索框 + 批次选择 + 操作按钮 */}
+            {/* 右侧：搜索框 + 批次选择 + 操作按钮 */}
             <div className="flex items-center gap-1.5 shrink-0">
-              {/* 紧凑搜索框 */}
-              <div className="relative w-36 sm:w-44 md:w-48 shrink-0 group">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground group-focus-within:text-primary transition-colors pointer-events-none" />
+              <div className="relative w-36 sm:w-44 md:w-52 shrink-0">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                 <input
                   type="text"
                   placeholder="搜索商品/SKU..."
@@ -1002,7 +1017,7 @@ export function MeituanMappingModal({
                     setSearchQuery(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full pl-8 pr-7 h-8 text-xs rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground placeholder:text-muted-foreground transition-all shadow-xs"
+                  className="w-full pl-8 pr-7 h-9 text-xs rounded-full bg-white dark:bg-white/[0.04] border border-black/10 dark:border-white/12 focus:outline-none focus:border-sky-500/50 text-foreground placeholder:text-muted-foreground transition-colors"
                 />
                 {searchQuery && (
                   <button
@@ -1011,55 +1026,54 @@ export function MeituanMappingModal({
                       setSearchQuery("");
                       setPage(1);
                     }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-muted-foreground/20 hover:bg-muted-foreground/30 text-muted-foreground text-[10px] flex items-center justify-center transition-colors cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 rounded-full text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
                   >
-                    ✕
+                    <X size={11} />
                   </button>
                 )}
               </div>
 
-              {/* 美团数据池选择器 */}
               {activePlatform === "meituan" && (
-                <div className="w-36 sm:w-40 min-w-0 shrink-0">
+                <div className="w-36 sm:w-44 min-w-0 shrink-0">
                   <CustomSelect
                     value={currentBatchId}
                     onChange={selectBatch}
                     options={batches.map((b) => ({ value: b.id, label: b.fileName }))}
                     placeholder="选择一份美团文件"
-                    triggerClassName="h-8 rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 px-3 text-xs font-bold text-foreground hover:border-primary/40 focus:ring-2 focus:ring-primary/20 transition-all shadow-xs truncate"
+                    triggerClassName="h-9 rounded-full bg-white dark:bg-white/[0.04] border border-black/10 dark:border-white/12 px-3 text-xs font-bold text-foreground hover:border-black/20 dark:hover:border-white/20 transition-colors truncate"
                   />
                 </div>
               )}
 
-              {/* 删除当前批次 */}
               {hasMeituanBatch && (
                 <button
+                  type="button"
                   onClick={handleDeleteBatch}
                   title="删除当前美团数据池"
-                  className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-rose-500 rounded-full hover:bg-rose-500/10 border border-border dark:border-white/10 bg-white dark:bg-white/5 shadow-xs active:scale-95 transition-all shrink-0 cursor-pointer"
+                  className="h-9 w-9 flex items-center justify-center text-muted-foreground hover:text-rose-500 rounded-full hover:bg-rose-500/10 border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] transition-colors shrink-0 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               )}
 
-              {/* 采纳智能推荐 */}
               {hasMeituanBatch && statusCounts.HAS_SUGGESTION > 0 && (
                 <button
+                  type="button"
                   onClick={handleAcceptAllPageSuggestions}
                   title="采纳本页推荐美团ID"
-                  className="flex items-center gap-1 px-2.5 h-8 text-xs font-black rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/30 hover:bg-sky-500/20 active:scale-95 transition-all shadow-xs cursor-pointer shrink-0"
+                  className="flex items-center gap-1 px-3 h-9 text-xs font-bold rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/25 hover:bg-sky-500/18 transition-colors cursor-pointer shrink-0"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">采纳推荐</span>
                 </button>
               )}
 
-              {/* 刷新按钮 */}
               <button
+                type="button"
                 onClick={() => fetchShopProducts()}
                 disabled={activePlatform === "meituan" && !hasMeituanBatch}
                 title="刷新商品列表"
-                className="h-8 w-8 flex shrink-0 items-center justify-center rounded-full border border-border dark:border-white/10 bg-white dark:bg-white/5 hover:bg-muted text-muted-foreground hover:text-foreground active:scale-95 transition-all shadow-xs cursor-pointer"
+                className="h-9 w-9 flex shrink-0 items-center justify-center rounded-full border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] hover:bg-black/5 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground disabled:opacity-40 transition-colors cursor-pointer"
               >
                 <RefreshCw className={cn("h-3.5 w-3.5", isLoading && "animate-spin")} />
               </button>
@@ -1074,13 +1088,13 @@ export function MeituanMappingModal({
               </p>
             ) : isLoading && products.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-3">
-                <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                <Loader2 className="h-6 w-6 animate-spin text-sky-500" />
                 <p className="text-xs font-bold">正在加载店铺商品与配对数据...</p>
               </div>
             ) : platformProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-center space-y-2.5">
-                <div className="p-3.5 rounded-2xl bg-muted/60 dark:bg-[#111827] text-muted-foreground">
-                  <Package className="h-8 w-8 opacity-40" />
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-muted-foreground">
+                  <Package className="h-6 w-6 opacity-50" />
                 </div>
                 <div>
                   <h4 className="text-sm font-black text-foreground">没有找到符合条件的系统商品</h4>
@@ -1103,22 +1117,23 @@ export function MeituanMappingModal({
                   <div
                     key={prod.id}
                     className={cn(
-                      "group relative flex min-w-0 flex-col gap-3 px-4 py-3 rounded-2xl border transition-all duration-150 shadow-xs hover:shadow-md",
+                      "group relative flex min-w-0 flex-col gap-3 px-4 py-3.5 rounded-2xl border transition-colors",
                       activePlatform === "meituan" && isBound
-                        ? "border-emerald-500/30 bg-emerald-500/[0.02] dark:bg-emerald-950/[0.04]"
+                        ? "border-emerald-500/25 bg-emerald-500/[0.03] dark:bg-emerald-500/[0.04]"
                         : activePlatform === "meituan" && hasSuggestion
-                        ? "border-sky-500/30 bg-sky-500/[0.02] dark:bg-sky-950/[0.04]"
-                        : "border-border/70 dark:border-white/8 bg-white dark:bg-white/[0.03] hover:border-primary/40"
+                        ? "border-sky-500/25 bg-sky-500/[0.03] dark:bg-sky-500/[0.04]"
+                        : "border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-white/[0.02] hover:border-black/15 dark:hover:border-white/15"
                     )}
                   >
                     {/* 左侧：系统商品缩略图与主体信息 */}
                     <div className="flex items-center gap-3.5 flex-1 min-w-0">
-                      <div className="relative h-11 w-11 sm:h-12 sm:w-12 shrink-0 overflow-hidden rounded-xl bg-muted border border-border/60 shadow-inner flex items-center justify-center">
+                      <div className="relative h-11 w-11 sm:h-12 sm:w-12 shrink-0 overflow-hidden rounded-xl bg-black/[0.03] dark:bg-white/[0.05] border border-black/[0.08] dark:border-white/[0.08] flex items-center justify-center">
                         {prod.image ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
                           <img
                             src={prod.image}
                             alt={prod.name}
-                            className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-200"
+                            className="h-full w-full object-cover"
                             onError={(e) => {
                               (e.currentTarget as HTMLElement).style.display = "none";
                             }}
@@ -1129,39 +1144,37 @@ export function MeituanMappingModal({
 
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-black text-xs sm:text-sm text-foreground group-hover:text-primary transition-colors truncate max-w-xs sm:max-w-md">
+                          <span className="font-bold text-xs sm:text-sm text-foreground truncate max-w-xs sm:max-w-md">
                             {prod.shopProductName || prod.name}
                           </span>
                           {prod.category && (
-                            <span className="text-[10px] font-bold bg-muted dark:bg-white/10 px-2 py-0.5 rounded-md text-muted-foreground shrink-0">
+                            <span className="text-[10px] font-bold bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20 px-2 py-0.5 rounded-full shrink-0">
                               {prod.category.name}
                             </span>
                           )}
                         </div>
 
-                        {/* 自编店内码/SKU 胶囊 */}
                         <div className="flex items-center gap-2 text-xs">
-                          <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold bg-primary/10 text-primary border border-primary/15 px-2 py-0.5 rounded-md">
-                            <span className="text-[10px] opacity-70">店内码/SKU:</span>
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 px-2 py-0.5 rounded-full">
+                            <span className="text-[10px] opacity-75">店内码/SKU:</span>
                             <span>{prod.shopSku || prod.sku || "未设置"}</span>
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    {/* 右侧：美团配对状态与操作区域 */}
-                    <div className="flex w-full min-w-0 flex-wrap items-center gap-2.5 sm:pl-[62px]">
-                      {/* 1. 已关联美团 ID 徽章展示（允许多对一） */}
+                    {/* 右侧：配对状态与操作 */}
+                    <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:pl-[62px]">
                       {activePlatform === "meituan" && isBound && (
                         <div className="flex flex-wrap items-center gap-2">
                           {prod.meituanSkuMappings.map((mapping) => (
                             <div
                               key={mapping.id}
-                              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs shadow-xs"
+                              className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs"
                             >
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                               <div className="min-w-0 max-w-[180px]">
-                                <span className="font-black font-mono text-emerald-700 dark:text-emerald-300 text-xs">
+                                <span className="font-bold font-mono text-emerald-700 dark:text-emerald-300 text-xs">
                                   ID: {mapping.meituanSkuId}
                                 </span>
                                 {mapping.meituanName && (
@@ -1171,8 +1184,8 @@ export function MeituanMappingModal({
                                 )}
                               </div>
 
-                              {/* 解除绑定 */}
                               <button
+                                type="button"
                                 onClick={() =>
                                   handleUnbindMeituan(
                                     prod.id,
@@ -1181,7 +1194,7 @@ export function MeituanMappingModal({
                                   )
                                 }
                                 title="解除该美团ID关联"
-                                className="p-0.5 rounded-md text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                                className="p-0.5 rounded-full text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
                               >
                                 <X className="h-3 w-3" />
                               </button>
@@ -1190,10 +1203,9 @@ export function MeituanMappingModal({
                         </div>
                       )}
 
-                      {/* 2. 智能推荐美团商品展示 */}
                       {activePlatform === "meituan" && hasSuggestion && (
-                        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-sky-500/10 border border-sky-500/25 text-xs shadow-xs">
-                          <Sparkles className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-sky-500/10 border border-sky-500/25 text-xs">
+                          <Sparkles className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                           <div className="min-w-0 max-w-[160px]">
                             <span className="font-bold text-foreground block truncate text-xs">
                               {prod.suggestedMeituanItem?.name}
@@ -1204,28 +1216,29 @@ export function MeituanMappingModal({
                           </div>
 
                           <button
+                            type="button"
                             onClick={() =>
                               handleBindMeituan(
                                 prod,
                                 prod.suggestedMeituanItem!
                               )
                             }
-                            className="px-2.5 py-1 text-xs font-black rounded-lg bg-sky-600 hover:bg-sky-500 text-white active:scale-95 transition-all shadow-xs shrink-0"
+                            className="px-3 py-1 text-xs font-bold rounded-full bg-sky-600 hover:opacity-90 text-white transition-opacity shrink-0 cursor-pointer"
                           >
                             采纳
                           </button>
                         </div>
                       )}
 
-                      {/* 3. 手动选择美团商品配对按钮 */}
                       {activePlatform === "meituan" ? (
                         <button
+                          type="button"
                           onClick={() => setTargetProductForPicker(prod)}
                           className={cn(
-                            "flex items-center gap-1.5 px-3.5 h-8 sm:h-8.5 text-xs font-black rounded-full transition-all shadow-xs active:scale-95 cursor-pointer",
+                            "flex items-center gap-1.5 px-3.5 h-8.5 text-xs font-bold rounded-full transition-colors cursor-pointer",
                             isBound
-                              ? "border border-border dark:border-white/10 bg-white dark:bg-white/5 hover:bg-muted text-foreground"
-                              : "bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
+                              ? "border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] hover:bg-black/5 dark:hover:bg-white/10 text-foreground"
+                              : "bg-foreground text-background dark:bg-white dark:text-black hover:opacity-90"
                           )}
                         >
                           {isBound ? <Plus className="h-3.5 w-3.5" /> : <Search className="h-3.5 w-3.5" />}
@@ -1233,7 +1246,7 @@ export function MeituanMappingModal({
                         </button>
                       ) : (
                         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
-                          <div className="flex items-center gap-2 px-3 h-9 rounded-full border border-border dark:border-white/10 bg-white dark:bg-white/5 min-w-0 sm:w-72">
+                          <div className="flex items-center gap-2 px-3.5 h-9 rounded-full border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] min-w-0 sm:w-72 focus-within:border-sky-500/50">
                             <Tag className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                             <input
                               value={draftPlatformValue}
@@ -1251,7 +1264,7 @@ export function MeituanMappingModal({
                             type="button"
                             onClick={() => setTargetProductForPicker(prod)}
                             disabled={!prod.shopProductId}
-                            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-full text-xs font-black border border-border dark:border-white/10 bg-white dark:bg-white/5 hover:bg-muted text-foreground transition-all active:scale-95 disabled:opacity-40"
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-full text-xs font-bold border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] hover:bg-black/5 dark:hover:bg-white/10 text-foreground transition-colors disabled:opacity-40 cursor-pointer"
                           >
                             <Search className="h-3.5 w-3.5" />
                             <span>挑选</span>
@@ -1261,10 +1274,10 @@ export function MeituanMappingModal({
                             onClick={() => handleSavePlatformId(prod)}
                             disabled={!prod.shopProductId || isSavingPlatformId || !isPlatformValueChanged}
                             className={cn(
-                              "inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-full text-xs font-black transition-all active:scale-95",
+                              "inline-flex items-center justify-center gap-1.5 px-4 h-9 rounded-full text-xs font-bold transition-opacity cursor-pointer disabled:cursor-not-allowed",
                               isPlatformValueChanged
-                                ? "bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
-                                : "border border-border dark:border-white/10 bg-white dark:bg-white/5 text-muted-foreground"
+                                ? "bg-foreground text-background dark:bg-white dark:text-black hover:opacity-90"
+                                : "border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] text-muted-foreground opacity-55"
                             )}
                           >
                             {isSavingPlatformId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
@@ -1281,25 +1294,27 @@ export function MeituanMappingModal({
 
           {/* 4. 底部分页栏 */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between px-6 sm:px-8 py-4 border-t border-border/60 bg-muted/20 dark:bg-white/[0.02] text-xs text-muted-foreground shrink-0">
-              <div>
-                第 <span className="font-black text-foreground font-number">{page}</span> /{" "}
-                <span className="font-number font-bold">{totalPages}</span> 页 (共{" "}
-                <span className="font-number font-bold">{total}</span> 个商品)
+            <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-t border-black/[0.06] dark:border-white/[0.07] bg-black/[0.015] dark:bg-white/[0.02] text-xs text-muted-foreground shrink-0">
+              <div className="font-mono tabular-nums">
+                第 <span className="font-black text-foreground">{page}</span> /{" "}
+                <span className="font-bold">{totalPages}</span> 页 (共{" "}
+                <span className="font-bold">{total}</span> 个商品)
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page <= 1}
-                  className="flex items-center gap-1.5 px-4 h-10 rounded-full border border-border dark:border-white/10 bg-white dark:bg-white/5 hover:bg-muted disabled:opacity-40 transition-all font-black shadow-xs active:scale-95"
+                  className="flex items-center gap-1 px-4 h-9 rounded-full border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40 transition-colors font-bold text-foreground cursor-pointer disabled:cursor-not-allowed"
                 >
                   <ChevronLeft className="h-4 w-4" />
                   <span>上一页</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={page >= totalPages}
-                  className="flex items-center gap-1.5 px-4 h-10 rounded-full border border-border dark:border-white/10 bg-white dark:bg-white/5 hover:bg-muted disabled:opacity-40 transition-all font-black shadow-xs active:scale-95"
+                  className="flex items-center gap-1 px-4 h-9 rounded-full border border-black/10 dark:border-white/12 bg-white dark:bg-white/[0.04] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40 transition-colors font-bold text-foreground cursor-pointer disabled:cursor-not-allowed"
                 >
                   <span>下一页</span>
                   <ChevronRight className="h-4 w-4" />

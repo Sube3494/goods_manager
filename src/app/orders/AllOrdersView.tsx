@@ -897,18 +897,18 @@ export function AllOrdersView({
     <OrderListContext.Provider value={orderListContext}>
     <div className="space-y-6">
       {/* 筛选栏 */}
-      <section className="rounded-3xl border border-black/8 bg-zinc-50/45 px-4 py-4 shadow-xs dark:border-white/10 dark:bg-white/4">
-        <div className="flex flex-col gap-4">
+      <section className="rounded-[28px] border border-black/8 bg-white/80 p-3 shadow-xs dark:border-white/10 dark:bg-white/[0.035] sm:px-4 sm:py-3.5">
+        <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
             {/* 第一组：搜索框 + 全部店铺（移动端同行，桌面端自适应） */}
-            <div className="flex items-center gap-2 flex-1 min-w-0">
-              <label className="flex h-11 flex-1 items-center gap-2.5 sm:gap-3 rounded-full border border-black/8 bg-white px-3.5 sm:px-4.5 focus-within:ring-2 focus-within:ring-primary/10 dark:border-white/10 dark:bg-white/3 min-w-0">
-                <Search size={16} className="text-muted-foreground shrink-0" />
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <label className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-black/8 bg-white px-3.5 focus-within:border-foreground/30 dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:border-white/25 sm:px-4">
+                <Search size={15} className="shrink-0 text-muted-foreground" />
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="搜索订单号、地址、商品名、SKU、电话尾号"
-                  className="w-full bg-transparent text-sm outline-none"
+                  className="w-full bg-transparent text-xs font-medium outline-none sm:text-[13px]"
                 />
               </label>
               {hasActiveFilters ? (
@@ -916,9 +916,10 @@ export function AllOrdersView({
                   type="button"
                   onClick={resetFilters}
                   title="清空所有筛选条件"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/8 bg-white/85 text-foreground hover:bg-white hover:border-black/12 active:scale-95 transition-all dark:border-white/10 dark:bg-white/3 dark:hover:bg-white/5 cursor-pointer"
+                  aria-label="清空所有筛选条件"
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 bg-white text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                 >
-                  <X size={16} />
+                  <X size={15} />
                 </button>
               ) : null}
               <CustomSelect
@@ -926,21 +927,21 @@ export function AllOrdersView({
                 onChange={setShop}
                 options={shopOptions}
                 align="center"
-                className="h-11 w-28 sm:w-32 lg:w-[136px] shrink-0"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3 text-sm shadow-none dark:border-white/10 dark:bg-white/3 whitespace-nowrap text-center justify-center"
+                className="h-10 w-28 shrink-0 sm:w-32 lg:w-[136px]"
+                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
               />
             </div>
 
             {/* 第二组：平台、状态、日期范围（移动端网格排列，中大屏自适应单行） */}
-            <div className={mode === "appointments" ? "grid grid-cols-2 gap-2 lg:flex lg:items-center shrink-0" : "grid grid-cols-2 gap-2 sm:flex sm:items-center shrink-0"}>
+            <div className={mode === "appointments" ? "grid shrink-0 grid-cols-2 gap-2 lg:flex lg:items-center" : "grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center"}>
               <CustomSelect
                 value={platform}
                 onChange={setPlatform}
                 options={platformOptions}
                 align="center"
                 matchTriggerWidth
-                className="h-11 w-full lg:w-[124px]"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-sm shadow-none dark:border-white/10 dark:bg-white/3 whitespace-nowrap text-center justify-center"
+                className="h-10 w-full lg:w-[124px]"
+                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
               />
               <CustomSelect
                 value={status}
@@ -948,8 +949,8 @@ export function AllOrdersView({
                 options={statusOptions}
                 align="center"
                 matchTriggerWidth
-                className="h-11 w-full lg:w-[124px]"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-sm shadow-none dark:border-white/10 dark:bg-white/3 whitespace-nowrap text-center justify-center"
+                className="h-10 w-full lg:w-[124px]"
+                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
               />
               {mode === "all" ? (
                 <DateRangePicker
@@ -962,8 +963,8 @@ export function AllOrdersView({
                   }}
                   placeholder="选择日期范围"
                   maxDate={todayDate}
-                  className="h-11 w-full col-span-2 sm:w-auto"
-                  triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-sm shadow-none dark:border-white/10 dark:bg-white/3 whitespace-nowrap text-center justify-center"
+                  className="col-span-2 h-10 w-full sm:w-auto"
+                  triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
                 />
               ) : null}
             </div>
@@ -1089,11 +1090,11 @@ export function AllOrdersView({
         <button
           type="button"
           onClick={scrollToTop}
-          className="group fixed bottom-24 right-4 z-9999 flex h-11 w-11 items-center justify-center rounded-full border border-black/10 bg-white text-foreground shadow-[0_20px_50px_rgba(0,0,0,0.3)] backdrop-blur-xl transition-all hover:scale-110 active:scale-95 dark:border-white/10 dark:bg-white/10 sm:bottom-12 sm:right-12 sm:h-12 sm:w-12"
+          className="fixed bottom-24 right-4 z-9999 flex h-10.5 w-10.5 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white text-foreground shadow-xl transition-colors hover:bg-zinc-50 dark:border-white/12 dark:bg-[#171d2b] dark:hover:bg-[#1f273a] sm:bottom-10 sm:right-10 sm:h-11 sm:w-11"
           aria-label="返回顶部"
           title="返回顶部"
         >
-          <ArrowUp size={20} className="transition-transform group-hover:-translate-y-1" />
+          <ArrowUp size={18} />
         </button>
       ) : null}
       {dispatchTarget ? (

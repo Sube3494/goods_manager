@@ -1,8 +1,21 @@
-import { useState } from "react";
-import { 
-  X, Copy, Check, Store, Clock, FileText, MapPin, Tag, 
-  ShoppingBag, AlertCircle, User, Phone, CreditCard, Hash, 
-  ExternalLink, Calendar
+"use client";
+
+import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
+import {
+  X,
+  Copy,
+  Check,
+  Store,
+  Clock,
+  FileText,
+  MapPin,
+  ShoppingBag,
+  AlertCircle,
+  User,
+  Phone,
+  CreditCard,
+  Hash,
 } from "lucide-react";
 import { OutboundOrder, OutboundOrderItem } from "@/lib/types";
 import { parseOutboundNote, copyToClipboard, getPlatformMeta, cn } from "@/lib/utils";
@@ -18,10 +31,9 @@ interface OutboundDetailModalProps {
   order: OutboundOrder | null;
 }
 
-// 智能解析用户备注中的结构化标签（例如 [收件人:xxx] [电话:xxx] [货款:xxx]）
 function parseStructuredNote(noteText: string | null) {
   if (!noteText) return { structuredTags: [], freeText: "" };
-  
+
   const tagRegex = /\[(收件人|电话|联系电话|货款|支付状态|付款|姓名|买家|客户):([^\]]+)\]/g;
   const structuredTags: Array<{ label: string; value: string; type: string }> = [];
   let remaining = noteText;
@@ -42,8 +54,7 @@ function parseStructuredNote(noteText: string | null) {
   }
 
   remaining = remaining.replace(tagRegex, "").trim();
-  // 清理多余的前导/后置分隔符
-  remaining = remaining.replace(/^\|\s*/, '').replace(/\|\s*$/, '').trim();
+  remaining = remaining.replace(/^\|\s*/, "").replace(/\|\s*$/, "").trim();
 
   return { structuredTags, freeText: remaining };
 }
@@ -52,7 +63,21 @@ export function OutboundDetailModal({ isOpen, onClose, order }: OutboundDetailMo
   const { showToast } = useToast();
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  if (!isOpen || !order) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  if (typeof document === "undefined" || !isOpen || !order) return null;
 
   const parsed = parseOutboundNote(order.note);
   const platformMeta = getPlatformMeta(parsed.platform);
@@ -90,112 +115,119 @@ export function OutboundDetailModal({ isOpen, onClose, order }: OutboundDetailMo
   const totalSkuCount = order.items.length;
 
   const typeConfig: Record<string, { label: string; color: string; dot: string }> = {
-    Sale: { 
-      label: '销售出库', 
-      color: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20',
-      dot: 'bg-sky-500'
+    Sale: {
+      label: "销售出库",
+      color: "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25",
+      dot: "bg-sky-500",
     },
-    Sample: { 
-      label: '领用出库', 
-      color: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20',
-      dot: 'bg-purple-500'
+    Transfer: {
+      label: "调拨出库",
+      color: "bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/25",
+      dot: "bg-teal-500",
     },
-    Return: { 
-      label: '退货出库', 
-      color: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
-      dot: 'bg-amber-500'
+    Sample: {
+      label: "领用出库",
+      color: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+      dot: "bg-emerald-500",
     },
-    Loss: { 
-      label: '损耗出库', 
-      color: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20',
-      dot: 'bg-rose-500'
-    }
+    Return: {
+      label: "退货出库",
+      color: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25",
+      dot: "bg-rose-500",
+    },
+    Loss: {
+      label: "损耗出库",
+      color: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25",
+      dot: "bg-amber-500",
+    },
   };
-  const activeType = typeConfig[order.type as keyof typeof typeConfig] || { 
-    label: '其他出库', 
-    color: 'bg-muted/40 text-muted-foreground border-border/60',
-    dot: 'bg-muted-foreground'
+  const activeType = typeConfig[order.type as keyof typeof typeConfig] || {
+    label: "其他出库",
+    color: "bg-black/[0.04] text-muted-foreground border-black/10 dark:bg-white/[0.06] dark:border-white/10",
+    dot: "bg-muted-foreground",
   };
 
-  const displayOrderNo = parsed.serialNum 
-    ? `#${parsed.serialNum}` 
-    : `#${order.id.slice(-6).toUpperCase()}`;
-
+  const displayOrderNo = parsed.serialNum ? `#${parsed.serialNum}` : `#${order.id.slice(-6).toUpperCase()}`;
   const resolvedShop = parsed.shopName || order.shopName || "未分配门店";
   const { structuredTags, freeText } = parseStructuredNote(parsed.userNote);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 lg:pl-(--sidebar-width) transition-[padding] duration-200">
-      {/* 背景遮罩 */}
-      <div 
-        className="absolute inset-0 bg-black/60 backdrop-blur-md transition-all duration-300"
-        onClick={onClose}
-      />
-
-      {/* 弹窗主体容器 */}
-      <div className="relative w-full max-w-2xl max-h-[92vh] sm:max-h-[88vh] flex flex-col bg-white dark:bg-gray-900/80 backdrop-blur-2xl border border-border/60 dark:border-white/10 rounded-[28px] sm:rounded-[32px] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        
-        {/* 头部导航与摘要 */}
-        <div className="flex items-center justify-between px-5 sm:px-7 py-4 sm:py-5 border-b border-border/60 dark:border-white/10 bg-white/50 dark:bg-white/[0.02]">
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 min-w-0">
-            <h2 className="text-base sm:text-lg font-black tracking-tight text-foreground whitespace-nowrap">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-60000 flex items-center justify-center bg-black/55 p-3 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]"
+      >
+        {/* 顶栏 */}
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <h2 className="text-base font-black tracking-tight text-foreground whitespace-nowrap">
               出库单详情
             </h2>
 
-            {/* 平台与流水号胶囊 */}
             {platformMeta ? (
-              <span className={cn("inline-flex h-6.5 items-center gap-1.5 px-2.5 rounded-full text-[11px] font-black border shadow-2xs whitespace-nowrap", platformMeta.className)}>
+              <span
+                className={cn(
+                  "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold whitespace-nowrap",
+                  platformMeta.className
+                )}
+              >
                 <Image
                   src={platformMeta.iconSrc}
                   alt={platformMeta.name}
                   width={13}
                   height={13}
-                  className="h-3.5 w-3.5 object-cover rounded-xs shrink-0"
+                  className="h-3.5 w-3.5 shrink-0 object-cover"
                   unoptimized
                 />
-                <span>{platformMeta.name} {displayOrderNo}</span>
+                <span className="font-mono">
+                  {platformMeta.name} {displayOrderNo}
+                </span>
               </span>
             ) : (
-              <span className="inline-flex h-6.5 items-center px-2.5 rounded-full border border-border/60 bg-muted/40 dark:border-white/10 dark:bg-white/5 text-[11px] font-mono font-black text-foreground whitespace-nowrap">
+              <span className="inline-flex h-6 items-center rounded-full border border-black/10 bg-black/[0.03] px-2.5 font-mono text-[11px] font-bold text-foreground whitespace-nowrap dark:border-white/12 dark:bg-white/[0.05]">
                 {displayOrderNo}
               </span>
             )}
 
-            {/* 出库类型徽章 */}
-            <span className={cn("inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border shadow-2xs", activeType.color)}>
-              <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", activeType.dot)} />
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold",
+                activeType.color
+              )}
+            >
+              <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", activeType.dot)} />
               {activeType.label}
             </span>
 
-            {/* 对冲/退回状态 */}
             {(isReturned || isPartialReturned) && (
-              <span className="flex items-center gap-1 text-[10px] font-black text-rose-600 dark:text-rose-400 bg-rose-500/10 px-2.5 py-0.5 rounded-full border border-rose-500/20 shadow-2xs">
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-0.5 text-[10.5px] font-bold text-rose-600 dark:text-rose-400">
                 <AlertCircle size={11} />
                 {isReturned ? "已对冲退货" : "部分退回"}
               </span>
             )}
           </div>
 
-          <button 
+          <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 sm:p-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-all duration-200 shrink-0 ml-2 cursor-pointer active:scale-90"
-            title="关闭"
+            aria-label="关闭弹窗"
+            className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:border-white/12 dark:hover:bg-white/10"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        {/* 弹窗内容区域 */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5 custom-scrollbar">
-          
-          {/* 订单基础属性面板 (轻量化仪表盘结构，杜绝框套框) */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-white/60 dark:bg-white/[0.03] border border-border/60 dark:border-white/10 shadow-2xs space-y-3.5">
+        {/* 内容区 */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5 space-y-4 custom-scrollbar">
+          {/* 基础信息卡 */}
+          <div className="space-y-3.5 rounded-2xl border border-black/[0.07] bg-black/[0.015] p-4 dark:border-white/[0.07] dark:bg-white/[0.025]">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 text-xs">
-              
-              {/* 出库门店 */}
               <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground">
-                  <Store size={12} className="text-sky-500 shrink-0" />
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
+                  <Store size={12} className="text-sky-600 dark:text-sky-400 shrink-0" />
                   <span>出库门店</span>
                 </div>
                 <div className="font-bold text-foreground text-xs sm:text-sm truncate" title={resolvedShop}>
@@ -203,60 +235,54 @@ export function OutboundDetailModal({ isOpen, onClose, order }: OutboundDetailMo
                 </div>
               </div>
 
-              {/* 出库时间 */}
               <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground">
-                  <Clock size={12} className="text-emerald-500 shrink-0" />
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
+                  <Clock size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>出库时间</span>
                 </div>
-                <div className="font-mono text-foreground font-semibold text-xs">
-                  {format(new Date(order.date), 'yyyy-MM-dd HH:mm:ss', { locale: zhCN })}
+                <div className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                  {format(new Date(order.date), "yyyy-MM-dd HH:mm:ss", { locale: zhCN })}
                 </div>
               </div>
 
-              {/* 平台订单号 */}
               <div className="space-y-1 col-span-2 sm:col-span-1">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground">
-                  <Hash size={12} className="text-purple-500 shrink-0" />
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
+                  <Hash size={12} className="text-sky-600 dark:text-sky-400 shrink-0" />
                   <span>平台订单号</span>
                 </div>
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="font-mono text-xs text-foreground font-bold truncate select-all">
-                    {parsed.platformId || "-"}
+                  <span className="truncate font-mono text-xs font-bold text-foreground select-all">
+                    {parsed.platformId || "—"}
                   </span>
                   {parsed.platformId && (
                     <button
-                      onClick={() => handleCopy(parsed.platformId!, "platformId")}
-                      className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+                      type="button"
+                      onClick={() => void handleCopy(parsed.platformId!, "platformId")}
+                      className="shrink-0 cursor-pointer rounded-full p-1 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
                       title="复制平台订单号"
                     >
-                      {copiedField === "platformId" ? (
-                        <Check size={12} className="text-emerald-500" />
-                      ) : (
-                        <Copy size={12} />
-                      )}
+                      {copiedField === "platformId" ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
                     </button>
                   )}
                 </div>
               </div>
-
             </div>
 
-            {/* 配送地址单独横条 */}
             {parsed.address && (
-              <div className="pt-3 border-t border-border/50 dark:border-white/5 flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.06]">
                 <div className="flex items-start gap-2 min-w-0 flex-1">
                   <MapPin size={14} className="text-rose-500 shrink-0 mt-0.5" />
                   <div className="min-w-0">
-                    <span className="text-[10px] font-bold text-muted-foreground block mb-0.5">配送地址</span>
+                    <span className="block text-[10.5px] font-bold text-muted-foreground mb-0.5">配送地址</span>
                     <p className="text-xs font-bold text-foreground leading-relaxed select-all break-all">
                       {parsed.address}
                     </p>
                   </div>
                 </div>
                 <button
-                  onClick={() => handleCopy(parsed.address!, "address")}
-                  className="p-1.5 rounded-full border border-border/60 bg-white/70 dark:bg-white/5 dark:border-white/10 text-muted-foreground hover:text-foreground hover:border-sky-500/40 transition-all shrink-0 cursor-pointer shadow-2xs active:scale-95"
+                  type="button"
+                  onClick={() => void handleCopy(parsed.address!, "address")}
+                  className="flex h-7.5 w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white text-muted-foreground transition-colors hover:text-foreground dark:border-white/12 dark:bg-white/[0.05]"
                   title="复制配送地址"
                 >
                   {copiedField === "address" ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
@@ -265,40 +291,40 @@ export function OutboundDetailModal({ isOpen, onClose, order }: OutboundDetailMo
             )}
           </div>
 
-          {/* 结构化用户备注 / 履约信息便签 */}
+          {/* 订单备注与履约信息 */}
           {(structuredTags.length > 0 || freeText) && (
-            <div className="p-4 rounded-2xl border border-sky-500/20 bg-sky-500/[0.04] dark:bg-sky-500/[0.06] backdrop-blur-md shadow-2xs space-y-2.5">
-              <div className="flex items-center gap-1.5 text-[10px] font-black text-sky-600 dark:text-sky-400 uppercase tracking-wider">
-                <FileText size={12} className="text-sky-500" />
+            <div className="space-y-2.5 rounded-2xl border border-sky-500/20 bg-sky-500/[0.05] p-4">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                <FileText size={12} />
                 <span>订单备注与履约信息</span>
               </div>
 
-              {/* 结构化微卡片/胶囊 */}
               {structuredTags.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   {structuredTags.map((tag, idx) => (
-                    <div 
+                    <div
                       key={idx}
                       className={cn(
-                        "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border shadow-2xs",
+                        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold",
                         tag.type === "payment"
-                          ? tag.value.includes("未") 
-                            ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
-                            : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+                          ? tag.value.includes("未")
+                            ? "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                            : "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                           : tag.type === "phone"
-                            ? "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20"
-                            : "bg-white/80 dark:bg-white/5 text-foreground border-border/60 dark:border-white/10"
+                            ? "border-teal-500/25 bg-teal-500/10 text-teal-700 dark:text-teal-300"
+                            : "border-black/10 bg-white text-foreground dark:border-white/12 dark:bg-white/[0.05]"
                       )}
                     >
                       {tag.type === "user" && <User size={12} className="opacity-70" />}
                       {tag.type === "phone" && <Phone size={12} className="opacity-70" />}
                       {tag.type === "payment" && <CreditCard size={12} className="opacity-70" />}
-                      <span className="text-muted-foreground text-[11px] font-medium">{tag.label}:</span>
+                      <span className="text-[11px] font-medium text-muted-foreground">{tag.label}:</span>
                       <span className="font-mono">{tag.value}</span>
                       {tag.type === "phone" && (
                         <button
-                          onClick={() => handleCopy(tag.value, `phone-${idx}`)}
-                          className="p-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                          type="button"
+                          onClick={() => void handleCopy(tag.value, `phone-${idx}`)}
+                          className="cursor-pointer p-0.5 text-muted-foreground hover:text-foreground"
                           title="复制电话"
                         >
                           {copiedField === `phone-${idx}` ? <Check size={10} className="text-emerald-500" /> : <Copy size={10} />}
@@ -309,9 +335,8 @@ export function OutboundDetailModal({ isOpen, onClose, order }: OutboundDetailMo
                 </div>
               )}
 
-              {/* 自由文本说明 */}
               {freeText && (
-                <p className="text-xs font-bold text-foreground leading-relaxed break-words bg-white/40 dark:bg-white/[0.03] p-2.5 rounded-xl border border-sky-500/10">
+                <p className="rounded-xl border border-sky-500/15 bg-white p-2.5 text-xs font-medium leading-relaxed text-foreground break-words dark:bg-[#111622]">
                   {freeText}
                 </p>
               )}
@@ -319,96 +344,93 @@ export function OutboundDetailModal({ isOpen, onClose, order }: OutboundDetailMo
           )}
 
           {/* 出库商品清单 */}
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black text-foreground flex items-center gap-2 tracking-wider uppercase">
-                <ShoppingBag size={14} className="text-sky-500" />
+              <h3 className="flex items-center gap-1.5 text-xs font-black text-foreground">
+                <ShoppingBag size={14} className="text-sky-600 dark:text-sky-400" />
                 出库商品明细
               </h3>
-              <span className="text-[10px] font-bold text-muted-foreground px-3 py-1 rounded-full bg-white/70 dark:bg-white/5 border border-border/60 dark:border-white/10 shadow-2xs">
+              <span className="rounded-full border border-black/[0.08] bg-black/[0.025] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.04]">
                 {totalSkuCount} 种 · 共 {totalQuantity} 件
               </span>
             </div>
-            
-            {/* 商品清单列表 */}
+
             <div className="space-y-2">
               {order.items.map((item: OutboundOrderItem) => {
                 const itemId = String(item.id || "");
-                const name = item.shopProduct?.name || item.product?.name || '未知商品';
+                const name = item.shopProduct?.name || item.product?.name || "未知商品";
                 const img = item.shopProduct?.image || item.product?.image;
-                const sku = item.shopProductId ? (item.shopProduct?.sku || '-') : (item.product?.sku || '-');
+                const sku = item.shopProductId ? item.shopProduct?.sku || "—" : item.product?.sku || "—";
                 const returnedQuantity = itemId ? Math.max(0, returnedQuantityMap.get(itemId) || 0) : 0;
-                const returnedDetails = itemId ? (returnedItemDetailsMap.get(itemId) || []) : [];
+                const returnedDetails = itemId ? returnedItemDetailsMap.get(itemId) || [] : [];
                 const remainingQuantity = Math.max(0, item.quantity - returnedQuantity);
                 const isItemReturned = returnedQuantity > 0;
-                
+
                 return (
-                  <div 
-                    key={item.id} 
+                  <div
+                    key={item.id}
                     className={cn(
-                      "flex items-center justify-between gap-3 p-3 sm:p-3.5 rounded-2xl border transition-all duration-200 group shadow-2xs",
+                      "flex items-center justify-between gap-3 rounded-2xl border p-3 transition-colors",
                       isItemReturned
-                        ? "bg-rose-50/50 border-rose-200 dark:bg-rose-500/[0.05] dark:border-rose-500/20"
-                        : "bg-white/60 dark:bg-white/[0.02] border-border/60 dark:border-white/10 hover:border-sky-500/30 hover:bg-white/90 dark:hover:bg-white/[0.05]"
+                        ? "border-rose-500/25 bg-rose-500/[0.05]"
+                        : "border-black/[0.07] bg-black/[0.015] dark:border-white/[0.07] dark:bg-white/[0.025]"
                     )}
                   >
-                    {/* 左侧：商品图 + 描述 */}
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="relative w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-xl overflow-hidden bg-muted/50 border border-border/60 dark:border-white/10 shadow-2xs group-hover:scale-105 transition-transform">
+                      <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-black/[0.08] bg-black/[0.03] dark:border-white/[0.08] dark:bg-white/[0.05]">
                         {img ? (
-                          <Image src={img} className="object-cover" alt="" fill sizes="48px" />
+                          <Image src={img} className="object-cover" alt="" fill sizes="44px" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                            <ShoppingBag size={18} />
+                          <div className="flex h-full w-full items-center justify-center text-muted-foreground/50">
+                            <ShoppingBag size={16} />
                           </div>
                         )}
                       </div>
 
                       <div className="min-w-0 space-y-1">
-                        <p className="font-bold text-xs sm:text-sm text-foreground leading-snug truncate" title={name}>
+                        <p className="truncate text-xs sm:text-sm font-bold text-foreground" title={name}>
                           {name}
                         </p>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {item.shopProduct?.shopName && (
-                            <span className="inline-flex items-center border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 rounded-full text-[9px] font-bold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
+                            <span className="inline-flex items-center rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
                               {item.shopProduct.shopName}
                             </span>
                           )}
-                          <span className="font-mono text-[9px] text-muted-foreground bg-muted/40 dark:bg-white/5 px-2 py-0.5 rounded-full border border-border/50 dark:border-white/5">
+                          <span className="rounded-full border border-black/[0.06] bg-white px-2 py-0.5 font-mono text-[10px] text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.05]">
                             SKU: {sku}
                           </span>
-                          {isItemReturned ? (
-                            <>
-                              {returnedDetails.map((detail, detailIndex) => (
-                                <span
-                                  key={`${itemId}-return-${detailIndex}`}
-                                  className="inline-flex items-center rounded-full text-[9px] font-bold bg-rose-500/10 px-2 py-0.5 text-rose-600 dark:text-rose-300 border border-rose-500/20"
-                                  title={`${format(new Date(detail.createdAt), 'yyyy-MM-dd HH:mm', { locale: zhCN })} · ${detail.reason} · x${detail.quantity}`}
-                                >
-                                  {detail.reason}{detail.quantity > 1 ? ` x${detail.quantity}` : ""}
-                                </span>
-                              ))}
-                            </>
-                          ) : null}
+                          {isItemReturned &&
+                            returnedDetails.map((detail, detailIndex) => (
+                              <span
+                                key={`${itemId}-return-${detailIndex}`}
+                                className="inline-flex items-center rounded-full border border-rose-500/20 bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-300"
+                                title={`${format(new Date(detail.createdAt), "yyyy-MM-dd HH:mm", { locale: zhCN })} · ${detail.reason} · ×${detail.quantity}`}
+                              >
+                                {detail.reason}
+                                {detail.quantity > 1 ? ` ×${detail.quantity}` : ""}
+                              </span>
+                            ))}
                         </div>
                       </div>
                     </div>
 
-                    {/* 右侧：出库数量高亮徽章 */}
-                    <div className="shrink-0 flex items-center gap-2 pl-2">
+                    <div className="flex items-center gap-2 pl-2 shrink-0">
                       {isItemReturned && (
-                        <div className="hidden sm:flex flex-col items-end text-[10px] font-semibold leading-3.5">
-                          <span className="text-rose-600 dark:text-rose-400 font-mono">退 x{returnedQuantity}</span>
-                          <span className="text-muted-foreground font-mono">原 x{item.quantity}</span>
+                        <div className="hidden sm:flex flex-col items-end font-mono text-[10.5px] font-bold leading-4 tabular-nums">
+                          <span className="text-rose-600 dark:text-rose-400">退 ×{returnedQuantity}</span>
+                          <span className="text-muted-foreground">原 ×{item.quantity}</span>
                         </div>
                       )}
-                      <div className={cn(
-                        "font-mono text-xs sm:text-sm font-black px-3 py-1 rounded-full shadow-2xs border",
-                        isItemReturned
-                          ? "text-rose-600 bg-rose-500/10 border-rose-500/20 dark:text-rose-400"
-                          : "text-emerald-600 bg-emerald-500/10 border-emerald-500/20 dark:text-emerald-400"
-                      )}>
-                        {isItemReturned ? `剩 x${remainingQuantity}` : `x${item.quantity}`}
+                      <div
+                        className={cn(
+                          "rounded-full border px-3 py-1 font-mono text-xs sm:text-sm font-black tabular-nums",
+                          isItemReturned
+                            ? "border-rose-500/25 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                            : "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        )}
+                      >
+                        {isItemReturned ? `剩 ×${remainingQuantity}` : `×${item.quantity}`}
                       </div>
                     </div>
                   </div>
@@ -416,30 +438,29 @@ export function OutboundDetailModal({ isOpen, onClose, order }: OutboundDetailMo
               })}
             </div>
           </div>
-
         </div>
 
-        {/* 底部操作栏 */}
-        <div className="px-5 sm:px-7 py-3.5 sm:py-4 border-t border-border/60 dark:border-white/10 bg-white/50 dark:bg-white/[0.02] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleCopy(order.id, "orderId")}
-              className="h-9 px-3.5 rounded-full border border-border/60 bg-white/80 dark:bg-white/5 dark:border-white/10 text-muted-foreground hover:text-foreground hover:border-sky-500/30 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95"
-            >
-              {copiedField === "orderId" ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
-              <span>复制单据ID</span>
-            </button>
-          </div>
+        {/* 分区底栏 */}
+        <div className="flex items-center justify-between gap-3 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleCopy(order.id, "orderId")}
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-white px-4 text-xs font-bold text-foreground transition-colors hover:bg-black/5 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10"
+          >
+            {copiedField === "orderId" ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
+            <span>复制单据ID</span>
+          </button>
 
-          <button 
+          <button
+            type="button"
             onClick={onClose}
-            className="h-9 sm:h-10 px-6 sm:px-7 rounded-full text-xs sm:text-sm font-bold transition-all bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 cursor-pointer"
+            className="h-10 cursor-pointer rounded-full bg-foreground px-6 text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black"
           >
             关闭详情
           </button>
         </div>
-
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

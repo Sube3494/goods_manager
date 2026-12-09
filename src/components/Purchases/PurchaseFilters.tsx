@@ -30,61 +30,74 @@ export function PurchaseFilters({
   ];
 
   return (
-    <div className="flex flex-col md:flex-row md:items-center gap-3 mb-6 md:mb-8 text-foreground">
-      <div className="flex items-center gap-2 w-full">
-        <div className="h-10 sm:h-11 px-4 sm:px-5 rounded-full bg-white/90 backdrop-blur-md dark:bg-white/4 border border-black/8 dark:border-white/10 shadow-xs flex items-center gap-2 sm:gap-3 focus-within:ring-2 focus-within:ring-primary/20 transition-all hover:border-black/20 dark:hover:border-white/20 flex-1 min-w-0 relative">
-          <Search size={18} className="text-muted-foreground shrink-0" />
+    <section className="rounded-[28px] border border-black/8 bg-white p-2.5 shadow-xs dark:border-white/10 dark:bg-[#111622] sm:p-3.5">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-2.5">
+        {/* 搜索框 */}
+        <div className="relative min-w-0 flex-1">
+          <Search
+            size={15}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+          />
           <input
             type="text"
-            placeholder="搜索采购记录..."
+            placeholder="搜索单号、商品名称、货号或店铺..."
+            aria-label="搜索采购记录"
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
-            className="bg-transparent border-none outline-none w-full text-foreground placeholder:text-muted-foreground text-sm h-full pr-8"
+            className="h-9.5 w-full rounded-full border border-black/8 bg-white pl-9.5 pr-9 text-xs font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-foreground/30 dark:border-white/10 dark:bg-white/[0.04] dark:focus:border-white/25 sm:h-10 sm:text-[13px]"
           />
-          {searchQuery && (
+          {searchQuery ? (
             <button
+              type="button"
               onClick={() => onSearchChange("")}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 p-1 rounded-full transition-colors"
+              aria-label="清空搜索"
+              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-muted-foreground transition-colors hover:text-foreground"
             >
-              <X size={14} />
+              <X size={13} />
             </button>
-          )}
-        </div>
-      </div>
-
-      <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center sm:gap-3 sm:h-11 sm:w-auto">
-        <div className="h-10 min-w-0 sm:h-full sm:w-28 sm:shrink-0">
-          <CustomSelect
-            value={statusFilter}
-            onChange={(value) => onStatusChange(value as PurchaseStatusFilter)}
-            options={PURCHASE_STATUS_OPTIONS.map((status) => ({ value: status.value, label: status.label }))}
-            placeholder="单据状态"
-            className="h-full"
-            triggerClassName={cn(
-              "h-full rounded-full border shadow-xs transition-all text-[13px] sm:text-sm",
-              statusFilter !== "All"
-                ? "bg-primary/10 border-primary/20 text-primary dark:bg-primary/20 dark:border-primary/30 dark:text-primary font-medium"
-                : "bg-white/90 dark:bg-white/4 border-black/8 dark:border-white/10 hover:border-black/20 dark:hover:border-white/20 font-normal"
-            )}
-          />
+          ) : null}
         </div>
 
-        <div className="h-10 min-w-0 sm:h-full sm:w-28 sm:shrink-0">
-          <CustomSelect
-            value={shopFilter}
-            onChange={onShopChange}
-            options={shopOptions}
-            placeholder="全部店铺"
-            className="h-full"
-            triggerClassName={cn(
-              "h-full rounded-full border shadow-xs transition-all text-[13px] sm:text-sm",
-              shopFilter !== "All"
-                ? "bg-primary/10 border-primary/20 text-primary dark:bg-primary/20 dark:border-primary/30 dark:text-primary font-medium"
-                : "bg-white/90 dark:bg-white/4 border-black/8 dark:border-white/10 hover:border-black/20 dark:hover:border-white/20 font-normal"
-            )}
-          />
+        {/* 状态高对比分段胶囊 + 店铺下拉（移动端同排不换行） */}
+        <div className="flex items-center gap-2">
+          <div className="inline-flex h-9.5 shrink-0 items-center gap-0.5 rounded-full border border-black/8 bg-black/[0.03] p-[3px] dark:border-white/10 dark:bg-white/[0.04] sm:h-10">
+            {PURCHASE_STATUS_OPTIONS.map((option) => {
+              const active = statusFilter === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => onStatusChange(option.value as PurchaseStatusFilter)}
+                  className={cn(
+                    "inline-flex h-full shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-bold leading-none transition-colors sm:px-3.5 sm:text-xs",
+                    active
+                      ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black"
+                      : "text-muted-foreground hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06] dark:hover:text-white"
+                  )}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="min-w-0 flex-1 sm:w-36 sm:flex-none">
+            <CustomSelect
+              value={shopFilter}
+              onChange={onShopChange}
+              options={shopOptions}
+              placeholder="全部店铺"
+              className="h-9.5 sm:h-10"
+              triggerClassName={cn(
+                "h-9.5 rounded-full border px-3 text-xs font-bold shadow-none transition-colors sm:h-10 sm:px-3.5",
+                shopFilter !== "All"
+                  ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                  : "border-black/8 bg-white text-foreground hover:border-black/18 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20"
+              )}
+            />
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

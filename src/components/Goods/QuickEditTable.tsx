@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useTransition } from "react";
+import { useState, useCallback, useTransition } from "react";
 import { Check, Save, RotateCcw, Image as ImageIcon } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
@@ -31,11 +31,9 @@ export function QuickEditTable({
   const { showToast } = useToast();
   const [isPending, startTransition] = useTransition();
 
-  // 存储临时未保存的草稿，Key 为商品 ID，Value 为更改的值
   const [drafts, setDrafts] = useState<Record<string, { sku: string; costPrice: string }>>({});
   const [savingIds, setSavingIds] = useState<Record<string, boolean>>({});
 
-  // 每一条记录初始的基准值
   const getInitialValues = useCallback((item: QuickEditItem) => {
     return {
       sku: item.sku || "",
@@ -47,15 +45,14 @@ export function QuickEditTable({
     setDrafts((prev) => {
       const currentDraft = prev[id] || getInitialValues(originalItem);
       const updatedDraft = { ...currentDraft, [field]: value };
-      
+
       const orig = getInitialValues(originalItem);
-      // 如果改回原值，则清理草稿
       if (updatedDraft.sku === orig.sku && updatedDraft.costPrice === orig.costPrice) {
         const next = { ...prev };
         delete next[id];
         return next;
       }
-      
+
       return {
         ...prev,
         [id]: updatedDraft,
@@ -63,9 +60,7 @@ export function QuickEditTable({
     });
   };
 
-  const isChanged = (item: QuickEditItem) => {
-    return Boolean(drafts[item.id]);
-  };
+  const isChanged = (item: QuickEditItem) => Boolean(drafts[item.id]);
 
   const handleResetRow = (item: QuickEditItem) => {
     setDrafts((prev) => {
@@ -132,13 +127,13 @@ export function QuickEditTable({
 
   return (
     <div className="space-y-4">
-      {/* 顶部批量保存浮条 */}
-      {changedCount > 0 && (
-        <div className="sticky top-16 z-30 flex items-center justify-between rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3 sm:p-4 backdrop-blur-xl dark:bg-amber-500/15 animate-in slide-in-from-top-2 duration-200">
+      {/* 顶部批量保存浮条（极净实底无模糊） */}
+      {changedCount > 0 ? (
+        <div className="sticky top-16 z-30 flex flex-wrap items-center justify-between gap-2.5 rounded-[22px] border border-amber-500/30 bg-white px-4 py-3 shadow-md dark:bg-[#151c2b] sm:px-5">
           <div className="flex items-center gap-2">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse" />
-            <span className="text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-300">
-              有 <strong className="text-base text-amber-600 dark:text-amber-400">{changedCount}</strong> 项未保存的修改
+            <span className="h-2 w-2 rounded-full bg-amber-500" />
+            <span className="text-xs font-bold text-foreground sm:text-sm">
+              有 <strong className="font-mono text-base tabular-nums text-amber-600 dark:text-amber-400">{changedCount}</strong> 项未保存修改
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -146,25 +141,27 @@ export function QuickEditTable({
               type="button"
               onClick={() => setDrafts({})}
               disabled={isPending}
-              className="px-3 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:bg-muted/60 transition-colors"
+              className="inline-flex h-9 cursor-pointer items-center rounded-full border border-black/10 px-3.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground disabled:opacity-50 dark:border-white/12 dark:hover:bg-white/[0.06]"
             >
               放弃全改
             </button>
             <button
               type="button"
-              onClick={() => { void handleSaveAll(); }}
+              onClick={() => {
+                void handleSaveAll();
+              }}
               disabled={isPending}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-primary text-primary-foreground shadow-md shadow-primary/20 hover:opacity-90 active:scale-95 transition-all"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:opacity-50 dark:bg-white dark:text-black"
             >
-              <Save size={15} />
-              <span>{isPending ? "保存中..." : "保存所有修改"}</span>
+              <Save size={13.5} />
+              <span>{isPending ? "保存中..." : "保存全部修改"}</span>
             </button>
           </div>
         </div>
-      )}
+      ) : null}
 
-      {/* 移动端专属自适应卡片编辑列表 (md:hidden) */}
-      <div className="md:hidden space-y-3">
+      {/* 移动端卡片编辑列表 */}
+      <div className="space-y-3 md:hidden">
         {items.map((item, idx) => {
           const orig = getInitialValues(item);
           const currentDraft = drafts[item.id] || orig;
@@ -175,68 +172,70 @@ export function QuickEditTable({
             <div
               key={item.id}
               className={cn(
-                "p-3.5 rounded-2xl border transition-all space-y-3 bg-card shadow-sm",
-                rowChanged ? "border-amber-500/50 bg-amber-500/5 dark:bg-amber-500/10" : "border-border"
+                "space-y-3 rounded-[22px] border bg-white p-3.5 shadow-xs transition-colors dark:bg-[#111622]",
+                rowChanged
+                  ? "border-amber-500/45 bg-amber-500/[0.03] dark:bg-amber-500/[0.07]"
+                  : "border-black/8 dark:border-white/10"
               )}
             >
-              {/* 卡片头部：序号 + 封面 + 名称 + 单条保存按钮 */}
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-medium text-muted-foreground w-5 text-center shrink-0">
+              <div className="flex items-center gap-2.5">
+                <span className="w-5 shrink-0 text-center font-mono text-xs font-bold tabular-nums text-muted-foreground">
                   {idx + 1}
                 </span>
-                <div className="h-11 w-11 rounded-xl overflow-hidden border border-border bg-muted/50 shrink-0 flex items-center justify-center">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-black/8 bg-black/[0.025] dark:border-white/10 dark:bg-white/[0.04]">
                   {item.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={item.image} alt="" className="h-full w-full object-cover" />
                   ) : (
-                    <ImageIcon size={16} className="text-muted-foreground/40" />
+                    <ImageIcon size={15} className="text-muted-foreground/40" />
                   )}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-sm text-foreground truncate">{item.name}</p>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    {item.categoryName && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground font-medium">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-bold text-foreground">{item.name}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    {item.categoryName ? (
+                      <span className="rounded-full border border-teal-500/20 bg-teal-500/10 px-2 py-0.5 text-[10px] font-semibold text-teal-700 dark:text-teal-300">
                         {item.categoryName}
                       </span>
-                    )}
-                    {item.shopName && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 font-medium">
+                    ) : null}
+                    {item.shopName ? (
+                      <span className="rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
                         {item.shopName}
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
                 {rowChanged ? (
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       onClick={() => handleResetRow(item)}
                       disabled={isRowSaving}
-                      className="p-2 rounded-xl text-muted-foreground hover:bg-muted active:scale-95 transition-all"
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/[0.05] hover:text-foreground dark:border-white/12 dark:hover:bg-white/[0.08]"
                       title="撤销"
                     >
-                      <RotateCcw size={15} />
+                      <RotateCcw size={13.5} />
                     </button>
                     <button
                       type="button"
-                      onClick={() => { void handleSaveRow(item); }}
+                      onClick={() => {
+                        void handleSaveRow(item);
+                      }}
                       disabled={isRowSaving}
-                      className="px-2.5 py-1.5 rounded-xl bg-emerald-500 text-white font-medium text-xs flex items-center gap-1 shadow-sm active:scale-95 transition-all"
+                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-3 text-xs font-bold text-white transition-opacity hover:opacity-90"
                     >
-                      <Check size={15} strokeWidth={2.5} />
+                      <Check size={13} strokeWidth={2.8} />
                       <span>保存</span>
                     </button>
                   </div>
                 ) : (
-                  <span className="text-[11px] text-muted-foreground/40 shrink-0">未变动</span>
+                  <span className="shrink-0 text-[11px] text-muted-foreground/45">未变动</span>
                 )}
               </div>
 
-              {/* 卡片下部：全宽并排 SKU 与 进货单价 输入框 */}
-              <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-border/50">
+              <div className="grid grid-cols-2 gap-2.5 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.07]">
                 <div>
-                  <label className="text-[11px] font-medium text-muted-foreground mb-1 block">
+                  <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">
                     货品编码 (SKU)
                   </label>
                   <input
@@ -245,20 +244,20 @@ export function QuickEditTable({
                     onChange={(e) => handleFieldChange(item.id, "sku", e.target.value, item)}
                     placeholder="暂无编号"
                     className={cn(
-                      "w-full h-9 px-2.5 rounded-xl border text-xs font-mono font-normal transition-all outline-none bg-background/80 dark:bg-white/5 placeholder:text-muted-foreground/40",
+                      "h-9 w-full rounded-full border px-3 font-mono text-xs outline-none transition-colors placeholder:text-muted-foreground/45",
                       currentDraft.sku !== orig.sku
-                        ? "border-amber-500 bg-amber-500/10 dark:bg-amber-500/20 font-medium text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20"
-                        : "border-border/80 text-foreground"
+                        ? "border-amber-500/60 bg-amber-500/10 font-bold text-amber-700 dark:text-amber-300"
+                        : "border-black/10 bg-black/[0.02] text-foreground focus:border-foreground/30 focus:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
                     )}
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-medium text-muted-foreground mb-1 block">
-                    进货单价 (元)
+                  <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+                    进货单价（元）
                   </label>
                   <div className="relative flex items-center">
-                    <span className="absolute left-2.5 text-xs text-muted-foreground font-medium">¥</span>
+                    <span className="pointer-events-none absolute left-3 font-mono text-xs font-semibold text-muted-foreground">¥</span>
                     <input
                       type="number"
                       step="0.01"
@@ -266,10 +265,10 @@ export function QuickEditTable({
                       value={currentDraft.costPrice}
                       onChange={(e) => handleFieldChange(item.id, "costPrice", e.target.value, item)}
                       className={cn(
-                        "w-full h-9 pl-6 pr-2 rounded-xl border text-xs font-normal transition-all outline-none bg-background/80 dark:bg-white/5",
+                        "h-9 w-full rounded-full border pl-7 pr-3 font-mono text-xs tabular-nums outline-none transition-colors",
                         currentDraft.costPrice !== orig.costPrice
-                          ? "border-amber-500 bg-amber-500/10 dark:bg-amber-500/20 font-medium text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20"
-                          : "border-border/80 text-foreground"
+                          ? "border-amber-500/60 bg-amber-500/10 font-bold text-amber-700 dark:text-amber-300"
+                          : "border-black/10 bg-black/[0.02] text-foreground focus:border-foreground/30 focus:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
                       )}
                     />
                   </div>
@@ -279,28 +278,28 @@ export function QuickEditTable({
           );
         })}
 
-        {items.length === 0 && !isLoading && (
-          <div className="py-12 text-center text-muted-foreground text-xs bg-card rounded-2xl border border-border">
+        {items.length === 0 && !isLoading ? (
+          <div className="rounded-[24px] border border-black/8 bg-white py-12 text-center text-xs text-muted-foreground dark:border-white/10 dark:bg-[#111622]">
             暂无相关商品数据
           </div>
-        )}
+        ) : null}
       </div>
 
-      {/* 桌面端多列连续编辑表格 (hidden md:block) */}
-      <div className="hidden md:block overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm border-collapse">
+      {/* 桌面端连续编辑表格 */}
+      <div className="hidden overflow-hidden rounded-[28px] border border-black/8 bg-white shadow-xs dark:border-white/10 dark:bg-[#111622] md:block">
+        <div className="overflow-x-auto custom-scrollbar">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
-              <tr className="border-b border-border bg-muted/40 text-muted-foreground font-medium text-[11px] sm:text-xs">
-                <th className="py-3 px-3 w-12 text-center">#</th>
-                <th className="py-3 px-3 w-14 text-center">封面</th>
-                <th className="py-3 px-3 min-w-[140px]">商品名称 / 分类</th>
-                <th className="py-3 px-3 w-44 sm:w-56">货品编码 (SKU)</th>
-                <th className="py-3 px-3 w-32 sm:w-40">进货单价 (元)</th>
-                <th className="py-3 px-3 w-24 text-center">操作</th>
+              <tr className="border-b border-black/[0.06] bg-black/[0.025] text-xs font-bold text-muted-foreground dark:border-white/[0.07] dark:bg-white/[0.03]">
+                <th className="w-12 px-3 py-3.5 text-center">#</th>
+                <th className="w-16 px-3 py-3.5 text-center">封面</th>
+                <th className="min-w-[160px] px-3 py-3.5">商品名称 / 分类</th>
+                <th className="w-48 px-3 py-3.5 sm:w-56">货品编码 (SKU)</th>
+                <th className="w-36 px-3 py-3.5 sm:w-44">进货单价（元）</th>
+                <th className="w-24 px-3 py-3.5 text-center">操作</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
               {items.map((item, idx) => {
                 const orig = getInitialValues(item);
                 const currentDraft = drafts[item.id] || orig;
@@ -311,63 +310,59 @@ export function QuickEditTable({
                   <tr
                     key={item.id}
                     className={cn(
-                      "transition-colors hover:bg-muted/30",
-                      rowChanged && "bg-amber-500/5 dark:bg-amber-500/10"
+                      "transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.025]",
+                      rowChanged && "bg-amber-500/[0.04] dark:bg-amber-500/[0.08]"
                     )}
                   >
-                    <td className="py-2.5 px-3 text-center text-muted-foreground font-medium text-xs">
+                    <td className="px-3 py-3 text-center font-mono text-xs font-semibold tabular-nums text-muted-foreground">
                       {idx + 1}
                     </td>
 
-                    {/* 封面缩略图 */}
-                    <td className="py-2.5 px-3 text-center">
-                      <div className="relative mx-auto h-10 w-10 overflow-hidden rounded-lg border border-border bg-muted/50 flex items-center justify-center shrink-0">
+                    <td className="px-3 py-3 text-center">
+                      <div className="mx-auto flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-black/8 bg-black/[0.025] dark:border-white/10 dark:bg-white/[0.04]">
                         {item.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={item.image} alt="" className="h-full w-full object-cover" />
                         ) : (
-                          <ImageIcon size={16} className="text-muted-foreground/40" />
+                          <ImageIcon size={15} className="text-muted-foreground/40" />
                         )}
                       </div>
                     </td>
 
-                    {/* 商品名称 */}
-                    <td className="py-2.5 px-3">
-                      <p className="font-medium text-foreground line-clamp-1 leading-snug">{item.name}</p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        {item.categoryName && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground font-medium">
+                    <td className="px-3 py-3">
+                      <p className="line-clamp-1 font-bold leading-snug text-foreground">{item.name}</p>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        {item.categoryName ? (
+                          <span className="rounded-full border border-teal-500/20 bg-teal-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-teal-700 dark:text-teal-300">
                             {item.categoryName}
                           </span>
-                        )}
-                        {item.shopName && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 font-medium">
+                        ) : null}
+                        {item.shopName ? (
+                          <span className="rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10.5px] font-semibold text-sky-700 dark:text-sky-300">
                             {item.shopName}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     </td>
 
-                    {/* SKU 输入框 */}
-                    <td className="py-2.5 px-3">
+                    <td className="px-3 py-3">
                       <input
                         type="text"
                         value={currentDraft.sku}
                         onChange={(e) => handleFieldChange(item.id, "sku", e.target.value, item)}
                         placeholder="暂无编号"
                         className={cn(
-                          "w-full h-9 px-3 rounded-xl border text-xs sm:text-sm font-mono font-normal transition-all outline-none bg-background/80 dark:bg-white/5 placeholder:text-muted-foreground/40",
+                          "h-9 w-full rounded-full border px-3.5 font-mono text-xs outline-none transition-colors placeholder:text-muted-foreground/45 sm:text-[13px]",
                           currentDraft.sku !== orig.sku
-                            ? "border-amber-500 bg-amber-500/10 dark:bg-amber-500/20 font-medium text-amber-600 dark:text-amber-400 ring-2 ring-amber-500/20"
-                            : "border-border/80 hover:border-border focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground"
+                            ? "border-amber-500/60 bg-amber-500/10 font-bold text-amber-700 dark:text-amber-300"
+                            : "border-black/10 bg-black/[0.02] text-foreground focus:border-foreground/30 focus:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
                         )}
                       />
                     </td>
 
-                    {/* 进货单价 输入框 */}
-                    <td className="py-2.5 px-3">
+                    <td className="px-3 py-3">
                       <div className="relative flex items-center">
-                        <span className="absolute left-2.5 text-xs text-muted-foreground font-medium">¥</span>
+                        <span className="pointer-events-none absolute left-3.5 font-mono text-xs font-semibold text-muted-foreground">¥</span>
                         <input
                           type="number"
                           step="0.01"
@@ -375,53 +370,54 @@ export function QuickEditTable({
                           value={currentDraft.costPrice}
                           onChange={(e) => handleFieldChange(item.id, "costPrice", e.target.value, item)}
                           className={cn(
-                            "w-full h-9 pl-6 pr-2.5 rounded-xl border text-xs sm:text-sm font-normal transition-all outline-none bg-background/80 dark:bg-white/5",
+                            "h-9 w-full rounded-full border pl-7.5 pr-3.5 font-mono text-xs tabular-nums outline-none transition-colors sm:text-[13px]",
                             currentDraft.costPrice !== orig.costPrice
-                              ? "border-amber-500 bg-amber-500/10 dark:bg-amber-500/20 font-medium text-amber-600 dark:text-amber-400 ring-2 ring-amber-500/20"
-                              : "border-border/80 hover:border-border focus:border-primary focus:ring-2 focus:ring-primary/20 text-foreground"
+                              ? "border-amber-500/60 bg-amber-500/10 font-bold text-amber-700 dark:text-amber-300"
+                              : "border-black/10 bg-black/[0.02] text-foreground focus:border-foreground/30 focus:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
                           )}
                         />
                       </div>
                     </td>
 
-                    {/* 行保存/重置控制 */}
-                    <td className="py-2.5 px-3 text-center">
+                    <td className="px-3 py-3 text-center">
                       {rowChanged ? (
-                        <div className="flex items-center justify-center gap-1">
+                        <div className="flex items-center justify-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => { void handleSaveRow(item); }}
+                            onClick={() => {
+                              void handleSaveRow(item);
+                            }}
                             disabled={isRowSaving}
-                            className="p-1.5 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 active:scale-95 transition-all shadow-sm"
+                            className="flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-full bg-emerald-600 text-white transition-opacity hover:opacity-90"
                             title="保存本行修改"
                           >
-                            <Check size={14} strokeWidth={3} />
+                            <Check size={13.5} strokeWidth={3} />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleResetRow(item)}
                             disabled={isRowSaving}
-                            className="p-1.5 rounded-lg bg-muted text-muted-foreground hover:bg-muted/80 active:scale-95 transition-all"
+                            className="flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/[0.05] hover:text-foreground dark:border-white/12 dark:hover:bg-white/[0.08]"
                             title="撤销修改"
                           >
-                            <RotateCcw size={14} />
+                            <RotateCcw size={13} />
                           </button>
                         </div>
                       ) : (
-                        <span className="text-[11px] text-muted-foreground/50">未变动</span>
+                        <span className="text-[11px] text-muted-foreground/45">未变动</span>
                       )}
                     </td>
                   </tr>
                 );
               })}
 
-              {items.length === 0 && !isLoading && (
+              {items.length === 0 && !isLoading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-muted-foreground text-xs">
+                  <td colSpan={6} className="py-14 text-center text-xs text-muted-foreground">
                     暂无相关商品数据
                   </td>
                 </tr>
-              )}
+              ) : null}
             </tbody>
           </table>
         </div>

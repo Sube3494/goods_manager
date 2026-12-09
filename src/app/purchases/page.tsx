@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense, useMemo, useTransition, useRef, type ReactNode } from "react";
-import { Plus, ShoppingBag, Calendar, Trash2, Eye, Store, Package, Wallet, Archive, ReceiptText, Check, ArrowUp, X, FileSpreadsheet, FileText, Download, Loader2, CheckCircle2, BarChart3 } from "lucide-react";
+import { useState, useEffect, useCallback, Suspense, useTransition, useRef } from "react";
+import { Plus, ShoppingBag, Calendar, Trash2, Eye, Store, Package, Archive, Check, ArrowUp, X, FileSpreadsheet, FileText, Download, Loader2, CheckCircle2, BarChart3 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { PurchaseOrderModal } from "@/components/Purchases/PurchaseOrderModal";
 import { PurchaseOverviewModal } from "@/components/Purchases/PurchaseOverviewModal";
 import { PurchaseOrder, User as UserType } from "@/lib/types";
-import { motion, AnimatePresence } from "framer-motion";
 import { createPortal } from "react-dom";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Pagination } from "@/components/ui/Pagination";
@@ -21,7 +20,7 @@ import { PurchaseStatusBadge } from "@/components/Purchases/PurchaseStatusBadge"
 
 
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import { formatLocalDateTime, formatLocalDate } from "@/lib/dateUtils";
+import { formatLocalDateTime } from "@/lib/dateUtils";
 import { sortPurchaseItems } from "@/lib/pinyin";
 import { isPurchaseStatusFilter, PurchaseStatusFilter } from "@/lib/purchases";
 import { isAddressDisabled } from "@/lib/addressBook";
@@ -58,7 +57,7 @@ function replaceCurrentSearch(pathname: string, params: URLSearchParams) {
 }
 
 function formatCurrency(value: number) {
-  return `￥${value.toLocaleString("zh-CN", {
+  return `¥${value.toLocaleString("zh-CN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -66,37 +65,37 @@ function formatCurrency(value: number) {
 
 function PurchasesTableSkeleton() {
   return (
-    <div className="w-full animate-pulse divide-y divide-border">
+    <div className="w-full divide-y divide-black/[0.06] dark:divide-white/[0.06]">
       {Array.from({ length: 6 }).map((_, index) => (
-        <div key={index} className="flex items-center px-4 py-3.5 gap-4">
-          <div className="w-[44px] flex justify-center">
-            <div className="h-4 w-4 rounded-full bg-black/6 dark:bg-white/8" />
+        <div key={index} className="flex items-center gap-4 px-4 py-4">
+          <div className="flex w-10 justify-center">
+            <div className="h-4.5 w-4.5 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
           </div>
-          <div className="w-[40px] flex justify-center">
-            <div className="h-4 w-6 rounded bg-black/6 dark:bg-white/8" />
+          <div className="flex w-10 justify-center">
+            <div className="h-4 w-6 rounded bg-black/[0.06] dark:bg-white/[0.08]" />
           </div>
-          <div className="w-[90px] flex justify-center">
-            <div className="h-6 w-16 rounded-full bg-black/6 dark:bg-white/8" />
+          <div className="flex w-28 justify-center">
+            <div className="h-6 w-20 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
           </div>
-          <div className="w-[155px] flex items-center gap-2">
-            <div className="h-7 w-7 rounded-lg bg-black/6 dark:bg-white/8 shrink-0" />
-            <div className="space-y-1 flex-1">
-              <div className="h-3 w-3/4 rounded bg-black/6 dark:bg-white/8" />
-              <div className="h-2.5 w-1/2 rounded bg-black/4 dark:bg-white/5" />
+          <div className="flex flex-1 items-center gap-2.5">
+            <div className="h-8 w-8 shrink-0 rounded-xl bg-black/[0.06] dark:bg-white/[0.08]" />
+            <div className="flex-1 space-y-1.5">
+              <div className="h-3.5 w-2/3 rounded bg-black/[0.06] dark:bg-white/[0.08]" />
+              <div className="h-2.5 w-1/3 rounded bg-black/[0.04] dark:bg-white/[0.05]" />
             </div>
           </div>
-          <div className="w-[90px] flex justify-center">
-            <div className="h-4 w-14 rounded bg-black/6 dark:bg-white/8" />
+          <div className="flex w-24 justify-end">
+            <div className="h-4 w-16 rounded bg-black/[0.06] dark:bg-white/[0.08]" />
           </div>
-          <div className="w-[80px] flex justify-center">
-            <div className="h-6 w-14 rounded-full bg-black/6 dark:bg-white/8" />
+          <div className="flex w-20 justify-center">
+            <div className="h-6 w-14 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
           </div>
-          <div className="w-[130px] flex justify-center">
-            <div className="h-3.5 w-24 rounded bg-black/6 dark:bg-white/8" />
+          <div className="flex w-32 justify-center">
+            <div className="h-3.5 w-24 rounded bg-black/[0.06] dark:bg-white/[0.08]" />
           </div>
-          <div className="w-[90px] flex justify-center gap-2">
-            <div className="h-7 w-7 rounded-lg bg-black/6 dark:bg-white/8" />
-            <div className="h-7 w-7 rounded-lg bg-black/6 dark:bg-white/8" />
+          <div className="flex w-20 justify-center gap-2">
+            <div className="h-7 w-7 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
+            <div className="h-7 w-7 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
           </div>
         </div>
       ))}
@@ -106,64 +105,32 @@ function PurchasesTableSkeleton() {
 
 function PurchasesCardSkeleton() {
   return (
-    <div className="space-y-3 animate-pulse">
+    <div className="space-y-3">
       {Array.from({ length: 4 }).map((_, index) => (
-        <div 
+        <div
           key={index}
-          className="rounded-[22px] border border-border/70 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#161b2b] space-y-3"
+          className="space-y-3 rounded-[24px] border border-black/8 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#111622]"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="h-4 w-4 rounded-full bg-black/6 dark:bg-white/8" />
-              <div className="h-4 w-6 rounded bg-black/6 dark:bg-white/8" />
-              <div className="h-5 w-16 rounded-full bg-black/6 dark:bg-white/8" />
+              <div className="h-4.5 w-4.5 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
+              <div className="h-5 w-20 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
             </div>
-            <div className="h-5 w-14 rounded-full bg-black/6 dark:bg-white/8" />
+            <div className="h-5 w-14 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
           </div>
           <div className="flex items-center gap-3 pt-1">
-            <div className="h-10 w-10 rounded-xl bg-black/6 dark:bg-white/8 shrink-0" />
-            <div className="space-y-1.5 flex-1">
-              <div className="h-3.5 w-2/3 rounded bg-black/6 dark:bg-white/8" />
-              <div className="h-3 w-1/3 rounded bg-black/4 dark:bg-white/5" />
+            <div className="h-10 w-10 shrink-0 rounded-xl bg-black/[0.06] dark:bg-white/[0.08]" />
+            <div className="flex-1 space-y-1.5">
+              <div className="h-3.5 w-2/3 rounded bg-black/[0.06] dark:bg-white/[0.08]" />
+              <div className="h-3 w-1/3 rounded bg-black/[0.04] dark:bg-white/[0.05]" />
             </div>
-            <div className="h-4 w-12 rounded bg-black/6 dark:bg-white/8 shrink-0" />
           </div>
-          <div className="flex items-center justify-between pt-2 border-t border-black/5 dark:border-white/5">
-            <div className="h-3 w-24 rounded bg-black/4 dark:bg-white/5" />
-            <div className="h-4 w-16 rounded bg-black/6 dark:bg-white/8" />
+          <div className="flex items-center justify-between border-t border-black/[0.06] pt-2.5 dark:border-white/[0.06]">
+            <div className="h-4 w-24 rounded bg-black/[0.06] dark:bg-white/[0.08]" />
+            <div className="h-7 w-16 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-function PurchaseMetricCard({
-  label,
-  value,
-  hint,
-  icon,
-  accentClassName,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-  icon: ReactNode;
-  accentClassName: string;
-}) {
-  return (
-    <div className="relative overflow-hidden rounded-[22px] sm:rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-4 sm:p-5 shadow-sm backdrop-blur-md dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent">
-      <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-primary/5 blur-xl" />
-      <div className="relative flex items-start justify-between gap-2 sm:gap-3">
-        <div className="min-w-0">
-          <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground sm:text-[11px] sm:tracking-[0.14em]">{label}</div>
-          <div className="mt-1 text-[20px] font-black leading-none tracking-tight text-foreground sm:mt-1.5 sm:text-[26px]">{value}</div>
-          <p className="mt-1.5 line-clamp-2 text-[10px] font-medium leading-4 text-muted-foreground sm:text-[11px]">{hint}</p>
-        </div>
-        <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border sm:h-10 sm:w-10 shadow-xs", accentClassName)}>
-          {icon}
-        </div>
-      </div>
     </div>
   );
 }
@@ -891,7 +858,7 @@ async function loadAndConvertImageForExcel(imageUrl: string): Promise<{ buffer: 
         }
 
         const pagesData: FlatItem[][] = [];
-        let remaining = [...flatItems];
+        const remaining = [...flatItems];
 
         if (remaining.length > 0) {
           pagesData.push(remaining.splice(0, FIRST_PAGE_LIMIT));
@@ -1557,62 +1524,114 @@ async function loadAndConvertImageForExcel(imageUrl: string): Promise<{ buffer: 
     document.body.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
+  const receivedRate = purchaseStats.totalCount > 0
+    ? Math.round((purchaseStats.receivedCount / purchaseStats.totalCount) * 100)
+    : 0;
+
   return (
-    <div className="space-y-8 animate-in fade-in zoom-in-95 duration-500">
-      {/* Header section with unified style */}
-      <div className="flex flex-row items-center justify-between gap-4 mb-6 md:mb-8 transition-all">
-        <div>
-          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground">采购管理</h1>
-          <p className="hidden md:block text-muted-foreground mt-2 text-sm sm:text-lg">先下单，等实物到货确认无误后再直接入库。</p>
+    <div className="space-y-4 pb-20 sm:space-y-5">
+      {/* 1. 统一无图标大标题 + 操作栏 */}
+      <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-[30px]">
+            采购管理
+          </h1>
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-[13px]">
+            先下单采购，实物到货验收无误后直接确认入库
+          </p>
         </div>
-        
-        {canCreate && (
-          <div className="flex items-center gap-2 shrink-0">
-            <button 
+
+        {canCreate ? (
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
               onClick={handleCreate}
-              className="h-9 md:h-10 flex items-center gap-2 rounded-full bg-primary px-4 md:px-6 text-xs md:text-sm text-primary-foreground shadow-lg shadow-primary/30 hover:shadow-primary/50 hover:-translate-y-0.5 transition-all active:scale-95"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black sm:h-10 sm:px-5"
             >
-              <Plus size={16} className="md:w-4.5 md:h-4.5" />
-              新建采购单
+              <Plus size={14} />
+              <span>新建采购单</span>
             </button>
           </div>
-        )}
-
-
-
-
+        ) : null}
       </div>
 
-      <section className="mb-5 md:mb-6">
-        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-2 xl:grid-cols-4">
-          <PurchaseMetricCard
-            label="采购单数"
-            value={`${purchaseStats.totalCount}`}
-            hint={`覆盖 ${purchaseStats.shopCount} 家店`}
-            icon={<ReceiptText size={18} className="text-sky-600 dark:text-sky-400" />}
-            accentClassName="border-sky-500/15 bg-sky-500/10"
-          />
-          <PurchaseMetricCard
-            label="采购总金额"
-            value={formatCurrency(purchaseStats.totalAmount)}
-            hint={`当前共 ${purchaseStats.totalCount} 单`}
-            icon={<Wallet size={18} className="text-emerald-600 dark:text-emerald-400" />}
-            accentClassName="border-emerald-500/15 bg-emerald-500/10"
-          />
-          <PurchaseMetricCard
-            label="待入库金额"
-            value={formatCurrency(purchaseStats.pendingAmount)}
-            hint={`待入库 ${purchaseStats.pendingCount} 单`}
-            icon={<Package size={18} className="text-amber-600 dark:text-amber-400" />}
-            accentClassName="border-amber-500/15 bg-amber-500/10"
-          />
-          <PurchaseMetricCard
-            label="已入库金额"
-            value={formatCurrency(purchaseStats.receivedAmount)}
-            hint={`已完成 ${purchaseStats.receivedCount} 单`}
-            icon={<Archive size={18} className="text-violet-600 dark:text-violet-400" />}
-            accentClassName="border-violet-500/15 bg-violet-500/10"
-          />
+      {/* 2. 旗舰采购概况 Hero 卡片（移动端紧凑高密度排版） */}
+      <section className="rounded-[28px] border border-black/8 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#111622] sm:p-6">
+        <div className="flex items-center justify-between gap-2 pb-3 sm:pb-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="text-xs font-bold text-foreground">采购概况</span>
+            <span className="font-mono text-xs tabular-nums text-muted-foreground">
+              已入库 {purchaseStats.receivedCount} / {purchaseStats.totalCount} 单
+            </span>
+          </div>
+
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 font-mono text-[11px] font-bold tabular-nums text-sky-700 dark:text-sky-300 sm:px-3">
+            <Store size={11.5} />
+            <span>{purchaseStats.shopCount} 家门店</span>
+          </span>
+        </div>
+
+        <div className="grid gap-3 lg:grid-cols-[260px_1fr] lg:items-center lg:gap-4">
+          {/* 左侧主指标：采购总金额 + 入库率进度条 */}
+          <div className="flex items-center justify-between gap-4 lg:flex-col lg:items-stretch lg:justify-between lg:gap-0">
+            <div className="min-w-0 shrink-0">
+              <div className="text-[11px] font-medium text-muted-foreground sm:text-xs">采购总金额</div>
+              <div className="mt-1 font-mono text-2xl font-black leading-none tracking-tight tabular-nums text-foreground sm:mt-1.5 sm:text-[34px]">
+                {formatCurrency(purchaseStats.totalAmount)}
+              </div>
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5 lg:mt-4 lg:flex-row lg:items-center lg:gap-3">
+              <div className="flex items-center justify-between lg:hidden">
+                <span className="text-[10.5px] text-muted-foreground">入库进度</span>
+                <span className="font-mono text-[11px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  {receivedRate}%
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08] lg:flex-1">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
+                  style={{ width: `${receivedRate}%` }}
+                />
+              </div>
+              <span className="hidden shrink-0 font-mono text-[11px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400 lg:inline">
+                入库 {receivedRate}%
+              </span>
+            </div>
+          </div>
+
+          {/* 右侧三列细线分割指标带 */}
+          <div className="grid grid-cols-2 divide-y divide-black/[0.06] rounded-2xl border border-black/[0.06] bg-black/[0.015] dark:divide-white/[0.06] dark:border-white/[0.07] dark:bg-white/[0.02] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="px-3 py-2.5 sm:px-5 sm:py-4">
+              <div className="text-[11px] font-medium text-muted-foreground sm:text-xs">待入库金额</div>
+              <div className="mt-1 truncate font-mono text-lg font-black leading-none tabular-nums text-amber-600 dark:text-amber-400 sm:mt-1.5 sm:text-2xl">
+                {formatCurrency(purchaseStats.pendingAmount)}
+              </div>
+              <div className="mt-1 font-mono text-[10.5px] tabular-nums text-muted-foreground sm:mt-1.5 sm:text-[11px]">
+                待入库 {purchaseStats.pendingCount} 单
+              </div>
+            </div>
+
+            <div className="border-l border-black/[0.06] px-3 py-2.5 dark:border-white/[0.06] sm:border-l-0 sm:px-5 sm:py-4">
+              <div className="text-[11px] font-medium text-muted-foreground sm:text-xs">已入库金额</div>
+              <div className="mt-1 truncate font-mono text-lg font-black leading-none tabular-nums text-emerald-600 dark:text-emerald-400 sm:mt-1.5 sm:text-2xl">
+                {formatCurrency(purchaseStats.receivedAmount)}
+              </div>
+              <div className="mt-1 font-mono text-[10.5px] tabular-nums text-muted-foreground sm:mt-1.5 sm:text-[11px]">
+                已完成 {purchaseStats.receivedCount} 单
+              </div>
+            </div>
+
+            <div className="col-span-2 flex items-center justify-between gap-2 px-3 py-2.5 sm:col-span-1 sm:block sm:px-5 sm:py-4">
+              <div className="text-[11px] font-medium text-muted-foreground sm:text-xs">累计采购单</div>
+              <div className="flex items-baseline gap-1 font-mono text-base font-black leading-none tabular-nums text-foreground sm:mt-1.5 sm:text-2xl">
+                <span>{purchaseStats.totalCount}</span>
+                <span className="text-[11px] font-semibold text-muted-foreground sm:text-xs">单</span>
+              </div>
+              <div className="mt-1.5 hidden text-[11px] text-muted-foreground sm:block">
+                涉及 {purchaseStats.shopCount} 家归属店铺
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1626,353 +1645,386 @@ async function loadAndConvertImageForExcel(imageUrl: string): Promise<{ buffer: 
         onShopChange={setShopFilter}
       />
 
-      {/* Table/List View */}
-      {/* Desktop Table View */}
-      <div className="hidden md:block rounded-[22px] sm:rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent overflow-hidden shadow-sm backdrop-blur-md">
-        <div className="overflow-auto max-h-[calc(100dvh-220px-env(safe-area-inset-bottom,0px))]">
+      {/* 3. 桌面端表格视图 */}
+      <div className="hidden overflow-hidden rounded-[28px] border border-black/8 bg-white shadow-xs dark:border-white/10 dark:bg-[#111622] md:block">
+        <div className="max-h-[calc(100dvh-220px-env(safe-area-inset-bottom,0px))] overflow-auto custom-scrollbar">
           {isLoading && purchases.length === 0 ? (
             <PurchasesTableSkeleton />
           ) : paginatedPurchases.length > 0 ? (
-          <table className="w-full min-w-[720px] table-fixed border-collapse text-left">
-            <colgroup>
-              <col className="w-[44px]" />
-              <col className="w-[40px]" />
-              <col className="w-[90px]" />
-              <col className="w-[155px]" />
-              <col className="w-[90px]" />
-              <col className="w-[80px]" />
-              <col className="w-[130px]" />
-              <col className="w-[90px]" />
-            </colgroup>
-            <thead>
-              <tr className="border-b border-border/60 bg-muted/40 dark:bg-white/[0.03]">
-                <th className="w-[44px] px-1 py-3.5 text-center align-middle lg:w-[52px] lg:px-0">
-                  <div className="flex justify-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        lastSelectedIdRef.current = null;
-                        if (selectedPurchaseIds.length === filteredPurchases.length) {
-                          setSelectedPurchaseIds([]);
-                        } else {
-                          setSelectedPurchaseIds(filteredPurchases.map((purchase) => purchase.id));
-                        }
-                      }}
-                      className={`relative flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 transition-all duration-300 lg:h-5 lg:w-5 ${
-                        selectedPurchaseIds.length === filteredPurchases.length && filteredPurchases.length > 0
-                          ? "scale-110 border-foreground bg-foreground text-background shadow-lg shadow-black/10 dark:text-black"
-                          : "border-gray-300 bg-white shadow-sm hover:border-gray-400 dark:border-white/20 dark:bg-white/5 dark:hover:border-foreground/50"
-                      }`}
-                    >
-                      {selectedPurchaseIds.length === filteredPurchases.length && filteredPurchases.length > 0 ? (
-                        <Check size={12} strokeWidth={4} />
-                      ) : null}
-                    </button>
-                  </div>
-                </th>
-                <th className="w-[52px] px-1 py-3.5 text-xs font-black text-foreground text-center whitespace-nowrap align-middle lg:w-[64px] lg:px-0">
-                  <div className="flex justify-center">序号</div>
-                </th>
-                <th className="px-4 py-3.5 text-center text-xs font-black text-foreground whitespace-nowrap">归属店铺</th>
-                <th className="px-5 py-3.5 text-center text-xs font-black text-foreground whitespace-nowrap">商品与数量</th>
-                <th className="px-4 py-3.5 text-center text-xs font-black text-foreground whitespace-nowrap">交易金额</th>
-                <th className="px-4 py-3.5 text-center text-xs font-black text-foreground whitespace-nowrap">状态</th>
-                <th className="px-4 py-3.5 text-center text-xs font-black text-foreground whitespace-nowrap">下单时间</th>
-                <th className="px-4 py-3.5 text-center text-xs font-black text-foreground whitespace-nowrap">操作</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              <AnimatePresence>
-                {paginatedPurchases.map((po, index) => (
-                   <motion.tr 
-                    key={po.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ 
-                      opacity: (isPending || (isLoading && purchases.length > 0)) ? 0.6 : 1,
-                      y: 0 
-                    }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="hover:bg-muted/20 dark:hover:bg-white/[0.02] transition-colors group"
-                  >
-                    <td className="w-[44px] px-1 py-3 text-center align-middle lg:w-[52px] lg:px-0">
-                      <div className="flex justify-center">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            togglePurchaseSelection(po.id, e);
-                          }}
-                          className={`relative flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 transition-all duration-300 lg:h-5 lg:w-5 ${
-                            selectedPurchaseIds.includes(po.id)
-                              ? "scale-110 border-foreground bg-foreground text-background shadow-lg shadow-black/10 dark:text-black"
-                              : "border-gray-300 bg-white shadow-sm hover:border-gray-400 dark:border-white/20 dark:bg-white/5 dark:hover:border-foreground/50"
-                          }`}
-                        >
-                          {selectedPurchaseIds.includes(po.id) ? <Check size={12} strokeWidth={4} /> : null}
-                        </button>
-                      </div>
-                    </td>
-                    <td className="w-[52px] px-1 py-3 whitespace-nowrap text-center align-middle lg:w-[64px] lg:px-0">
-                      <div className="flex justify-center">
-                        <span className="text-xs font-bold text-muted-foreground">
-                          {(currentPage - 1) * pageSize + index + 1}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-4 text-center">
-                      {po.shopName ? (
-                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 text-[10px] font-bold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300 shadow-2xs">
-                              <Store size={11} className="text-sky-600 dark:text-sky-400 shrink-0" />
-                              <span className="truncate">{po.shopName}</span>
-                          </span>
-                      ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-border/70 dark:border-white/10 bg-muted/30 dark:bg-white/5 px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                              未归属
-                          </span>
+            <table className="w-full min-w-[780px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-black/[0.06] bg-black/[0.025] dark:border-white/[0.07] dark:bg-white/[0.03]">
+                  <th className="w-12 px-3 py-3.5 text-center align-middle">
+                    <div className="flex justify-center">
+                      <button
+                        type="button"
+                        aria-label="全选当页采购单"
+                        onClick={() => {
+                          lastSelectedIdRef.current = null;
+                          if (selectedPurchaseIds.length === filteredPurchases.length) {
+                            setSelectedPurchaseIds([]);
+                          } else {
+                            setSelectedPurchaseIds(filteredPurchases.map((purchase) => purchase.id));
+                          }
+                        }}
+                        className={cn(
+                          "flex h-4.5 w-4.5 cursor-pointer items-center justify-center rounded-full border transition-colors",
+                          selectedPurchaseIds.length === filteredPurchases.length && filteredPurchases.length > 0
+                            ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                            : "border-black/20 bg-white hover:border-foreground/50 dark:border-white/25 dark:bg-white/[0.04]"
+                        )}
+                      >
+                        {selectedPurchaseIds.length === filteredPurchases.length && filteredPurchases.length > 0 ? (
+                          <Check size={11} strokeWidth={3.5} />
+                        ) : null}
+                      </button>
+                    </div>
+                  </th>
+                  <th className="w-12 px-2 py-3.5 text-center text-xs font-bold text-muted-foreground whitespace-nowrap">
+                    序号
+                  </th>
+                  <th className="w-36 px-3 py-3.5 text-left text-xs font-bold text-muted-foreground whitespace-nowrap">
+                    归属店铺
+                  </th>
+                  <th className="px-4 py-3.5 text-left text-xs font-bold text-muted-foreground whitespace-nowrap">
+                    商品与数量
+                  </th>
+                  <th className="w-32 px-4 py-3.5 text-right text-xs font-bold text-muted-foreground whitespace-nowrap">
+                    交易金额
+                  </th>
+                  <th className="w-24 px-3 py-3.5 text-center text-xs font-bold text-muted-foreground whitespace-nowrap">
+                    状态
+                  </th>
+                  <th className="w-38 px-3 py-3.5 text-center text-xs font-bold text-muted-foreground whitespace-nowrap">
+                    下单时间
+                  </th>
+                  <th className="w-24 px-3 py-3.5 text-center text-xs font-bold text-muted-foreground whitespace-nowrap">
+                    操作
+                  </th>
+                </tr>
+              </thead>
+              <tbody
+                className={cn(
+                  "divide-y divide-black/[0.06] transition-opacity dark:divide-white/[0.06]",
+                  (isPending || (isLoading && purchases.length > 0)) && "opacity-60"
+                )}
+              >
+                {paginatedPurchases.map((po, index) => {
+                  const summary = formatPurchaseItemsSummary(po);
+                  const isSelected = selectedPurchaseIds.includes(po.id);
+                  return (
+                    <tr
+                      key={po.id}
+                      onClick={() => handleEdit(po)}
+                      className={cn(
+                        "group cursor-pointer transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.025]",
+                        isSelected && "bg-sky-500/[0.04] dark:bg-sky-500/[0.07]"
                       )}
-                    </td>
-                    <td className="px-3 py-4 text-center text-sm">
-                      {(() => {
-                        const summary = formatPurchaseItemsSummary(po);
-                        return (
-                          <div className="mx-auto flex max-w-[130px] flex-wrap justify-center gap-1.5">
-                            {summary.items.length > 0 ? summary.items.map((item) => (
-                              <div
-                                key={item.key}
-                                className="flex min-w-0 max-w-[125px] items-center gap-1.5 rounded-full border border-black/8 dark:border-white/10 bg-white/80 dark:bg-white/[0.06] p-0.5 pr-2.5 shadow-2xs transition-all hover:border-primary/40 hover:bg-white dark:hover:bg-white/10"
-                                title={item.name}
-                              >
-                                <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white dark:bg-white/15 border border-black/5 dark:border-white/10">
-                                  {item.image ? (
-                                    <img src={item.image} className="h-full w-full object-cover" alt="" loading="lazy" />
-                                  ) : (
-                                    <Package size={12} className="text-muted-foreground/50" />
-                                  )}
+                    >
+                      <td
+                        className="px-3 py-3.5 text-center align-middle"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <div className="flex justify-center">
+                          <button
+                            type="button"
+                            aria-label={isSelected ? "取消勾选采购单" : "勾选采购单"}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              togglePurchaseSelection(po.id, event);
+                            }}
+                            className={cn(
+                              "flex h-4.5 w-4.5 cursor-pointer items-center justify-center rounded-full border transition-colors",
+                              isSelected
+                                ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                                : "border-black/20 bg-white hover:border-foreground/50 dark:border-white/25 dark:bg-white/[0.04]"
+                            )}
+                          >
+                            {isSelected ? <Check size={11} strokeWidth={3.5} /> : null}
+                          </button>
+                        </div>
+                      </td>
+                      <td className="px-2 py-3.5 text-center align-middle font-mono text-xs font-semibold tabular-nums text-muted-foreground">
+                        {(currentPage - 1) * pageSize + index + 1}
+                      </td>
+                      <td className="px-3 py-3.5 align-middle">
+                        {po.shopName ? (
+                          <span className="inline-flex max-w-[132px] items-center gap-1.5 rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                            <Store size={11} className="shrink-0 text-sky-600 dark:text-sky-400" />
+                            <span className="truncate">{po.shopName}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full border border-dashed border-black/15 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/15">
+                            未归属
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {summary.items.length > 0 ? (
+                              summary.items.map((item) => (
+                                <div
+                                  key={item.key}
+                                  className="inline-flex min-w-0 max-w-[220px] items-center gap-1.5 rounded-full border border-black/8 bg-black/[0.02] p-0.5 pr-2.5 dark:border-white/10 dark:bg-white/[0.04]"
+                                  title={item.name}
+                                >
+                                  <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-black/6 bg-white dark:border-white/10 dark:bg-white/10">
+                                    {item.image ? (
+                                      /* eslint-disable-next-line @next/next/no-img-element */
+                                      <img src={item.image} className="h-full w-full object-cover" alt="" loading="lazy" />
+                                    ) : (
+                                      <Package size={11} className="text-muted-foreground/50" />
+                                    )}
+                                  </div>
+                                  <span className="truncate text-[11.5px] font-semibold text-foreground/90">
+                                    {item.name}
+                                  </span>
+                                  <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-sky-600 dark:text-sky-400">
+                                    ×{item.quantity}
+                                  </span>
                                 </div>
-                                <span className="truncate text-[10px] font-bold leading-none text-foreground/90">
-                                  {item.name}
-                                </span>
-                                <span className="shrink-0 text-[10px] font-black leading-none text-primary">
-                                  x{item.quantity}
-                                </span>
-                              </div>
-                            )) : (
+                              ))
+                            ) : (
                               <span className="text-xs text-muted-foreground">暂无商品</span>
                             )}
-                            {summary.hasMore && (
-                              <div className="flex h-7 items-center justify-center rounded-full border border-border/60 bg-muted/60 dark:bg-white/[0.06] px-3 text-[10px] font-black text-muted-foreground">
+                            {summary.hasMore ? (
+                              <span className="inline-flex h-7 items-center rounded-full border border-black/8 bg-black/[0.03] px-2.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground dark:border-white/10 dark:bg-white/[0.05]">
                                 +{po.items.length - summary.items.length}
-                              </div>
-                            )}
-                            <div className="w-full text-center text-[10px] text-muted-foreground">
-                              共 <span className="font-bold text-foreground">{po.items.length}</span> 项，数量 <span className="font-bold text-foreground">{summary.totalQuantity}</span>
-                            </div>
+                              </span>
+                            ) : null}
                           </div>
-                        );
-                      })()}
-                    </td>
-                    <td className="px-4 py-4 text-center whitespace-nowrap">
-                      <div className="flex items-center justify-center font-black text-foreground text-sm">
-                        <span className="mr-0.5 text-xs text-muted-foreground font-normal">￥</span>
-                        {po.totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </div>
-                    </td>
-                    <td className="px-4 py-4 text-center whitespace-nowrap">
-                      <PurchaseStatusBadge status={po.status} />
-                    </td>
-                    <td className="px-2 py-4 text-center text-sm text-muted-foreground whitespace-nowrap">
-                      <div className="flex items-center justify-center">
-                          <span className="font-mono text-xs">
-                              {formatLocalDateTime(po.date)}
-                          </span>
-                      </div>
-                    </td>
-                    <td className="px-2 py-4 text-center whitespace-nowrap">
-                      <div className="flex justify-center">
-                        <div className="flex items-center gap-1 bg-muted/30 dark:bg-white/[0.03] p-1 rounded-full border border-border/60 dark:border-white/10 shadow-2xs">
-                          {/* Unified Detail/Manage Button */}
-                          <button 
-                              onClick={(e) => { e.stopPropagation(); handleEdit(po); }}
-                              className="h-7 w-7 flex items-center justify-center rounded-full text-blue-600 dark:text-blue-400 hover:bg-blue-500/15 transition-all active:scale-90"
-                              title="详细管理"
+                          <div className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                            共 <span className="font-bold text-foreground">{po.items.length}</span> 项 · 合计{" "}
+                            <span className="font-bold text-foreground">{summary.totalQuantity}</span> 件
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-right align-middle whitespace-nowrap">
+                        <span className="font-mono text-sm font-black tabular-nums text-foreground">
+                          {formatCurrency(po.totalAmount)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3.5 text-center align-middle whitespace-nowrap">
+                        <PurchaseStatusBadge status={po.status} />
+                      </td>
+                      <td className="px-3 py-3.5 text-center align-middle whitespace-nowrap">
+                        <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                          {formatLocalDateTime(po.date)}
+                        </span>
+                      </td>
+                      <td
+                        className="px-3 py-3.5 text-center align-middle whitespace-nowrap"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center gap-1 rounded-full border border-black/8 bg-black/[0.02] p-1 dark:border-white/10 dark:bg-white/[0.03]">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleEdit(po);
+                            }}
+                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-sky-600 transition-colors hover:bg-sky-500/15 dark:text-sky-400"
+                            title="详细管理"
+                            aria-label="详细管理"
                           >
-                            <Eye size={14} className="hover:scale-110 transition-transform" />
+                            <Eye size={14} />
                           </button>
 
-                          {/* Delete Action */}
-                          {canEdit && (
-                             <button 
-                                 onClick={(e) => { e.stopPropagation(); handleDelete(po.id); }}
-                                 className="h-7 w-7 flex items-center justify-center rounded-full text-red-600 dark:text-red-400 hover:bg-red-500/15 transition-all active:scale-90"
-                                 title="删除"
-                             >
-                               <Trash2 size={14} className="hover:scale-110 transition-transform" />
-                             </button>
-                          )}
+                          {canEdit ? (
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void handleDelete(po.id);
+                              }}
+                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-rose-600 transition-colors hover:bg-rose-500/15 dark:text-rose-400"
+                              title="删除采购单"
+                              aria-label="删除采购单"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          ) : null}
                         </div>
-                      </div>
-                    </td>
-                  </motion.tr>
-                ))}
-              </AnimatePresence>
-            </tbody>
-          </table>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           ) : (
-            <div className="py-20 flex flex-col items-center justify-center text-center">
-               <div className="h-20 w-20 rounded-full bg-muted/30 flex items-center justify-center mb-6 text-muted-foreground/50 border border-dashed border-border group-hover:scale-110 transition-transform duration-500">
-                 <ShoppingBag size={40} strokeWidth={1.5} />
-               </div>
-               <h3 className="text-xl text-foreground">暂无采购记录</h3>
-               <p className="text-muted-foreground text-sm mt-2 max-w-70 leading-relaxed">
-                 {searchQuery || statusFilter !== 'Confirmed' || shopFilter !== 'All' ? '当前筛选条件下没有找到记录，尝试调整筛选或搜索关键词。' : '还没有采购记录，点击右上角“新建采购单”开始。'}
-               </p>
+            <div className="flex flex-col items-center justify-center py-20 text-center">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-black/8 bg-black/[0.025] text-muted-foreground dark:border-white/10 dark:bg-white/[0.04]">
+                <ShoppingBag size={26} strokeWidth={1.6} />
+              </div>
+              <h3 className="text-base font-bold text-foreground">暂无采购记录</h3>
+              <p className="mt-1.5 max-w-xs text-xs leading-5 text-muted-foreground">
+                {searchQuery || statusFilter !== "Confirmed" || shopFilter !== "All"
+                  ? "当前筛选条件下没有找到记录，可调整筛选或清空搜索关键词。"
+                  : "还没有采购记录，点击右上角「新建采购单」开始。"}
+              </p>
             </div>
           )}
         </div>
       </div>
 
-      {/* Mobile Card View */}
-      <div className={cn(
-        "grid grid-cols-1 gap-3 md:hidden pb-24 transition-opacity duration-300",
-        (isPending || (isLoading && purchases.length > 0)) && "opacity-50"
-      )}>
-        <AnimatePresence mode="popLayout">
-          {isLoading && purchases.length === 0 ? (
-            <PurchasesCardSkeleton />
-          ) : paginatedPurchases.length > 0 ? (
-            paginatedPurchases.map((po, index) => (
-              <motion.div
+      {/* 4. 移动端卡片视图 */}
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-3 pb-24 transition-opacity md:hidden",
+          (isPending || (isLoading && purchases.length > 0)) && "opacity-60"
+        )}
+      >
+        {isLoading && purchases.length === 0 ? (
+          <PurchasesCardSkeleton />
+        ) : paginatedPurchases.length > 0 ? (
+          paginatedPurchases.map((po, index) => {
+            const summary = formatPurchaseItemsSummary(po);
+            const isSelected = selectedPurchaseIds.includes(po.id);
+            return (
+              <div
                 key={po.id}
-                layout
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="group relative overflow-hidden rounded-[24px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-3.5 shadow-sm backdrop-blur-md dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent"
+                onClick={() => handleEdit(po)}
+                className={cn(
+                  "overflow-hidden rounded-[24px] border bg-white p-3.5 shadow-xs transition-colors dark:bg-[#111622]",
+                  isSelected
+                    ? "border-foreground/30 dark:border-white/30"
+                    : "border-black/8 dark:border-white/10"
+                )}
               >
-                <div className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-primary/5 blur-xl transition-all group-hover:bg-primary/10" />
-                <div className="relative mb-3 flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                {/* 顶行：勾选圆圈 + 序号 + 店铺 + 状态严格同水平中线 */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        togglePurchaseSelection(po.id, e);
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        togglePurchaseSelection(po.id, event);
                       }}
-                      className={`relative flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 transition-all duration-300 ${
-                        selectedPurchaseIds.includes(po.id)
-                          ? "scale-110 border-foreground bg-foreground text-background dark:text-black"
-                          : "border-gray-300 bg-white shadow-sm hover:border-gray-400 dark:border-white/20 dark:bg-white/5 dark:hover:border-foreground/50"
-                      }`}
-                      aria-label={selectedPurchaseIds.includes(po.id) ? "取消勾选采购单" : "勾选采购单"}
+                      className={cn(
+                        "flex h-4.5 w-4.5 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors",
+                        isSelected
+                          ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                          : "border-black/20 bg-white dark:border-white/25 dark:bg-white/[0.04]"
+                      )}
+                      aria-label={isSelected ? "取消勾选采购单" : "勾选采购单"}
                     >
-                      {selectedPurchaseIds.includes(po.id) ? <Check size={12} strokeWidth={4} /> : null}
+                      {isSelected ? <Check size={11} strokeWidth={3.5} /> : null}
                     </button>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted/60 px-1.5 text-[10px] font-bold text-foreground dark:bg-white/10 dark:text-white">
-                          {(currentPage - 1) * pageSize + index + 1}
-                        </span>
-                        <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300 shadow-2xs">
-                          <Store size={12} className="text-sky-600 dark:text-sky-400 shrink-0" />
-                          <span className="max-w-[180px] truncate">{po.shopName || "未指定店铺"}</span>
-                        </div>
-                        <div className="inline-flex items-center gap-1.5 text-[10px] font-mono text-foreground/60">
-                          <Calendar size={11} className="shrink-0" />
-                          <span>{formatLocalDateTime(po.date)}</span>
-                        </div>
-                      </div>
-                    </div>
+
+                    <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-black/[0.05] px-1.5 font-mono text-[10.5px] font-bold tabular-nums text-muted-foreground dark:bg-white/[0.08]">
+                      {(currentPage - 1) * pageSize + index + 1}
+                    </span>
+
+                    <span className="inline-flex min-w-0 max-w-[160px] items-center gap-1 rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                      <Store size={11} className="shrink-0" />
+                      <span className="truncate">{po.shopName || "未归属店铺"}</span>
+                    </span>
                   </div>
+
                   <PurchaseStatusBadge status={po.status} />
                 </div>
 
-                <div className="relative space-y-2.5">
-                    <div className="rounded-[18px] border border-border/50 bg-muted/20 p-2.5 dark:border-white/8 dark:bg-white/[0.03]">
-                      <div className="mb-2 text-[10px] uppercase tracking-[0.16em] text-muted-foreground/80 font-bold">商品与数量</div>
-                      {(() => {
-                        const summary = formatPurchaseItemsSummary(po);
-                        return (
-                          <div className="space-y-2">
-                            <div className="grid grid-cols-2 gap-1.5">
-                              {summary.items.length > 0 ? summary.items.map((item) => (
-                                <div
-                                  key={item.key}
-                                  className="flex min-w-0 items-center gap-1.5 rounded-full border border-border/50 bg-white/80 p-0.5 pr-2 shadow-2xs dark:border-white/10 dark:bg-white/[0.06]"
-                                  title={item.name}
-                                >
-                                  <div className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/50 dark:bg-white/10">
-                                    {item.image ? (
-                                      <img src={item.image} className="h-full w-full object-cover" alt="" loading="lazy" />
-                                    ) : (
-                                      <Package size={10} className="text-muted-foreground/50" />
-                                    )}
-                                  </div>
-                                  <span className="max-w-[140px] truncate text-[10px] font-medium leading-none text-foreground/85">
-                                    {item.name}
-                                  </span>
-                                  <span className="shrink-0 text-[10px] font-bold leading-none text-primary">
-                                    x{item.quantity}
-                                  </span>
-                                </div>
-                              )) : (
-                                <div className="col-span-2 text-xs text-muted-foreground">暂无商品</div>
-                              )}
-                            </div>
-                            <div className="flex items-center justify-between rounded-xl bg-white/80 px-2.5 py-1.5 text-[10px] text-muted-foreground shadow-2xs dark:bg-white/[0.05]">
-                              <span>
-                                共 <span className="font-bold text-foreground">{po.items.length}</span> 项
-                                {summary.hasMore ? <> · 另有 <span className="font-bold text-foreground">{po.items.length - summary.items.length}</span> 项</> : ""}
-                              </span>
-                              <span>数量 <span className="font-bold text-foreground">{summary.totalQuantity}</span></span>
-                            </div>
-                          </div>
-                        );
-                      })()}
-                    </div>
-
-                    <div className="flex items-center gap-2 border-t border-border/30 pt-2 dark:border-white/6">
-                      <div className="flex h-10 min-w-0 flex-1 items-center justify-between rounded-full border border-border/50 bg-muted/20 px-3.5 dark:border-white/8 dark:bg-white/[0.03]">
-                        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/75">交易金额</span>
-                        <div className="text-[15px] font-black leading-none tracking-tight text-foreground">
-                          {formatCurrency(po.totalAmount)}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 rounded-full border border-border/60 bg-muted/30 p-1 shadow-2xs backdrop-blur-md dark:border-white/10 dark:bg-white/[0.03]">
-                        <button 
-                            onClick={() => handleEdit(po)}
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-600 shadow-2xs transition-all active:scale-95 hover:bg-blue-500 hover:text-white dark:bg-blue-500/15 dark:text-blue-300"
-                            title="详细管理"
+                {/* 中间：横向紧凑商品胶囊与汇总 */}
+                <div className="mt-3 space-y-2 border-t border-black/[0.05] pt-3 dark:border-white/[0.06]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {summary.items.length > 0 ? (
+                      summary.items.map((item) => (
+                        <div
+                          key={item.key}
+                          className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-black/8 bg-black/[0.025] p-0.5 pr-2.5 dark:border-white/10 dark:bg-[#161c2a]"
+                          title={item.name}
                         >
-                            <Eye size={15} />
-                        </button>
+                          <div className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-black/[0.04] dark:bg-white/[0.08]">
+                            {item.image ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img src={item.image} className="h-full w-full object-cover" alt="" loading="lazy" />
+                            ) : (
+                              <Package size={10} className="text-muted-foreground/50" />
+                            )}
+                          </div>
+                          <span className="max-w-[160px] truncate text-[11px] font-semibold text-foreground/90">
+                            {item.name}
+                          </span>
+                          <span className="shrink-0 font-mono text-[10.5px] font-bold tabular-nums text-sky-600 dark:text-sky-400">
+                            ×{item.quantity}
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-xs text-muted-foreground">暂无商品</div>
+                    )}
+                    {summary.hasMore ? (
+                      <span className="inline-flex h-6 items-center rounded-full border border-black/8 bg-black/[0.03] px-2 font-mono text-[10.5px] font-bold tabular-nums text-muted-foreground dark:border-white/10 dark:bg-white/[0.05]">
+                        +{po.items.length - summary.items.length}
+                      </span>
+                    ) : null}
+                  </div>
 
-                        {canEdit && (
-                            <button 
-                                onClick={() => handleDelete(po.id)}
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-600 shadow-2xs transition-all active:scale-95 hover:bg-red-500 hover:text-white dark:bg-red-500/15 dark:text-red-300"
-                                title="删除"
-                            >
-                                <Trash2 size={15} />
-                            </button>
-                        )}
-                      </div>
-                    </div>
+                  <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-muted-foreground">
+                    <span>
+                      共 <strong className="font-bold text-foreground">{po.items.length}</strong> 项
+                    </span>
+                    <span>
+                      合计 <strong className="font-bold text-foreground">{summary.totalQuantity}</strong> 件
+                    </span>
+                  </div>
                 </div>
-              </motion.div>
-            ))
-          ) : (
-             <div className="py-12 flex flex-col items-center justify-center text-center">
-               <div className="h-16 w-16 rounded-full bg-muted/30 flex items-center justify-center mb-4 text-muted-foreground/50 border border-dashed border-border transition-transform duration-500">
-                 <ShoppingBag size={32} />
-               </div>
-               <h3 className="text-lg text-foreground">暂无采购记录</h3>
-               <p className="text-muted-foreground text-xs mt-1 max-w-60">
-                 {searchQuery || statusFilter !== 'Confirmed' || shopFilter !== 'All' ? '未找到匹配结果，尝试更改筛选条件或搜索关键词。' : '您目前还没有任何采购订单，立即创建一个吧。'}
-               </p>
+
+                {/* 底行：金额与下单时间 + 管理/删除操作 */}
+                <div
+                  className="mt-3 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-3 dark:border-white/[0.06]"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <div className="min-w-0">
+                    <div className="font-mono text-[17px] font-black leading-none tabular-nums text-foreground">
+                      {formatCurrency(po.totalAmount)}
+                    </div>
+                    <div className="mt-1 flex items-center gap-1 font-mono text-[10.5px] tabular-nums text-muted-foreground">
+                      <Calendar size={10.5} className="shrink-0 opacity-75" />
+                      <span className="truncate">{formatLocalDateTime(po.date)}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(po)}
+                      className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-black/[0.03] px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.07] dark:border-white/12 dark:bg-white/[0.06] dark:hover:bg-white/[0.1]"
+                    >
+                      <Eye size={13} />
+                      <span>管理</span>
+                    </button>
+
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(po.id)}
+                        className="flex h-8.5 w-8.5 cursor-pointer items-center justify-center rounded-full border border-rose-500/20 bg-rose-500/10 text-rose-600 transition-colors hover:bg-rose-500/18 dark:text-rose-400"
+                        title="删除采购单"
+                        aria-label="删除采购单"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
               </div>
-           )}
-        </AnimatePresence>
+            );
+          })
+        ) : (
+          <div className="flex flex-col items-center justify-center rounded-[24px] border border-black/8 bg-white py-14 text-center dark:border-white/10 dark:bg-[#111622]">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-black/8 bg-black/[0.025] text-muted-foreground dark:border-white/10 dark:bg-white/[0.04]">
+              <ShoppingBag size={24} />
+            </div>
+            <h3 className="text-base font-bold text-foreground">暂无采购记录</h3>
+            <p className="mt-1 max-w-60 text-xs text-muted-foreground">
+              {searchQuery || statusFilter !== "Confirmed" || shopFilter !== "All"
+                ? "未找到匹配结果，尝试调整筛选或搜索关键词。"
+                : "您目前还没有任何采购订单，立即创建一个吧。"}
+            </p>
+          </div>
+        )}
       </div>
 
       {!isLoading && totalItems > 0 && (
@@ -2069,59 +2121,52 @@ async function loadAndConvertImageForExcel(imageUrl: string): Promise<{ buffer: 
         ]}
       />
 
-      {typeof document !== "undefined" && createPortal(
-        <AnimatePresence>
-          {showScrollTop && (
-            <motion.button
-              initial={{ opacity: 0, scale: 0.5, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.5, y: 20 }}
-              onClick={scrollToTop}
-              className="fixed bottom-24 right-4 z-9999 flex h-11 w-11 items-center justify-center rounded-full bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] backdrop-blur-xl text-foreground transition-all active:scale-95 sm:bottom-12 sm:right-12 sm:h-12 sm:w-12 hover:scale-110 group"
-              aria-label="返回顶部"
-            >
-              <ArrowUp size={20} className="group-hover:-translate-y-1 transition-transform" />
-            </motion.button>
-          )}
-        </AnimatePresence>,
+      {typeof document !== "undefined" && showScrollTop && createPortal(
+        <button
+          type="button"
+          onClick={scrollToTop}
+          className="fixed bottom-24 right-4 z-9999 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-black/12 bg-white text-foreground shadow-lg transition-colors hover:bg-black/[0.04] dark:border-white/15 dark:bg-[#182032] dark:hover:bg-[#202a40] sm:bottom-12 sm:right-10 sm:h-11 sm:w-11"
+          aria-label="返回顶部"
+        >
+          <ArrowUp size={18} />
+        </button>,
         document.body
       )}
 
       {/* 实时导出进度通知 Modal */}
       {mounted && exportProgress.isOpen && createPortal(
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-[28px] border border-black/8 dark:border-white/10 bg-white/95 dark:bg-slate-950/95 p-6 shadow-2xl backdrop-blur-xl space-y-5 animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/55 p-4 animate-modal-overlay">
+          <div className="w-full max-w-sm space-y-5 rounded-[28px] border border-black/10 bg-white p-6 shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400">
                 {exportProgress.percentage >= 100 ? (
-                  <CheckCircle2 className="h-6 w-6 text-emerald-500" />
+                  <CheckCircle2 className="h-5 w-5 text-emerald-500" />
                 ) : (
-                  <Loader2 className="h-6 w-6 animate-spin text-amber-500" />
+                  <Loader2 className="h-5 w-5 animate-spin text-amber-500" />
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="font-black text-base text-foreground leading-tight truncate">
+                <h3 className="truncate text-[15px] font-bold leading-tight text-foreground">
                   {exportProgress.title}
                 </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {exportProgress.percentage >= 100 ? "准备工作已就绪" : "正在后台处理中，请稍候..."}
                 </p>
               </div>
             </div>
 
-            {/* 实时百分比与进度条 */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-muted-foreground truncate max-w-[210px]">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="max-w-[220px] truncate text-muted-foreground">
                   {exportProgress.currentStepText}
                 </span>
-                <span className="text-amber-600 dark:text-amber-400 font-mono text-sm font-black">
+                <span className="font-mono text-sm font-black tabular-nums text-foreground">
                   {Math.min(100, Math.round(exportProgress.percentage))}%
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-black/6 dark:bg-white/10">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
                 <div
-                  className="h-full bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-500 transition-all duration-300 ease-out rounded-full"
+                  className="h-full rounded-full bg-emerald-500 transition-[width] duration-300 ease-out"
                   style={{ width: `${Math.min(100, Math.max(3, exportProgress.percentage))}%` }}
                 />
               </div>
@@ -2157,144 +2202,184 @@ interface ExportSettingsModalProps {
 }
 
 function ExportSettingsModal({ isOpen, onClose, onConfirm, selectedColumns, onChange }: ExportSettingsModalProps) {
-  const [mounted, setMounted] = useState(false);
   const [exportFormat, setExportFormat] = useState<"excel" | "pdf">("excel");
 
   useEffect(() => {
-    setMounted(true);
-    return () => setMounted(false);
-  }, []);
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   const allColumns = [
-    { key: "shippingAddress", label: "收货地址 (外部信息)", desc: "在表格/文档上方以红色特大字体展示采购收货详细地址" },
+    { key: "shippingAddress", label: "收货地址（外部信息）", desc: "在表格/文档上方醒目展示采购收货详细地址" },
     { key: "index", label: "序号", desc: "明细列：显示商品排列序号 (1, 2, 3...)" },
-    { key: "image", label: "商品图片", desc: "明细列：在导出中嵌入商品实物缩略图" },
+    { key: "image", label: "商品图片", desc: "明细列：在导出文件中嵌入商品实物缩略图" },
     { key: "name", label: "商品名称", desc: "明细列：商品详细标题" },
-    { key: "sku", label: "货品编码", desc: "明细列：店内识别码/SKU，可为空" },
+    { key: "sku", label: "货品编码", desc: "明细列：店内识别码 / SKU（可为空）" },
     { key: "price", label: "单价", desc: "明细列：商品进货单价，自动保留两位小数" },
     { key: "quantity", label: "数量", desc: "明细列：本单采购数量" },
-    { key: "subtotal", label: "小计", desc: "明细列：单价*数量的计算，若单价和数量都勾选，会自动计算小计" },
+    { key: "subtotal", label: "小计", desc: "明细列：单价 × 数量自动核算小计" },
   ];
 
   const handleToggle = (key: string) => {
     if (selectedColumns.includes(key)) {
-      onChange(selectedColumns.filter(c => c !== key));
+      onChange(selectedColumns.filter((c) => c !== key));
     } else {
       onChange([...selectedColumns, key]);
     }
   };
 
   const handleSelectAll = () => {
-    onChange(allColumns.map(c => c.key));
+    onChange(allColumns.map((c) => c.key));
   };
 
   const handleSelectNone = () => {
     onChange([]);
   };
 
-  if (!mounted || !isOpen) return null;
+  if (typeof document === "undefined" || !isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-85000 flex items-center sm:items-center justify-center p-3 sm:p-4">
-      {/* Background overlay */}
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      
-      {/* Modal Content */}
-      <div className="relative w-full max-w-lg overflow-hidden rounded-[28px] sm:rounded-[32px] border border-black/8 dark:border-white/10 bg-white/95 dark:bg-slate-950/95 shadow-2xl backdrop-blur-xl flex flex-col max-h-[90vh] sm:max-h-[85vh] animate-in zoom-in-95 duration-200">
-        {/* Header */}
-        <div className="border-b border-black/6 dark:border-white/10 p-4 sm:p-6 flex items-center justify-between shrink-0">
-          <div>
-            <h3 className="text-base sm:text-lg font-black text-foreground">自定义导出设置</h3>
-            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5 sm:mt-1">请选择导出格式以及采购文档中包含的信息</p>
+    <div className="fixed inset-0 z-85000 flex items-center justify-center p-3 sm:p-4">
+      <div className="fixed inset-0 bg-black/55 animate-modal-overlay" onClick={onClose} />
+
+      <div className="relative flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content">
+        {/* 顶栏 */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+              <Download size={17} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-[16px] font-bold tracking-tight text-foreground">自定义导出设置</h3>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">选择导出格式与需要包含的采购明细列</p>
+            </div>
           </div>
-          <button onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 transition-all touch-manipulation">
-            <X size={18} />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭弹窗"
+            className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-black/[0.02] text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+          >
+            <X size={16} />
           </button>
         </div>
 
-        {/* Format Selector */}
-        <div className="px-4 sm:px-6 pt-3.5 pb-3 border-b border-black/6 dark:border-white/10 bg-black/2 dark:bg-white/2 shrink-0">
-          <p className="text-[11px] sm:text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">选择导出文件格式</p>
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+        {/* 格式切换区 */}
+        <div className="shrink-0 border-b border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          <div className="mb-2 text-xs font-semibold text-muted-foreground">导出文件格式</div>
+          <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => setExportFormat("excel")}
-              className={`flex items-center justify-center gap-2 sm:gap-2.5 p-2.5 sm:p-3 rounded-full border font-bold text-xs sm:text-sm active:scale-[0.98] transition-all touch-manipulation ${
+              className={cn(
+                "flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border text-xs font-bold transition-colors sm:text-sm",
                 exportFormat === "excel"
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shadow-xs ring-1 ring-emerald-500/30"
-                  : "border-black/8 dark:border-white/10 hover:bg-black/4 dark:hover:bg-white/4 text-muted-foreground"
-              }`}
+                  ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                  : "border-black/10 bg-white text-muted-foreground hover:text-foreground dark:border-white/10 dark:bg-white/[0.04]"
+              )}
             >
-              <FileSpreadsheet size={16} className="sm:w-[18px] sm:h-[18px]" />
+              <FileSpreadsheet size={16} />
               <span>Excel 表格 (.xlsx)</span>
             </button>
             <button
               type="button"
               onClick={() => setExportFormat("pdf")}
-              className={`flex items-center justify-center gap-2 sm:gap-2.5 p-2.5 sm:p-3 rounded-full border font-bold text-xs sm:text-sm active:scale-[0.98] transition-all touch-manipulation ${
+              className={cn(
+                "flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border text-xs font-bold transition-colors sm:text-sm",
                 exportFormat === "pdf"
-                  ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400 shadow-xs ring-1 ring-red-500/30"
-                  : "border-black/8 dark:border-white/10 hover:bg-black/4 dark:hover:bg-white/4 text-muted-foreground"
-              }`}
+                  ? "border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-400"
+                  : "border-black/10 bg-white text-muted-foreground hover:text-foreground dark:border-white/10 dark:bg-white/[0.04]"
+              )}
             >
-              <FileText size={16} className="sm:w-[18px] sm:h-[18px]" />
+              <FileText size={16} />
               <span>PDF 文档 (.pdf)</span>
             </button>
           </div>
         </div>
 
-        {/* List of attributes */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5">
-          <div className="flex gap-2 justify-end mb-1">
-            <button type="button" onClick={handleSelectAll} className="text-xs font-bold text-primary hover:underline p-1 touch-manipulation">全选</button>
-            <span className="text-muted-foreground/30 text-xs self-center">|</span>
-            <button type="button" onClick={handleSelectNone} className="text-xs font-bold text-muted-foreground hover:underline p-1 touch-manipulation">清空</button>
+        {/* 字段选择列表 */}
+        <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4 custom-scrollbar sm:px-6">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-mono tabular-nums text-muted-foreground">
+              已选 <strong className="text-foreground">{selectedColumns.length}</strong> / {allColumns.length} 项
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSelectAll}
+                className="cursor-pointer font-bold text-sky-600 hover:underline dark:text-sky-400"
+              >
+                全选
+              </button>
+              <span className="text-muted-foreground/30">|</span>
+              <button
+                type="button"
+                onClick={handleSelectNone}
+                className="cursor-pointer font-semibold text-muted-foreground hover:text-foreground"
+              >
+                清空
+              </button>
+            </div>
           </div>
+
           <div className="space-y-2">
-            {allColumns.map(col => {
+            {allColumns.map((col) => {
               const isChecked = selectedColumns.includes(col.key);
               return (
-                <div 
+                <button
                   key={col.key}
+                  type="button"
                   onClick={() => handleToggle(col.key)}
-                  className={`flex items-start gap-3 p-3 sm:p-3.5 rounded-2xl border cursor-pointer active:scale-[0.99] transition-all touch-manipulation ${
-                    isChecked 
-                      ? "border-primary/30 bg-primary/5 dark:bg-primary/10 dark:border-primary/30" 
-                      : "border-black/6 dark:border-white/8 hover:bg-black/2 dark:hover:bg-white/4"
-                  }`}
+                  className={cn(
+                    "flex w-full cursor-pointer items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors",
+                    isChecked
+                      ? "border-foreground/30 bg-black/[0.03] dark:border-white/30 dark:bg-[#1a2234]"
+                      : "border-black/[0.07] bg-white hover:border-black/18 dark:border-white/[0.08] dark:bg-[#151c2b] dark:hover:border-white/18"
+                  )}
                 >
-                  <div className={`mt-0.5 relative flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border-2 transition-all ${
-                    isChecked 
-                      ? "border-primary bg-primary text-primary-foreground" 
-                      : "border-gray-300 dark:border-white/20"
-                  }`}>
-                    {isChecked && <Check size={11} strokeWidth={4} />}
-                  </div>
+                  <span
+                    className={cn(
+                      "mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                      isChecked
+                        ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                        : "border-black/20 bg-white dark:border-white/25 dark:bg-white/[0.04]"
+                    )}
+                  >
+                    {isChecked ? <Check size={11} strokeWidth={3.5} /> : null}
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className={`text-xs sm:text-sm font-bold leading-tight ${isChecked ? "text-primary" : "text-foreground/90"}`}>{col.label}</p>
-                    <p className="text-[11px] sm:text-xs text-muted-foreground/80 mt-1 leading-normal">{col.desc}</p>
+                    <p className="text-xs font-bold leading-tight text-foreground sm:text-[13px]">{col.label}</p>
+                    <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{col.desc}</p>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="border-t border-black/6 dark:border-white/10 p-4 sm:p-6 flex items-center justify-end gap-2.5 sm:gap-3 shrink-0 pb-safe">
+        {/* 底栏 */}
+        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0))] dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6 sm:pb-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="h-11 sm:h-10 px-5 sm:px-6 rounded-full text-xs sm:text-sm font-bold text-muted-foreground hover:bg-black/5 dark:hover:bg-white/8 active:scale-95 transition-all touch-manipulation"
+            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-transparent px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/12 dark:hover:bg-white/[0.06]"
           >
             取消
           </button>
           <button
             type="button"
             onClick={() => onConfirm(selectedColumns, exportFormat)}
-            className="h-11 sm:h-10 px-6 sm:px-7 rounded-full text-xs sm:text-sm font-bold bg-primary text-primary-foreground shadow-lg shadow-primary/25 hover:opacity-90 active:scale-95 transition-all touch-manipulation"
+            disabled={selectedColumns.length === 0}
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black"
           >
-            确认导出 ({exportFormat === "excel" ? "Excel" : "PDF"})
+            <Download size={14} />
+            <span>确认导出 ({exportFormat === "excel" ? "Excel" : "PDF"})</span>
           </button>
         </div>
       </div>

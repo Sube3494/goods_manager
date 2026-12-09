@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useTheme } from "next-themes";
 import { ChevronDown, ChevronUp, Phone, RefreshCw, Store, User, X } from "lucide-react";
@@ -8,33 +8,20 @@ import { loadBareAmap } from "@/components/DistanceCalc/BareAmapTest";
 import type { AutoPickOrder } from "@/lib/types";
 import { isAutoPickOrderRiderAssigned } from "@/lib/autoPickOrderStatus";
 import { CourierPhotosViewer } from "@/components/Orders/CourierPhotosViewer";
-
-type Point = { lng: number; lat: number };
-type Trail = {
-  dispatcher: Point | null;
-  sender: Point | null;
-  receiver: Point | null;
-  distance: string;
-  orderStatus: string;
-  statusName?: string;
-  isTakeGoods: boolean;
-  fetchedAt: string;
-};
+import {
+  calculateDistanceMeters,
+  fetchSharedRiderTrail,
+  getCachedRiderTrail,
+  getRiderTrailKey,
+  subscribeRiderTrail,
+  type GeoPoint as Point,
+  type RiderTrail as Trail,
+} from "@/lib/riderDistance";
 
 type DeliveryPhase = "unassigned" | "assigned" | "arrived_shop" | "delivering" | "delivered";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
-}
-
-function calculateDistanceMeters(p1: Point, p2: Point): number {
-  const rad = Math.PI / 180;
-  const dLat = (p2.lat - p1.lat) * rad;
-  const dLng = (p2.lng - p1.lng) * rad;
-  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-    + Math.cos(p1.lat * rad) * Math.cos(p2.lat * rad)
-    * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-  return Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
 function formatMeters(meters: number): string {
@@ -274,8 +261,14 @@ export function OrderRouteModal({ order, onClose }: { order: AutoPickOrder; onCl
   const containerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const [attempt, setAttempt] = useState(0);
-  const [trail, setTrail] = useState<Trail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const trailKey = getRiderTrailKey(order.id, order.deliveryId);
+  const subscribeTrail = useCallback(
+    (onStoreChange: () => void) => subscribeRiderTrail(trailKey, onStoreChange),
+    [trailKey],
+  );
+  const getTrailSnapshot = useCallback(() => getCachedRiderTrail(trailKey), [trailKey]);
+  const trail = useSyncExternalStore(subscribeTrail, getTrailSnapshot, () => null);
+  const [loading, setLoading] = useState(() => !getCachedRiderTrail(trailKey));
   const [error, setError] = useState("");
   const [mapError, setMapError] = useState("");
   const [routeSummary, setRouteSummary] = useState("");
@@ -289,7 +282,7 @@ export function OrderRouteModal({ order, onClose }: { order: AutoPickOrder; onCl
   const [shopCity, setShopCity] = useState("");
 
   const orderAlreadyDelivered = getDeliveryPhase(order, null, false).phase === "delivered";
-  const effectiveTrail = orderAlreadyDelivered ? null : trail;
+  const effectiveTrail = orderAlreadyDelivered || trail?.skipped ? null : trail;
   const effectiveLoading = orderAlreadyDelivered ? false : loading;
   const effectiveError = orderAlreadyDelivered ? "" : error;
 
@@ -343,11 +336,11 @@ export function OrderRouteModal({ order, onClose }: { order: AutoPickOrder; onCl
       primaryDistanceValue = "位置同步中";
     }
   } else {
-    primaryDistanceValue = routeSummary || (order.distanceKm != null ? `${order.distanceKm.toFixed(1)}公里` : "计算中…");
+    primaryDistanceValue = routeSummary || (order.distanceKm != null ? `${order.distanceKm.toFixed(2)} km` : "计算中…");
   }
 
   const shopToCustomerDistance = order.distanceKm != null
-    ? `${order.distanceKm.toFixed(1)}公里`
+    ? `${order.distanceKm.toFixed(2)} km`
     : (effectiveShopCoord && customerCoord ? `${formatMeters(calculateDistanceMeters(effectiveShopCoord, customerCoord))}` : "");
 
   useEffect(() => {
@@ -411,11 +404,9 @@ export function OrderRouteModal({ order, onClose }: { order: AutoPickOrder; onCl
   useEffect(() => {
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
-    const controller = new AbortController();
     async function refresh() {
       if (orderAlreadyDelivered) {
         if (!disposed) {
-          setTrail(null);
           setError("");
           setLoading(false);
         }
@@ -424,10 +415,8 @@ export function OrderRouteModal({ order, onClose }: { order: AutoPickOrder; onCl
       if (!order.deliveryId) { setLoading(false); return; }
       setLoading(true);
       try {
-        const response = await fetch(`/api/orders/${encodeURIComponent(order.id)}/trail`, { cache: "no-store", signal: controller.signal });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "获取骑手位置失败");
-        if (!disposed) { setTrail(data); setError(""); }
+        await fetchSharedRiderTrail(order.id, order.deliveryId, { force: true, timeoutMs: 20_000 });
+        if (!disposed) setError("");
       } catch (err) {
         if (!disposed) setError(err instanceof Error ? err.message : "获取骑手位置失败");
       } finally {
@@ -435,7 +424,7 @@ export function OrderRouteModal({ order, onClose }: { order: AutoPickOrder; onCl
       }
     }
     void refresh();
-    return () => { disposed = true; controller.abort(); clearTimeout(timer); };
+    return () => { disposed = true; clearTimeout(timer); };
   }, [order.id, order.deliveryId, orderAlreadyDelivered, attempt]);
 
   useEffect(() => {
@@ -730,7 +719,7 @@ export function OrderRouteModal({ order, onClose }: { order: AutoPickOrder; onCl
     <div className="fixed inset-0 z-[160000] flex items-center justify-center p-3 sm:p-4">
       {/* 遮罩层 */}
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+        className="fixed inset-0 bg-black/55 animate-modal-overlay"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -747,7 +736,7 @@ export function OrderRouteModal({ order, onClose }: { order: AutoPickOrder; onCl
       {/* 右上角悬浮操作胶囊栏 */}
       <div className="absolute right-3.5 top-3.5 z-20 flex items-center gap-2">
         {/* 配送状态指示胶囊 */}
-        <div className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-md backdrop-blur-md bg-background/90 dark:bg-zinc-900/90 ${phaseInfo.statusBadgeClass}`}>
+        <div className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-md bg-white dark:bg-[#111622] ${phaseInfo.statusBadgeClass}`}>
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 bg-current" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-current" />
@@ -761,7 +750,7 @@ export function OrderRouteModal({ order, onClose }: { order: AutoPickOrder; onCl
           disabled={effectiveLoading || orderAlreadyDelivered}
           onClick={() => setAttempt((v) => v + 1)}
           title={orderAlreadyDelivered ? "订单已送达，无需刷新骑手位置" : "刷新骑手实时位置"}
-          className="flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-background/90 px-3 text-xs font-medium text-foreground shadow-md backdrop-blur-md transition-colors hover:bg-muted disabled:opacity-50 dark:bg-zinc-900/90"
+          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-white px-3 text-xs font-semibold text-foreground shadow-md transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-white/12 dark:bg-[#111622] dark:hover:bg-[#1a2234]"
         >
           <RefreshCw size={13} className={effectiveLoading ? "animate-spin text-primary" : ""} />
           <span className="hidden sm:inline">{effectiveLoading ? "查询中…" : "刷新"}</span>
@@ -772,7 +761,7 @@ export function OrderRouteModal({ order, onClose }: { order: AutoPickOrder; onCl
           type="button"
           onClick={onClose}
           aria-label="关闭弹窗"
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-border/70 bg-background/90 text-muted-foreground shadow-md backdrop-blur-md transition-colors hover:bg-muted hover:text-foreground dark:bg-zinc-900/90"
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white text-muted-foreground shadow-md transition-colors hover:bg-zinc-50 hover:text-foreground dark:border-white/12 dark:bg-[#111622] dark:hover:bg-[#1a2234]"
         >
           <X size={16} />
         </button>
@@ -780,7 +769,7 @@ export function OrderRouteModal({ order, onClose }: { order: AutoPickOrder; onCl
 
       {/* 底部轻量浮动卡片（支持点击折叠/展开，零 emoji，采用 Lucide 矢量图标） */}
       <div className="absolute bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-20 sm:w-96">
-        <div className="overflow-hidden rounded-xl border border-border/80 bg-background/95 shadow-xl backdrop-blur-md dark:bg-zinc-900/95 transition-all">
+        <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-xl dark:border-white/12 dark:bg-[#111622] transition-all">
           {/* 卡片头部 */}
           <div
             onClick={() => setShowInfoCard((v) => !v)}

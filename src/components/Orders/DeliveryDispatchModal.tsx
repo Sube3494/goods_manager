@@ -117,7 +117,7 @@ function getBrandTheme(option: DeliveryQuoteOption): BrandTheme {
       badgeBg: "bg-blue-500/10 dark:bg-blue-500/20",
       badgeText: "text-blue-600 dark:text-blue-400",
       badgeBorder: "border-blue-500/20",
-      avatarBg: "bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm",
+      avatarBg: "bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm",
       avatarText: "text-white font-bold",
     };
   }
@@ -396,40 +396,36 @@ export function DeliveryDispatchModal({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !submitting && onOpenChange(next)}>
-      <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden rounded-2xl border border-black/10 bg-background/95 p-0 shadow-2xl backdrop-blur-xl sm:max-h-[88vh] sm:max-w-xl dark:border-white/10 dark:bg-card/95">
-        {/* 头部美化 */}
-        <DialogHeader className="relative shrink-0 overflow-hidden border-b border-black/8 px-6 pt-5 pb-4 text-left dark:border-white/10">
-          <div className="absolute top-0 right-0 -z-10 h-32 w-48 translate-x-12 -translate-y-8 rounded-full bg-gradient-to-br from-primary/10 via-primary/5 to-transparent blur-2xl" />
-
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/15 to-primary/5 text-primary shadow-inner ring-1 ring-primary/20">
-                <Truck size={22} className="stroke-[2.2]" />
+      <DialogContent className="flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden rounded-[28px] border border-black/10 bg-white p-0 shadow-2xl sm:max-h-[88dvh] sm:max-w-xl dark:border-white/12 dark:bg-[#111622]">
+        {/* 头部 */}
+        <DialogHeader className="relative shrink-0 overflow-hidden border-b border-black/[0.06] px-5 pb-4 pt-4.5 text-left dark:border-white/[0.07] sm:px-6">
+          <div className="flex items-start justify-between gap-3 pr-8">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+                <Truck size={18} />
               </div>
-              <div>
-                <DialogTitle className="flex items-center gap-2 text-lg font-bold tracking-tight">
-                  呼叫第三方配送
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 ring-1 ring-emerald-500/20 dark:bg-emerald-500/20 dark:text-emerald-400">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                    麦芽田 + 闪送实时比价
+              <div className="min-w-0">
+                <DialogTitle className="flex flex-wrap items-center gap-2 text-base font-black tracking-tight sm:text-lg">
+                  <span>呼叫第三方配送</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    实时比价
                   </span>
                 </DialogTitle>
-                <DialogDescription className="mt-1 text-xs text-muted-foreground">
-                  订单号 <span className="font-mono font-medium text-foreground">{orderNo}</span>
+                <DialogDescription className="mt-0.5 truncate text-xs text-muted-foreground">
+                  订单号 <span className="font-mono font-semibold tabular-nums text-foreground">{orderNo}</span>
                   <span className="mx-1.5 opacity-40">·</span>
-                  发单时各运力将按实时价格扣费
+                  发单时按实时报价扣费
                 </DialogDescription>
               </div>
             </div>
           </div>
 
-          {/* 顶部醒目错误告警横幅（发单失败时立即在此处展示，绝不沉底） */}
+          {/* 顶部醒目错误告警横幅 */}
           {error && options.length > 0 ? (
-            <div className="mt-3 flex items-start justify-between gap-2 rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-xs text-destructive animate-in fade-in duration-200">
-              <div className="flex items-start gap-2 min-w-0">
-                <span className="mt-0.5 inline-block shrink-0 rounded-full bg-destructive/20 p-0.5">
-                  <span className="block h-2 w-2 rounded-full bg-destructive animate-ping" />
-                </span>
+            <div className="mt-3 flex items-start justify-between gap-2 rounded-2xl border border-rose-500/25 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400">
+              <div className="flex min-w-0 items-start gap-2">
+                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
                 <div className="min-w-0">
                   <span className="font-bold">提示：</span>
                   <span className="break-all">{error}</span>
@@ -438,7 +434,7 @@ export function DeliveryDispatchModal({
               <button
                 type="button"
                 onClick={() => setError("")}
-                className="shrink-0 rounded-lg p-1 text-destructive/70 hover:bg-destructive/15 hover:text-destructive"
+                className="shrink-0 cursor-pointer rounded-full p-1 text-rose-600/70 hover:bg-rose-500/15 hover:text-rose-600 dark:text-rose-400"
                 title="关闭提示"
               >
                 ✕
@@ -472,9 +468,9 @@ export function DeliveryDispatchModal({
           ) : options.length > 0 ? (
             <div className="space-y-2.5">
               {/* 吸顶控制条 */}
-              <div className="sticky -top-3 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 bg-background/90 px-1 py-2 backdrop-blur-md dark:bg-card/90">
+              <div className="sticky -top-3 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 bg-white px-1 py-2 dark:bg-[#111622]">
                 {/* 分类切换 */}
-                <div className="flex items-center gap-1 rounded-xl bg-muted/60 p-0.5 dark:bg-muted/30">
+                <div className="inline-flex items-center gap-0.5 rounded-full border border-black/8 bg-black/[0.03] p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
                   {([
                     ["all", "全部", categoryCounts.all],
                     ["direct", "专人", categoryCounts.direct],
@@ -488,16 +484,16 @@ export function DeliveryDispatchModal({
                         disabled={isDisabled}
                         onClick={() => changeCategory(value)}
                         className={cn(
-                          "flex h-7 items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-35",
+                          "flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-35",
                           category === value
-                            ? "bg-background text-foreground shadow-xs ring-1 ring-black/5 dark:bg-background dark:ring-white/10"
+                            ? "bg-white text-foreground shadow-xs dark:bg-white/[0.14] dark:text-white"
                             : "text-muted-foreground hover:text-foreground",
                         )}
                       >
                         {label}
                         <span className={cn(
-                          "rounded-full px-1 text-[10px]",
-                          category === value ? "bg-muted font-bold text-foreground" : "opacity-60",
+                          "font-mono text-[10px] tabular-nums",
+                          category === value ? "opacity-85" : "opacity-60",
                         )}>
                           {count}
                         </span>
@@ -506,7 +502,7 @@ export function DeliveryDispatchModal({
                   })}
                 </div>
 
-                <div className="flex items-center gap-1 rounded-xl bg-muted/60 p-0.5 dark:bg-muted/30" aria-label="交通工具筛选">
+                <div className="inline-flex items-center gap-0.5 rounded-full border border-black/8 bg-black/[0.03] p-0.5 dark:border-white/10 dark:bg-white/[0.04]" aria-label="交通工具筛选">
                   {([
                     ["all", "全部方式", transportCounts.all],
                     ["rider", "骑手", transportCounts.rider],
@@ -521,16 +517,16 @@ export function DeliveryDispatchModal({
                         disabled={isDisabled}
                         onClick={() => changeTransport(value)}
                         className={cn(
-                          "flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-35",
+                          "flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-35",
                           transport === value
-                            ? "bg-background text-foreground shadow-xs ring-1 ring-black/5 dark:bg-background dark:ring-white/10"
+                            ? "bg-white text-foreground shadow-xs dark:bg-white/[0.14] dark:text-white"
                             : "text-muted-foreground hover:text-foreground",
                         )}
                       >
                         {label}
                         <span className={cn(
-                          "rounded-full px-1 text-[10px]",
-                          transport === value ? "bg-muted font-bold text-foreground" : "opacity-60",
+                          "font-mono text-[10px] tabular-nums",
+                          transport === value ? "opacity-85" : "opacity-60",
                         )}>
                           {count}
                         </span>
@@ -539,12 +535,12 @@ export function DeliveryDispatchModal({
                   })}
                 </div>
 
-                {/* 辅助工具：排序与多选快捷键 */}
+                {/* 辅助工具 */}
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={selectTopThreeCheapest}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-black/8 px-2 text-[11px] font-medium text-muted-foreground hover:bg-black/5 hover:text-foreground dark:border-white/10 dark:hover:bg-white/5"
+                    className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-full border border-black/8 bg-white px-2.5 text-[11px] font-bold text-foreground/85 transition-colors hover:bg-black/[0.03] dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                     title="快速勾选价格最低的前三家运力"
                   >
                     <Sparkles size={11} className="text-amber-500" />
@@ -553,7 +549,7 @@ export function DeliveryDispatchModal({
                   <button
                     type="button"
                     onClick={selectAllDisplayed}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-black/8 px-2 text-[11px] font-medium text-muted-foreground hover:bg-black/5 hover:text-foreground dark:border-white/10 dark:hover:bg-white/5"
+                    className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-full border border-black/8 bg-white px-2.5 text-[11px] font-bold text-foreground/85 transition-colors hover:bg-black/[0.03] dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                   >
                     <CheckCheck size={12} />
                     {displayedOptions.some((opt) => opt.provider !== "shansong")
@@ -565,7 +561,7 @@ export function DeliveryDispatchModal({
                   <button
                     type="button"
                     onClick={() => setPriceSort((current) => current === "asc" ? "desc" : "asc")}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-black/8 px-2 text-xs font-medium text-muted-foreground transition hover:bg-black/5 hover:text-foreground dark:border-white/10 dark:hover:bg-white/5"
+                    className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-full border border-black/8 bg-white px-2.5 text-[11px] font-bold text-foreground/85 transition-colors hover:bg-black/[0.03] dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                     title={priceSort === "asc" ? "当前价格由低到高，点击切换" : "当前价格由高到低，点击切换"}
                   >
                     <ArrowDownUp size={11} />
@@ -575,7 +571,7 @@ export function DeliveryDispatchModal({
               </div>
 
               {/* 运力选项卡片列表 */}
-              <div className="grid gap-2 pt-0.5 pb-2">
+              <div className="grid gap-2 pb-2 pt-0.5">
                 {displayedOptions.map((option) => {
                   const key = getOptionKey(option);
                   const active = selectedKeys.includes(key);
@@ -604,24 +600,24 @@ export function DeliveryDispatchModal({
                         }
                       }}
                       className={cn(
-                        "group relative flex cursor-pointer select-none items-center gap-3.5 rounded-2xl border p-3.5 transition-all duration-150",
+                        "group relative flex cursor-pointer select-none items-center gap-3.5 rounded-2xl border p-3.5 transition-colors",
                         active
-                          ? "border-primary/40 bg-primary/[0.04] shadow-xs ring-1 ring-primary/20 dark:border-primary/50 dark:bg-primary/[0.08]"
-                          : "border-black/7 bg-background/60 hover:border-black/15 hover:bg-black/[0.015] dark:border-white/8 dark:bg-card/40 dark:hover:border-white/15 dark:hover:bg-white/[0.025]",
-                        personalShansongBlocked && "opacity-55",
+                          ? "border-foreground bg-black/[0.03] ring-1 ring-inset ring-foreground/15 dark:border-white/80 dark:bg-[#1b2234] dark:ring-white/20"
+                          : "border-black/[0.07] bg-white hover:border-black/20 dark:border-white/[0.08] dark:bg-[#171d2b] dark:hover:border-white/20",
+                        personalShansongBlocked && "opacity-50",
                       )}
                     >
-                      {/* 多选状态指示器 */}
+                      {/* 多选圆形指示器 */}
                       <div className="flex shrink-0 items-center justify-center">
                         <div
                           className={cn(
-                            "flex h-5 w-5 items-center justify-center rounded-md border transition-all",
+                            "flex h-5 w-5 items-center justify-center rounded-full border transition-colors",
                             active
-                              ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                              : "border-black/20 bg-background dark:border-white/20 dark:bg-card",
+                              ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                              : "border-black/20 bg-white dark:border-white/25 dark:bg-white/[0.04]",
                           )}
                         >
-                          <Check size={13} className={cn("stroke-[2.5]", active ? "block" : "hidden")} />
+                          <Check size={11} strokeWidth={3.5} className={active ? "block" : "hidden"} />
                         </div>
                       </div>
 
@@ -660,7 +656,7 @@ export function DeliveryDispatchModal({
                               拼单
                             </span>
                           )}
-                          <span className="inline-flex items-center rounded-md bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
+                          <span className="inline-flex items-center rounded-md bg-teal-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-500/18 dark:text-teal-300">
                             {optionTransport === "car" ? "汽车" : optionTransport === "freight" ? "货运" : "骑手"}
                           </span>
 
@@ -738,7 +734,7 @@ export function DeliveryDispatchModal({
         </div>
 
         {/* 底部结算与发单栏 */}
-        <DialogFooter className="mx-0 mb-0 shrink-0 border-t border-black/8 bg-muted/20 px-6 py-3.5 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between dark:border-white/10 dark:bg-muted/10">
+        <DialogFooter className="mx-0 mb-0 shrink-0 border-t border-black/[0.06] bg-black/[0.015] px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.07] dark:bg-white/[0.02]">
           {/* 左侧说明与费用概览 */}
           <div className="hidden min-w-0 flex-1 sm:block">
             {error ? (
@@ -782,12 +778,12 @@ export function DeliveryDispatchModal({
           </div>
 
           {/* 右侧操作按钮 */}
-          <div className="flex w-full items-center justify-end gap-2.5 sm:w-auto">
+          <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
             <button
               type="button"
               disabled={submitting}
               onClick={() => onOpenChange(false)}
-              className="h-10 rounded-xl border border-black/10 bg-background px-4 text-xs font-semibold text-muted-foreground transition hover:bg-black/5 hover:text-foreground disabled:opacity-50 dark:border-white/10 dark:bg-card dark:hover:bg-white/5"
+              className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground disabled:opacity-45 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] sm:flex-initial"
             >
               取消
             </button>
@@ -797,19 +793,20 @@ export function DeliveryDispatchModal({
               disabled={selectedOptions.length === 0 || submitting || loading}
               onClick={() => void submit()}
               className={cn(
-                "relative inline-flex h-10 min-w-32 items-center justify-center gap-2 rounded-xl px-5 text-xs font-bold transition-all duration-200",
-                "bg-primary text-primary-foreground shadow-md hover:bg-primary/90 hover:shadow-lg active:scale-[0.98]",
-                "disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none",
+                "inline-flex h-10 flex-[1.5] items-center justify-center gap-1.5 rounded-full px-6 text-xs font-black transition-opacity active:scale-[0.98] sm:flex-initial",
+                selectedOptions.length > 0 && !submitting && !loading
+                  ? "cursor-pointer bg-foreground text-background shadow-sm hover:opacity-90 dark:bg-white dark:text-black"
+                  : "cursor-not-allowed bg-black/[0.06] text-muted-foreground/45 dark:bg-white/[0.08]",
               )}
             >
               {submitting ? (
                 <>
-                  <Loader2 size={15} className="animate-spin" />
+                  <Loader2 size={14} className="animate-spin" />
                   <span>{selectedPersonalShansong ? "正在呼叫闪送…" : `正在呼叫 ${selectedOptions.length} 家…`}</span>
                 </>
               ) : (
                 <>
-                  <Layers size={14} />
+                  <Layers size={13.5} />
                   <span>
                     {selectedPersonalShansong
                       ? "确认呼叫闪送"

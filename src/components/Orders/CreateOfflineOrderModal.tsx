@@ -1,16 +1,28 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import { X, Plus, Trash2, Loader2, Calendar, DollarSign, MapPin, FileText, Store, ShoppingBag } from "lucide-react";
+import Image from "next/image";
+import { motion } from "framer-motion";
+import { X, Plus, Minus, Trash2, Loader2, MapPin, FileText, Store, ShoppingBag } from "lucide-react";
 import { ProductSelectionModal } from "@/components/Purchases/ProductSelectionModal";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
-import { useMemo } from "react";
 import { formatLocalDate } from "@/lib/dateUtils";
+import type { Product } from "@/lib/types";
+
+type PickerProduct = Product & {
+  productId?: string | null;
+  shopProductId?: string | null;
+  sourceProductId?: string | null;
+  sourceType?: "product" | "shopProduct";
+  productName?: string | null;
+  productImage?: string | null;
+  productNo?: string | null;
+  thumb?: string | null;
+};
 
 interface SelectedItem {
   id: string; // 主商品 ID (Product cuid)
@@ -66,7 +78,7 @@ export function CreateOfflineOrderModal({ shopOptions, onClose, onSuccess }: Cre
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose, isProductPickerOpen]);
 
-  const handleSelectProducts = (selectedProducts: any[]) => {
+  const handleSelectProducts = (selectedProducts: PickerProduct[]) => {
     if (!selectedProducts || selectedProducts.length === 0) return;
 
     setItems((prevItems) => {
@@ -214,208 +226,236 @@ export function CreateOfflineOrderModal({ shopOptions, onClose, onSuccess }: Cre
   const selectedShopName = selectedShop?.name || "";
   const selectedShopLibraryId = String(selectedShop?.libraryId || "").trim();
 
-  // 统一样式的输入框容器 class
-  const inputContainerClass = "flex h-11 w-full items-center gap-3 rounded-xl border border-black/8 bg-white px-3 text-sm focus-within:ring-2 focus-within:ring-primary/10 dark:border-white/10 dark:bg-white/3 focus-within:border-primary/50 dark:focus-within:border-primary/50 transition-all";
-  const inputElClass = "w-full bg-transparent text-sm text-foreground outline-none border-0 focus:ring-0 p-0 placeholder-muted-foreground/50";
-  const labelTextClass = "text-xs font-black text-muted-foreground/90 dark:text-white/70 flex items-center gap-1.5 select-none";
+  const parsedPaid = Number(actualPaid);
+  const safePaid = Number.isFinite(parsedPaid) && parsedPaid > 0 ? parsedPaid : 0;
+  const parsedDelivery = Number(deliveryFee);
+  const safeDelivery = Number.isFinite(parsedDelivery) && parsedDelivery > 0 ? parsedDelivery : 0;
+  const netReceived = safePaid - safeDelivery;
+  const totalItemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const formatCny = (val: number) =>
+    `${val < 0 ? "-" : ""}¥${Math.abs(val).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const inputContainerClass =
+    "flex h-10.5 w-full items-center gap-2.5 rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 text-sm transition-colors focus-within:border-foreground/30 focus-within:bg-white dark:border-white/12 dark:bg-white/[0.04] dark:focus-within:border-white/25 dark:focus-within:bg-[#0d121c]";
+  const inputElClass =
+    "w-full border-0 bg-transparent p-0 text-xs font-semibold text-foreground outline-none placeholder:text-muted-foreground/60 focus:ring-0 sm:text-[13px]";
+  const labelTextClass =
+    "flex select-none items-center gap-1.5 text-[11.5px] font-bold text-muted-foreground";
 
   return createPortal(
-    <div 
-      className="fixed inset-0 z-100000 flex items-center justify-center p-4"
+    <div
+      className="fixed inset-0 z-100000 flex items-center justify-center p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {/* 遮罩背景：完全一致的背景色与磨砂度 */}
+      {/* 遮罩背景 */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="absolute inset-0 bg-slate-950/42 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/55"
       />
 
-      {/* Modal 容器卡片：高贵深蓝底色 `#0b111e`/98 彻底融于系统背景 */}
+      {/* Modal 容器卡片 */}
       <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 15 }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="手动录入线下订单"
+        initial={{ opacity: 0, scale: 0.97, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 15 }}
-        transition={{ type: "spring", stiffness: 380, damping: 30 }}
-        className="relative z-10 flex h-full max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-black/8 bg-white/95 shadow-[0_30px_80px_rgba(15,23,42,0.22)] dark:border-white/10 dark:bg-[#0b111e]/98 sm:rounded-4xl"
+        exit={{ opacity: 0, scale: 0.97, y: 10 }}
+        transition={{ duration: 0.16, ease: "easeOut" }}
+        className="relative z-10 flex max-h-[min(90dvh,780px)] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]"
       >
-        {/* 顶部标题栏：高质极简感 */}
-        <div className="flex shrink-0 items-center justify-between border-b border-black/8 px-6 py-5 dark:border-white/10">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/20">
-              <ShoppingBag size={19} />
-            </div>
-            <div>
-              <h2 className="text-xl font-black tracking-tight text-foreground">手动录入线下订单</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">快速记录线下交易，自动完成商品核销与扣库</p>
+        {/* 顶栏 */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+              <ShoppingBag size={17} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-black tracking-tight text-foreground sm:text-lg">
+                手动录入线下订单
+              </h2>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                快速记录线下交易，保存后自动核销并扣减门店库存
+              </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/8 bg-white/80 text-muted-foreground transition-all hover:text-foreground dark:border-white/10 dark:bg-white/4"
+            aria-label="关闭弹窗"
+            className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* 滚动表单区域 */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto no-scrollbar px-6 py-5">
-          <div className="space-y-6">
-            
-            {/* 区域1：基本交易信息 */}
-            <div className="space-y-4">
-              <h3 className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground/75 flex items-center gap-1.5 select-none">
-                <Store size={12} />
-                基本交易信息
-              </h3>
-              
-              <div className="grid gap-4 sm:grid-cols-2">
-                {/* 归属店铺 */}
-                <div className="space-y-1.5">
-                  <label className={labelTextClass}>
-                    <span>归属店铺</span>
-                    <span className="text-red-500">*</span>
-                  </label>
-                  <CustomSelect
-                    value={shopId}
-                    onChange={(val) => {
-                      setShopId(val);
-                      if (items.length > 0) {
-                        setItems([]);
-                        showToast("已切换归属店铺，为了保证出库库存精确，已清空商品列表", "warning");
-                      }
-                    }}
-                    options={formattedShopOptions}
-                    placeholder="请选择归属店铺"
-                    className="w-full h-11"
-                    triggerClassName="h-full w-full rounded-xl border border-black/8 bg-white px-3 text-sm shadow-none dark:border-white/10 dark:bg-white/3 hover:bg-black/[0.01] dark:hover:bg-white/5 transition-all focus-within:ring-2 focus-within:ring-primary/10"
-                  />
-                </div>
-
-                {/* 下单时间 */}
-                <div className="space-y-1.5">
-                  <label className={labelTextClass}>
-                    <span>下单时间</span>
-                  </label>
-                  <DatePicker
-                    value={orderDate}
-                    onChange={setOrderDate}
-                    placeholder="选择下单日期"
-                    className="h-11 w-full"
-                    showClear={false}
-                    triggerClassName="h-full w-full rounded-xl border border-black/8 bg-white px-3 text-sm shadow-none dark:border-white/10 dark:bg-white/3 hover:bg-black/[0.01] dark:hover:bg-white/5 transition-all focus-within:ring-2 focus-within:ring-primary/10"
-                  />
-                </div>
-
-                {/* 线下订单号 */}
-                <div className="space-y-1.5">
-                  <label className={labelTextClass}>
-                    <span>订单号</span>
-                  </label>
-                  <div className={inputContainerClass}>
-                    <FileText size={14} className="text-muted-foreground/60 shrink-0" />
-                    <input
-                      type="text"
-                      value={orderNo}
-                      onChange={(e) => setOrderNo(e.target.value)}
-                      placeholder="留空自动生成 OFFLINE- 唯一单号"
-                      className={inputElClass}
-                    />
-                  </div>
-                </div>
-
-                {/* 收货地址 */}
-                <div className="space-y-1.5">
-                  <label className={labelTextClass}>
-                    <span>收货地址</span>
-                  </label>
-                  <div className={inputContainerClass}>
-                    <MapPin size={14} className="text-muted-foreground/60 shrink-0" />
-                    <input
-                      type="text"
-                      value={userAddress}
-                      onChange={(e) => setUserAddress(e.target.value)}
-                      placeholder="线下顾客自提 / 送货上门地址"
-                      className={inputElClass}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* 两栏并排金额 */}
-              <div className="grid gap-4 grid-cols-2">
-                {/* 商品金额 */}
-                <div className="space-y-1.5">
-                  <label className={labelTextClass}>
-                    <span>商品金额 (元)</span>
-                    <span className="text-red-500">*</span>
-                  </label>
-                  <div className={inputContainerClass}>
-                    <span className="text-muted-foreground/60 font-black text-sm select-none shrink-0 w-3.5 text-center">¥</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      required
-                      value={actualPaid}
-                      onChange={(e) => setActualPaid(e.target.value)}
-                      placeholder="商品总金额，不含配送费"
-                      className={inputElClass}
-                    />
-                  </div>
-                  <p className="text-[11px] text-muted-foreground/70">这里填顾客支付的商品金额，配送费不会加到顾客实付里</p>
-                </div>
-
-                {/* 配送支出 */}
-                <div className="space-y-1.5">
-                  <label className={labelTextClass}>
-                    <span>配送支出 (元)</span>
-                  </label>
-                  <div className={inputContainerClass}>
-                    <span className="text-muted-foreground/60 font-black text-sm select-none shrink-0 w-3.5 text-center">¥</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={deliveryFee}
-                      onChange={(e) => setDeliveryFee(e.target.value)}
-                      placeholder="你承担的配送成本"
-                      className={inputElClass}
-                    />
-                  </div>
-                  <p className="text-[11px] text-muted-foreground/70">这笔钱是商家支出，会参与利润扣减</p>
-                </div>
-              </div>
-
-              {/* 订单备注 */}
+        <form id="create-offline-order-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+          <div className="space-y-4.5">
+            {/* 基本信息 */}
+            <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label className={labelTextClass}>
-                  <span>订单备注</span>
+                  <Store size={12.5} />
+                  <span>归属店铺</span>
+                  <span className="text-rose-500">*</span>
                 </label>
-                <div className="flex w-full items-start gap-3 rounded-xl border border-black/8 bg-white px-3 py-2.5 text-sm focus-within:ring-2 focus-within:ring-primary/10 dark:border-white/10 dark:bg-white/3 focus-within:border-primary/50 dark:focus-within:border-primary/50 transition-all">
-                  <FileText size={14} className="text-muted-foreground/60 mt-0.5 shrink-0" />
-                  <textarea
-                    rows={2}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder="选填，线下买单明细/联系方式等备注信息"
-                    className="w-full bg-transparent text-sm text-foreground outline-none border-0 focus:ring-0 p-0 placeholder-muted-foreground/50 resize-none"
+                <CustomSelect
+                  value={shopId}
+                  onChange={(val) => {
+                    setShopId(val);
+                    if (items.length > 0) {
+                      setItems([]);
+                      showToast("已切换归属店铺，为了保证出库库存精确，已清空商品列表", "warning");
+                    }
+                  }}
+                  options={formattedShopOptions}
+                  placeholder="请选择归属店铺"
+                  className="h-10.5 w-full"
+                  triggerClassName="h-full w-full rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 text-xs font-bold shadow-none dark:border-white/12 dark:bg-white/[0.04]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className={labelTextClass}>
+                  <span>下单日期</span>
+                </label>
+                <DatePicker
+                  value={orderDate}
+                  onChange={setOrderDate}
+                  placeholder="选择下单日期"
+                  className="h-10.5 w-full"
+                  showClear={false}
+                  triggerClassName="h-full w-full rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 text-xs font-bold shadow-none dark:border-white/12 dark:bg-white/[0.04]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className={labelTextClass}>
+                  <span>订单号</span>
+                </label>
+                <div className={inputContainerClass}>
+                  <FileText size={13.5} className="shrink-0 text-muted-foreground/65" />
+                  <input
+                    type="text"
+                    value={orderNo}
+                    onChange={(e) => setOrderNo(e.target.value)}
+                    placeholder="留空自动生成 OFFLINE- 单号"
+                    className={inputElClass}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className={labelTextClass}>
+                  <span>收货地址</span>
+                </label>
+                <div className={inputContainerClass}>
+                  <MapPin size={13.5} className="shrink-0 text-muted-foreground/65" />
+                  <input
+                    type="text"
+                    value={userAddress}
+                    onChange={(e) => setUserAddress(e.target.value)}
+                    placeholder="自提或送货上门地址（可选）"
+                    className={inputElClass}
                   />
                 </div>
               </div>
             </div>
 
-            {/* 区域2：商品明细 */}
-            <div className="space-y-4 border-t border-black/8 pt-5 dark:border-white/10">
-              <div className="flex items-center justify-between">
-                <h3 className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground/75 flex items-center gap-1.5 select-none">
-                  <ShoppingBag size={12} />
-                  已购商品明细
-                </h3>
+            {/* 金额两栏 + 实时净收预览 */}
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className={labelTextClass}>
+                    <span>商品金额</span>
+                    <span className="text-rose-500">*</span>
+                  </label>
+                  <div className={inputContainerClass}>
+                    <span className="shrink-0 font-mono text-xs font-bold text-emerald-600/80 dark:text-emerald-400/80">
+                      ¥
+                    </span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0"
+                      required
+                      value={actualPaid}
+                      onChange={(e) => setActualPaid(e.target.value)}
+                      placeholder="0.00"
+                      className="w-full border-0 bg-transparent p-0 font-mono text-[13px] font-bold tabular-nums text-emerald-600 outline-none placeholder:text-muted-foreground/50 focus:ring-0 dark:text-emerald-400 [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                  </div>
+                  <p className="text-[11px] text-muted-foreground/75">顾客支付的商品金额，不含配送费</p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className={labelTextClass}>
+                    <span>配送支出</span>
+                  </label>
+                  <div className={inputContainerClass}>
+                    <span className="shrink-0 font-mono text-xs font-bold text-amber-600/80 dark:text-amber-400/80">
+                      ¥
+                    </span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0"
+                      value={deliveryFee}
+                      onChange={(e) => setDeliveryFee(e.target.value)}
+                      placeholder="0.00"
+                      className="w-full border-0 bg-transparent p-0 font-mono text-[13px] font-bold tabular-nums text-foreground outline-none placeholder:text-muted-foreground/50 focus:ring-0 [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                  </div>
+                  <p className="text-[11px] text-muted-foreground/75">商家承担的运费，计入利润扣减</p>
+                </div>
+              </div>
+
+              {safePaid > 0 || safeDelivery > 0 ? (
+                <div className="grid grid-cols-3 gap-2 rounded-2xl border border-black/[0.06] bg-black/[0.02] px-3.5 py-2.5 font-mono tabular-nums dark:border-white/[0.07] dark:bg-white/[0.03]">
+                  <div className="min-w-0">
+                    <div className="font-sans text-[10px] font-semibold text-muted-foreground">商品收款</div>
+                    <div className="mt-0.5 truncate text-xs font-bold text-emerald-600 dark:text-emerald-400 sm:text-[13px]">
+                      {formatCny(safePaid)}
+                    </div>
+                  </div>
+                  <div className="min-w-0 border-l border-black/[0.06] pl-2.5 dark:border-white/[0.07] sm:pl-3">
+                    <div className="font-sans text-[10px] font-semibold text-muted-foreground">配送支出</div>
+                    <div className="mt-0.5 truncate text-xs font-bold text-amber-600 dark:text-amber-400 sm:text-[13px]">
+                      {safeDelivery > 0 ? `-${formatCny(safeDelivery)}` : "¥0.00"}
+                    </div>
+                  </div>
+                  <div className="min-w-0 border-l border-black/[0.06] pl-2.5 dark:border-white/[0.07] sm:pl-3">
+                    <div className="font-sans text-[10px] font-semibold text-muted-foreground">扣运费净入</div>
+                    <div className={cn("mt-0.5 truncate text-xs font-black sm:text-[13px]", netReceived < 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
+                      {formatCny(netReceived)}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            {/* 已购商品明细 */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-muted-foreground">
+                  <ShoppingBag size={13} />
+                  <span>
+                    已购商品明细 <span className="text-rose-500">*</span>
+                  </span>
+                  {items.length > 0 ? (
+                    <span className="rounded-full bg-black/[0.05] px-1.5 py-px font-mono text-[10px] font-bold tabular-nums text-foreground/80 dark:bg-white/[0.08]">
+                      {items.length}
+                    </span>
+                  ) : null}
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -425,132 +465,157 @@ export function CreateOfflineOrderModal({ shopOptions, onClose, onSuccess }: Cre
                     }
                     setIsProductPickerOpen(true);
                   }}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-black text-primary-foreground shadow-sm shadow-primary/15 transition-all hover:opacity-90 active:scale-95 duration-100"
+                  className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-full border border-black/10 bg-white px-3 text-[11px] font-bold text-foreground transition-colors hover:border-black/20 hover:bg-black/[0.025] dark:border-white/12 dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
                 >
-                  <Plus size={13} />
-                  选择商品
+                  <Plus size={12.5} />
+                  <span>选择商品</span>
                 </button>
               </div>
 
-              {/* 商品明细列表 */}
               {items.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-[20px] border border-dashed border-black/8 py-10 text-center dark:border-white/10 bg-black/[0.01] dark:bg-white/[0.01]">
-                  <div className="rounded-xl bg-black/3 p-3 text-muted-foreground/40 dark:bg-white/4">
-                    <ShoppingBag size={26} />
-                  </div>
-                  <p className="mt-2 text-xs font-bold text-muted-foreground">暂无选择的商品</p>
-                  <p className="mt-0.5 text-[10px] text-muted-foreground/50">请点击右上方“选择商品”添加线下交易商品明细</p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!shopId) {
+                      showToast("请先选择归属店铺，以便筛选店内商品", "error");
+                      return;
+                    }
+                    setIsProductPickerOpen(true);
+                  }}
+                  className="flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-black/12 bg-black/[0.015] py-7 text-xs text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground dark:border-white/12 dark:bg-white/[0.02]"
+                >
+                  <ShoppingBag size={20} className="opacity-45" />
+                  <span className="font-bold">点击选择线下交易商品</span>
+                </button>
               ) : (
-                <div className="rounded-[20px] border border-black/8 bg-black/[0.01] p-1.5 dark:border-white/10 dark:bg-white/[0.01]">
-                  <div className="max-h-[220px] overflow-y-auto space-y-1.5 p-1 no-scrollbar">
-                    {items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-black/5 bg-white p-2 shadow-xs dark:border-white/5 dark:bg-white/4"
-                      >
-                        {/* 商品缩略图与描述 */}
-                        <div className="flex min-w-0 flex-1 items-center gap-3">
-                          {item.thumb ? (
-                            <img
-                              src={item.thumb}
-                              alt={item.productName}
-                              className="h-10 w-10 shrink-0 rounded-lg object-cover border border-black/5 dark:border-white/5"
-                            />
-                          ) : (
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-black/5 text-muted-foreground/60 dark:bg-white/5">
-                              <ShoppingBag size={15} />
-                            </div>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-black text-foreground">{item.productName}</p>
-                            <p className="mt-0.5 truncate text-[10px] font-mono text-muted-foreground/60">
-                              {item.productNo ? `SKU: ${item.productNo}` : "无条码/SKU"}
-                            </p>
+                <div className="max-h-[220px] divide-y divide-black/[0.05] overflow-y-auto rounded-2xl border border-black/[0.07] bg-black/[0.015] dark:divide-white/[0.06] dark:border-white/[0.08] dark:bg-white/[0.025]">
+                  {items.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-3 px-3 py-2.5 sm:px-3.5"
+                    >
+                      <div className="relative size-10 shrink-0 overflow-hidden rounded-xl border border-black/[0.06] bg-white dark:border-white/[0.08] dark:bg-white/[0.04]">
+                        {item.thumb ? (
+                          <Image
+                            src={item.thumb}
+                            alt={item.productName}
+                            fill
+                            unoptimized
+                            sizes="40px"
+                            className="object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-muted-foreground/40">
+                            <ShoppingBag size={15} />
                           </div>
-                        </div>
+                        )}
+                      </div>
 
-                        {/* 商品数量器 */}
-                        <div className="flex shrink-0 items-center gap-1 bg-black/3 dark:bg-white/5 p-0.5 rounded-lg border border-black/5 dark:border-white/5">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12.5px] font-bold text-foreground" title={item.productName}>
+                          {item.productName}
+                        </p>
+                        {item.productNo ? (
+                          <p className="mt-0.5 truncate font-mono text-[10.5px] tabular-nums text-muted-foreground/75">
+                            {item.productNo}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="inline-flex h-8 items-center rounded-full border border-black/8 bg-white px-1 dark:border-white/10 dark:bg-[#0d121c]">
                           <button
                             type="button"
                             onClick={() => handleUpdateQuantity(item.id, -1)}
-                            className="flex h-6.5 w-6.5 items-center justify-center rounded-md font-bold text-foreground transition-all hover:bg-black/5 active:scale-90 dark:hover:bg-white/5"
+                            disabled={item.quantity <= 1}
+                            aria-label="减少数量"
+                            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/[0.05] hover:text-foreground disabled:opacity-30 dark:hover:bg-white/[0.08]"
                           >
-                            -
+                            <Minus size={11} />
                           </button>
                           <input
                             type="number"
                             min="1"
                             value={item.quantity}
                             onChange={(e) => handleQuantityInputChange(item.id, e.target.value)}
-                            className="w-9 border-0 bg-transparent text-center text-xs font-black focus:outline-none focus:ring-0 p-0 select-all"
+                            className="w-8 border-0 bg-transparent p-0 text-center font-mono text-xs font-bold tabular-nums text-foreground outline-none focus:ring-0 [&::-webkit-inner-spin-button]:appearance-none"
                           />
                           <button
                             type="button"
                             onClick={() => handleUpdateQuantity(item.id, 1)}
-                            className="flex h-6.5 w-6.5 items-center justify-center rounded-md font-bold text-foreground transition-all hover:bg-black/5 active:scale-90 dark:hover:bg-white/5"
+                            aria-label="增加数量"
+                            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/[0.05] hover:text-foreground dark:hover:bg-white/[0.08]"
                           >
-                            +
+                            <Plus size={11} />
                           </button>
                         </div>
 
-                        {/* 移除 */}
                         <button
                           type="button"
                           onClick={() => handleRemoveItem(item.id)}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-red-500/80 hover:bg-red-500/10 active:scale-90 transition-all duration-100"
+                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/12 hover:text-rose-600 dark:hover:text-rose-400"
                           title="移除商品"
+                          aria-label="移除商品"
                         >
-                          <Trash2 size={13.5} />
+                          <Trash2 size={14} />
                         </button>
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
 
+            {/* 订单备注 */}
+            <div className="space-y-1.5">
+              <label className={labelTextClass}>
+                <span>订单备注</span>
+              </label>
+              <textarea
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="填写买单明细、联系方式等说明（可选）..."
+                className="w-full resize-none rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 py-2.5 text-xs leading-relaxed text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-foreground/30 focus:bg-white dark:border-white/12 dark:bg-white/[0.04] dark:focus:border-white/25 dark:focus:bg-[#0d121c] sm:text-[13px]"
+              />
+            </div>
           </div>
         </form>
 
-        {/* 底部按钮栏：带高质骨架感的确认按钮 */}
-        <div className="flex shrink-0 flex-col gap-3.5 border-t border-black/8 px-6 py-5 dark:border-white/10">
-          <div className="flex items-center justify-between text-xs select-none">
-            <span className="text-muted-foreground/60">
-              提示：系统将自动一键核销并扣减该店铺商品的物理库存
-            </span>
-            {items.length > 0 && (
-              <span className="font-mono text-muted-foreground">
-                共 <span className="font-black text-foreground">{items.reduce((sum, item) => sum + item.quantity, 0)}</span> 件商品
-              </span>
+        {/* 固定底栏 */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          <div className="hidden font-mono text-[11px] tabular-nums text-muted-foreground sm:block">
+            {items.length > 0 ? (
+              <span>共 <strong className="font-bold text-foreground">{totalItemCount}</strong> 件 · 保存后自动扣减库存</span>
+            ) : (
+              <span>请先选择交易商品并填写金额</span>
             )}
           </div>
 
-          <div className="flex gap-3">
+          <div className="ml-auto flex w-full items-center justify-end gap-2 sm:w-auto">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="flex-1 inline-flex min-h-11 items-center justify-center rounded-xl border border-black/8 bg-white/80 text-sm font-black text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] transition-all hover:bg-white hover:border-black/12 active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-white/92 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:hover:border-white/18 dark:hover:bg-white/[0.09]"
+              className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground disabled:opacity-45 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] sm:flex-initial"
             >
               取消
             </button>
             <button
-              type="button"
-              onClick={handleSubmit}
+              type="submit"
+              form="create-offline-order-form"
               disabled={isSubmitting || items.length === 0 || !actualPaid}
               className={cn(
-                "flex-[2] inline-flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-black transition-all active:scale-95 duration-100",
-                items.length === 0 || !actualPaid
-                  ? "bg-foreground/5 text-muted-foreground/40 cursor-not-allowed dark:bg-white/5 dark:text-white/20"
-                  : "bg-foreground text-background shadow-md shadow-black/5 hover:opacity-90 dark:bg-white dark:text-black dark:shadow-white/5"
+                "inline-flex h-10 flex-[1.5] items-center justify-center gap-1.5 rounded-full px-6 text-xs font-black transition-opacity active:scale-[0.98] sm:flex-initial sm:px-7",
+                items.length === 0 || !actualPaid || isSubmitting
+                  ? "cursor-not-allowed bg-black/[0.06] text-muted-foreground/45 dark:bg-white/[0.08]"
+                  : "cursor-pointer bg-foreground text-background shadow-sm hover:opacity-90 dark:bg-white dark:text-black"
               )}
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 size={15} className="animate-spin" />
-                  正在核销并扣减库存...
+                  <Loader2 size={14} className="animate-spin" />
+                  <span>正在核销...</span>
                 </>
               ) : (
                 "确认录入"
@@ -570,6 +635,7 @@ export function CreateOfflineOrderModal({ shopOptions, onClose, onSuccess }: Cre
           singleSelect={false}
           loadAllOnOpen
           showPlatformSelector={false}
+          allowLibrarySwitch={false}
           showCategoryFilter
           showPrice={false}
           defaultViewMode="list"

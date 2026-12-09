@@ -2,23 +2,59 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import md5 from "blueimp-md5";
-import { Shield, Settings2, Loader2, User as UserIcon, Mail, Plus, Trash2, AlertCircle, NotebookPen, Search, Check, UserCheck, Ban, MonitorSmartphone, Smartphone, FolderLock, ShoppingBag, X, Crown, ShieldAlert, Users, Trophy, Eye, EyeOff } from "lucide-react";
+import {
+  AlertCircle,
+  Ban,
+  Check,
+  Crown,
+  Eye,
+  EyeOff,
+  FolderLock,
+  Loader2,
+  Mail,
+  MonitorSmartphone,
+  NotebookPen,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings2,
+  Shield,
+  ShieldAlert,
+  ShoppingBag,
+  Smartphone,
+  Trash2,
+  Trophy,
+  UserCheck,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { Switch } from "@/components/ui/Switch";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { DateRangePicker } from "@/components/ui/DateRangePicker";
 import { ActionBar } from "@/components/ui/ActionBar";
 import { UserOrdersModal } from "@/components/Admin/UserOrdersModal";
 import { ProfitLeaderboard } from "@/components/Admin/ProfitLeaderboard";
-import { createPortal } from "react-dom";
 import { useUser } from "@/hooks/useUser";
-import { hasAdminAccess, hasDirectPermission, canViewProfitLeaderboard, getEffectivePermissions, SessionUser, PAGE_PERMISSION_TREE, calculateMemberPermissionWeight } from "@/lib/permissions";
+import {
+  hasAdminAccess,
+  hasDirectPermission,
+  canViewProfitLeaderboard,
+  getEffectivePermissions,
+  SessionUser,
+  calculateMemberPermissionWeight,
+} from "@/lib/permissions";
 import { pinyinMatch } from "@/lib/pinyin";
-import { formatLocalDateTime } from "@/lib/dateUtils";
+import { formatLocalDate, formatLocalDateTime } from "@/lib/dateUtils";
+import { presetDashboardDateRange, type DashboardDateRange } from "@/lib/dashboardDateRange";
 import { cn } from "@/lib/utils";
 
-
+const SURFACE_CARD_CLASS =
+  "rounded-[28px] border border-black/8 bg-white/80 shadow-xs dark:border-white/10 dark:bg-white/[0.035]";
 
 interface RoleProfile {
   id: string;
@@ -65,6 +101,13 @@ interface WhitelistEntry {
   };
 }
 
+interface ProductLibraryOption {
+  id: string;
+  name: string;
+}
+
+type StatusFilter = "all" | "online" | "pending" | "disabled";
+
 export function parsePermissions(raw: unknown): Record<string, boolean> {
   if (!raw) return {};
   if (typeof raw === "string") {
@@ -95,14 +138,33 @@ export function getRegisteredTime(entry: WhitelistEntry): number {
   return Number.isNaN(time) ? 0 : time;
 }
 
-interface ProductLibraryOption {
-  id: string;
-  name: string;
-}
-
 function formatLastActiveAt(value?: string | null) {
   if (!value) return "暂无记录";
   return formatLocalDateTime(value);
+}
+
+function resolveRoleName(entry: WhitelistEntry): string | null {
+  if (entry.user?.role === "SUPER_ADMIN") return "超级管理员";
+  return (entry.user ? entry.user.roleProfile?.name : entry.roleProfile?.name) || null;
+}
+
+function useModalLifecycle(onClose: () => void) {
+  useEffect(() => {
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
 }
 
 function DeviceBadge({ deviceType, label }: { deviceType: string; label: string }) {
@@ -110,7 +172,7 @@ function DeviceBadge({ deviceType, label }: { deviceType: string; label: string 
   const Icon = isMobile ? Smartphone : MonitorSmartphone;
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/15 bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
       <Icon size={11} className="shrink-0" />
       <span className="truncate">{label}</span>
     </span>
@@ -125,7 +187,12 @@ function DevicePresence({
   compact?: boolean;
 }) {
   if (!devices?.length) {
-    return <span className="text-xs text-muted-foreground">离线</span>;
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground/75">
+        <span className="h-1.5 w-1.5 rounded-full bg-zinc-400/60 dark:bg-zinc-600" />
+        <span>离线</span>
+      </span>
+    );
   }
 
   if (compact && devices.length === 1) {
@@ -133,10 +200,11 @@ function DevicePresence({
     const Icon = isMobile ? Smartphone : MonitorSmartphone;
     return (
       <span
-        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-emerald-500/15 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
         title={devices[0].deviceLabel}
       >
-        <Icon size={14} />
+        <Icon size={12.5} className="shrink-0" />
+        <span>在线</span>
       </span>
     );
   }
@@ -146,7 +214,10 @@ function DevicePresence({
   }
 
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/15 bg-emerald-500/8 px-2.5 py-1">
+    <div
+      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1"
+      title={devices.map((d) => d.deviceLabel).join(" / ")}
+    >
       <div className="flex items-center -space-x-1">
         {devices.slice(0, 3).map((device, index) => {
           const isMobile = device.deviceType === "mobile" || device.deviceType === "tablet";
@@ -154,16 +225,15 @@ function DevicePresence({
           return (
             <span
               key={device.id}
-              className="flex h-5 w-5 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+              className="flex h-4.5 w-4.5 items-center justify-center rounded-full border border-emerald-500/25 bg-white text-emerald-700 dark:bg-[#111622] dark:text-emerald-300"
               style={{ zIndex: devices.length - index }}
-              title={device.deviceLabel}
             >
-              <Icon size={10} />
+              <Icon size={9.5} />
             </span>
           );
         })}
       </div>
-      <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
+      <span className="whitespace-nowrap font-mono text-[10.5px] font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
         {devices.length} 台在线
       </span>
     </div>
@@ -183,11 +253,13 @@ function RoleBadge({
 
   if (isSuperAdmin) {
     return (
-      <span className={cn(
-        "inline-flex items-center rounded-full font-black bg-orange-500/12 text-orange-600 dark:text-orange-400 border border-orange-500/30 shadow-xs whitespace-nowrap",
-        isSm ? "gap-1 px-2 py-0.5 text-[10px]" : "gap-1.5 px-3 py-1 text-[11px]"
-      )}>
-        <Crown size={isSm ? 10 : 12} className="text-orange-500 dark:text-orange-400 shrink-0" />
+      <span
+        className={cn(
+          "inline-flex items-center whitespace-nowrap rounded-full border border-amber-500/30 bg-amber-500/12 font-black text-amber-700 dark:text-amber-300",
+          isSm ? "gap-1 px-2 py-0.5 text-[10px]" : "gap-1.5 px-2.5 py-1 text-[11px]"
+        )}
+      >
+        <Crown size={isSm ? 10 : 11.5} className="shrink-0 text-amber-500 dark:text-amber-400" />
         超级管理员
       </span>
     );
@@ -195,22 +267,26 @@ function RoleBadge({
 
   if (roleName) {
     return (
-      <span className={cn(
-        "inline-flex items-center rounded-full font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 shadow-xs whitespace-nowrap",
-        isSm ? "gap-1 px-2 py-0.5 text-[10px]" : "gap-1.5 px-3 py-1 text-[11px]"
-      )}>
-        <Shield size={isSm ? 10 : 11} className="text-sky-600 dark:text-sky-400 shrink-0" />
+      <span
+        className={cn(
+          "inline-flex items-center whitespace-nowrap rounded-full border border-sky-500/20 bg-sky-500/10 font-bold text-sky-700 dark:text-sky-300",
+          isSm ? "gap-1 px-2 py-0.5 text-[10px]" : "gap-1.5 px-2.5 py-1 text-[11px]"
+        )}
+      >
+        <Shield size={isSm ? 10 : 11} className="shrink-0 text-sky-600 dark:text-sky-400" />
         {roleName}
       </span>
     );
   }
 
   return (
-    <span className={cn(
-      "inline-flex items-center gap-1 rounded-full font-semibold bg-zinc-100 text-zinc-500 dark:bg-white/5 dark:text-zinc-400 border border-dashed border-zinc-300 dark:border-zinc-700 whitespace-nowrap",
-      isSm ? "px-1.5 py-0.5 text-[9px]" : "px-2.5 py-0.5 text-[10px]"
-    )}>
-      <ShieldAlert size={isSm ? 9 : 10} className="shrink-0 text-amber-500/80" />
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-black/15 bg-black/[0.03] font-semibold text-muted-foreground dark:border-white/15 dark:bg-white/[0.04]",
+        isSm ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-0.5 text-[10.5px]"
+      )}
+    >
+      <ShieldAlert size={isSm ? 9.5 : 10.5} className="shrink-0 text-amber-500/80" />
       未分配角色
     </span>
   );
@@ -218,43 +294,62 @@ function RoleBadge({
 
 function MemberAvatar({
   isRegistered,
+  isOnline = false,
   email,
   name,
   size = "md",
 }: {
   isRegistered: boolean;
+  isOnline?: boolean;
   email: string;
   name?: string | null;
   size?: "md" | "lg";
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
   const isLg = size === "lg";
-  const avatarSize = isLg ? 40 : 36;
+  const avatarSize = isLg ? 42 : 38;
   const normalizedEmail = email.trim().toLowerCase();
+  const initialChar = Array.from((name || email || "成").trim())[0]?.toUpperCase() || "成";
 
   return (
-    <div
-      className={`relative overflow-hidden rounded-full flex items-center justify-center shrink-0 transition-all ${
-        isLg ? "h-10 w-10" : "h-9 w-9"
-      } ${
-        isRegistered
-          ? "bg-primary/10 text-primary shadow-2xs ring-1 ring-border/50 dark:ring-white/10"
-          : "bg-muted/40 border border-dashed border-muted-foreground/30 text-muted-foreground"
-      }`}
-    >
-      {isRegistered ? (
-        <>
-          <Image
-            src={`https://cravatar.cn/avatar/${md5(normalizedEmail)}?d=mp&s=${avatarSize * 2}`}
-            alt={`${name || email} 的头像`}
-            fill
-            sizes={`${avatarSize}px`}
-            className="object-cover"
-          />
-          <UserIcon size={isLg ? 18 : 16} className="opacity-0" />
-        </>
-      ) : (
-        <Mail size={isLg ? 16 : 14} />
-      )}
+    <div className="relative shrink-0">
+      <div
+        className={cn(
+          "relative flex items-center justify-center overflow-hidden rounded-full",
+          isLg ? "h-10.5 w-10.5" : "h-9.5 w-9.5",
+          isRegistered
+            ? "border border-black/8 bg-sky-500/12 font-bold text-sky-700 dark:border-white/12 dark:bg-sky-500/15 dark:text-sky-300"
+            : "border border-dashed border-black/15 bg-black/[0.03] text-muted-foreground dark:border-white/18 dark:bg-white/[0.04]"
+        )}
+      >
+        {isRegistered ? (
+          <>
+            <span className="text-xs font-black select-none" aria-hidden="true">
+              {initialChar}
+            </span>
+            {!imgFailed ? (
+              <Image
+                src={`https://cravatar.cn/avatar/${md5(normalizedEmail)}?d=mp&s=${avatarSize * 2}`}
+                alt={`${name || email} 的头像`}
+                fill
+                unoptimized
+                sizes={`${avatarSize}px`}
+                className="object-cover"
+                onError={() => setImgFailed(true)}
+              />
+            ) : null}
+          </>
+        ) : (
+          <Mail size={isLg ? 16 : 14.5} />
+        )}
+      </div>
+
+      {isRegistered && isOnline ? (
+        <span
+          title="当前在线"
+          className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#141a28]"
+        />
+      ) : null}
     </div>
   );
 }
@@ -277,17 +372,160 @@ function SelectionCircleButton({
       type="button"
       disabled={disabled}
       title={title}
+      aria-label={title || (checked ? "取消勾选" : "勾选")}
       onClick={disabled ? undefined : onClick}
-      className={`relative h-5 w-5 rounded-full border-2 transition-all duration-300 flex items-center justify-center ${
+      className={cn(
+        "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
         disabled
-          ? "cursor-not-allowed bg-zinc-100 dark:bg-zinc-800/80 border-zinc-300 dark:border-zinc-700 opacity-60 shadow-none"
+          ? "cursor-not-allowed border-black/10 bg-black/[0.03] opacity-45 dark:border-white/10 dark:bg-white/[0.04]"
           : checked
-          ? "bg-foreground border-foreground text-background dark:text-black scale-110 shadow-lg shadow-black/10 cursor-pointer"
-          : "bg-white dark:bg-white/5 border-gray-300 dark:border-white/20 hover:border-gray-400 dark:hover:border-foreground/50 shadow-sm cursor-pointer"
-      } ${className}`}
+            ? "cursor-pointer border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+            : "cursor-pointer border-black/22 bg-white hover:border-foreground/60 dark:border-white/25 dark:bg-white/[0.04] dark:hover:border-white/65",
+        className
+      )}
     >
-      {checked ? <Check size={12} strokeWidth={4} /> : null}
+      {checked ? <Check size={11} strokeWidth={3.5} /> : null}
     </button>
+  );
+}
+
+function InviteMemberModal({
+  roles,
+  defaultRoleId,
+  onClose,
+  onSubmit,
+  isInviting,
+}: {
+  roles: RoleProfile[];
+  defaultRoleId: string;
+  onClose: () => void;
+  onSubmit: (payload: { email: string; roleProfileId: string; remark: string }) => Promise<boolean>;
+  isInviting: boolean;
+}) {
+  const [email, setEmail] = useState("");
+  const [roleProfileId, setRoleProfileId] = useState(defaultRoleId);
+  const [remark, setRemark] = useState("");
+
+  useModalLifecycle(onClose);
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = await onSubmit({ email: email.trim(), roleProfileId, remark: remark.trim() });
+    if (ok) {
+      onClose();
+    }
+  };
+
+  return createPortal(
+    <>
+      <div className="fixed inset-0 z-110000 bg-black/55 animate-modal-overlay" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="邀请新成员"
+        className="fixed left-1/2 top-1/2 z-110001 flex max-h-[min(90dvh,640px)] w-[calc(100%-24px)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+              <UserPlus size={17} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-base font-black tracking-tight text-foreground sm:text-lg">
+                邀请新成员
+              </h3>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                添加至准入白名单并指定初始角色
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭弹窗"
+            className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <form id="invite-member-form" onSubmit={handleFormSubmit} className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+          <div className="space-y-1.5">
+            <label className="text-[11.5px] font-bold text-muted-foreground">
+              受邀邮箱 <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="email"
+              autoFocus
+              required
+              placeholder="name@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-10.5 w-full rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 text-sm font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-foreground/30 focus:bg-white dark:border-white/12 dark:bg-white/[0.04] dark:focus:border-white/25 dark:focus:bg-[#0d121c]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[11.5px] font-bold text-muted-foreground">
+              初始角色 <span className="text-rose-500">*</span>
+            </label>
+            <CustomSelect
+              value={roleProfileId}
+              onChange={setRoleProfileId}
+              options={roles.map((r) => ({ value: r.id, label: r.name }))}
+              placeholder="选择初始角色..."
+              searchable={false}
+              className="h-10.5 w-full"
+              triggerClassName="h-full w-full rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 text-xs font-bold shadow-none dark:border-white/12 dark:bg-white/[0.04]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-[11.5px] font-bold text-muted-foreground">成员备注</label>
+              <span className="font-mono text-[10.5px] tabular-nums text-muted-foreground/75">
+                {remark.length}/60
+              </span>
+            </div>
+            <input
+              type="text"
+              placeholder="填写昵称、门店或协作说明（可选）"
+              value={remark}
+              onChange={(e) => setRemark(e.target.value)}
+              maxLength={60}
+              className="h-10.5 w-full rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-foreground/30 focus:bg-white dark:border-white/12 dark:bg-white/[0.04] dark:focus:border-white/25 dark:focus:bg-[#0d121c]"
+            />
+          </div>
+
+          <div className="flex items-start gap-2 rounded-2xl border border-black/[0.06] bg-black/[0.02] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-muted-foreground dark:border-white/[0.07] dark:bg-white/[0.03]">
+            <AlertCircle size={14} className="mt-0.5 shrink-0 text-sky-600 dark:text-sky-400" />
+            <span>
+              仅受邀并分配角色的邮箱可完成注册；如需新增权限组合，可在「角色管理」中自定义模板。
+            </span>
+          </div>
+        </form>
+
+        <div className="flex items-center justify-end gap-2 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+          >
+            取消
+          </button>
+          <button
+            type="submit"
+            form="invite-member-form"
+            disabled={isInviting || !email.trim() || !roleProfileId}
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-6 text-xs font-black text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-white dark:text-black"
+          >
+            {isInviting ? <Loader2 className="animate-spin" size={14} /> : <Plus size={14} />}
+            <span>发送邀请</span>
+          </button>
+        </div>
+      </div>
+    </>,
+    document.body
   );
 }
 
@@ -306,183 +544,358 @@ function RemarkModal({
 }) {
   const [remark, setRemark] = useState(initialRemark || "");
 
-  useEffect(() => {
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = "unset";
-    };
-  }, []);
+  useModalLifecycle(onClose);
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-in fade-in duration-200">
-      <div className="relative mb-10 w-full max-w-lg overflow-hidden rounded-[26px] sm:mb-0 sm:rounded-[32px] border border-border/80 dark:border-white/10 bg-white dark:bg-zinc-900 shadow-2xl flex flex-col animate-in zoom-in-95 duration-200">
-        <div className="relative px-6 py-5 border-b border-border/60 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 shadow-2xs shrink-0">
-              <NotebookPen size={18} />
-            </div>
+    <>
+      <div className="fixed inset-0 z-110000 bg-black/55 animate-modal-overlay" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="编辑成员备注"
+        className="fixed left-1/2 top-1/2 z-110001 flex w-[calc(100%-24px)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400">
+              <NotebookPen size={17} />
+            </span>
             <div className="min-w-0">
-              <h3 className="text-lg sm:text-xl font-black text-foreground tracking-tight">成员备注</h3>
-              <p className="text-xs text-muted-foreground mt-0.5 truncate">{email}</p>
+              <h3 className="text-base font-black tracking-tight text-foreground sm:text-lg">
+                成员备注
+              </h3>
+              <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{email}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all hover:scale-105 active:scale-95 shrink-0"
+            aria-label="关闭弹窗"
+            className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
           >
-            <X size={17} />
+            <X size={16} />
           </button>
         </div>
 
-        <div className="relative p-6">
+        <div className="p-5 sm:p-6">
           <textarea
             value={remark}
+            autoFocus
             onChange={(e) => setRemark(e.target.value)}
             placeholder="写点方便识别的备注，比如客户昵称、团队名或来源渠道"
             rows={4}
             maxLength={60}
-            className="w-full rounded-2xl border border-border/80 bg-zinc-50 dark:bg-white/[0.03] px-4 py-3 text-sm outline-none transition-all focus:border-primary/40 focus:ring-2 focus:ring-primary/20 resize-none shadow-2xs"
+            className="w-full resize-none rounded-2xl border border-black/10 bg-black/[0.02] px-4 py-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-foreground/30 focus:bg-white dark:border-white/12 dark:bg-white/[0.04] dark:focus:border-white/25 dark:focus:bg-[#0d121c]"
           />
-          <div className="mt-2 text-right text-[11px] text-muted-foreground font-mono">{remark.length}/60</div>
+          <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>清空并保存可移除备注</span>
+            <span className="font-mono tabular-nums">{remark.length}/60</span>
+          </div>
         </div>
 
-        <div className="relative px-6 py-4 border-t border-border/60 flex justify-end gap-3">
+        <div className="flex items-center justify-end gap-2 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
           <button
+            type="button"
             onClick={onClose}
-            className="px-6 py-2.5 rounded-full bg-zinc-100 dark:bg-white/5 hover:bg-zinc-200/80 dark:hover:bg-white/10 text-foreground transition-all text-sm font-bold active:scale-95"
+            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
           >
             取消
           </button>
           <button
+            type="button"
             disabled={isSaving}
             onClick={() => onSave(remark)}
-            className="px-7 sm:px-8 py-2.5 rounded-full bg-primary text-primary-foreground font-black shadow-lg shadow-primary/25 hover:shadow-primary/35 hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-50 text-sm"
+            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full bg-foreground px-6 text-xs font-black text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-white dark:text-black"
           >
-            {isSaving ? <Loader2 className="animate-spin" size={18} /> : "保存备注"}
+            {isSaving ? <Loader2 className="animate-spin" size={15} /> : "保存备注"}
           </button>
         </div>
       </div>
-    </div>,
+    </>,
     document.body
   );
 }
 
-function RoleAssignmentModal({ 
-  roles, 
-  currentRoleId, 
-  onClose, 
-  onSave, 
-  isSaving 
+function RoleAssignmentModal({
+  title = "设置成员角色",
+  subtitle = "选择一个角色模板以更新访问权限集",
+  roles,
+  currentRoleId,
+  onClose,
+  onSave,
+  isSaving,
 }: {
-    roles: RoleProfile[];
-    currentRoleId: string | null;
-    onClose: () => void;
-    onSave: (roleId: string) => void;
-    isSaving: boolean;
+  title?: string;
+  subtitle?: string;
+  roles: RoleProfile[];
+  currentRoleId: string | null;
+  onClose: () => void;
+  onSave: (roleId: string) => void;
+  isSaving: boolean;
 }) {
-    const [selectedId, setSelectedId] = useState(currentRoleId || "");
+  const [selectedId, setSelectedId] = useState(currentRoleId || "");
 
-    useEffect(() => {
-        document.body.style.overflow = "hidden";
-        return () => {
-            document.body.style.overflow = "unset";
-        };
-    }, []);
+  useModalLifecycle(onClose);
 
-    return createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-in fade-in duration-200">
-            <div className="relative mb-10 w-full max-w-lg overflow-hidden rounded-[26px] sm:mb-0 sm:rounded-[32px] border border-border/80 dark:border-white/10 bg-white dark:bg-zinc-900 shadow-2xl flex flex-col animate-in zoom-in-95 duration-200 max-h-[calc(100dvh-5rem)] sm:max-h-safe-modal">
-                <div className="relative px-6 py-5 border-b border-border/60 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary shadow-2xs shrink-0">
-                            <Shield size={18} />
-                        </div>
-                        <div>
-                            <h3 className="text-lg sm:text-xl font-black text-foreground tracking-tight">设置成员角色</h3>
-                            <p className="text-xs text-muted-foreground mt-0.5">请选择一个角色以更新该成员的访问权限集</p>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all hover:scale-105 active:scale-95 shrink-0"
-                    >
-                        <X size={17} />
-                    </button>
-                </div>
-
-                <div className="relative p-6 space-y-3 overflow-y-auto custom-scrollbar">
-                    {roles.length > 0 ? roles.map(role => {
-                        const isSelected = selectedId === role.id;
-                        return (
-                            <button
-                                key={role.id}
-                                type="button"
-                                onClick={() => setSelectedId(role.id)}
-                                className={`relative w-full overflow-hidden p-4 rounded-2xl border transition-all text-left flex items-start justify-between gap-3 group ${
-                                    isSelected 
-                                    ? "bg-primary/8 dark:bg-primary/12 border-primary/35 shadow-sm shadow-primary/10" 
-                                    : "bg-zinc-50/80 dark:bg-white/[0.03] border-border/70 dark:border-white/10 hover:bg-zinc-100/90 dark:hover:bg-white/[0.06] hover:border-primary/25"
-                                }`}
-                            >
-                                <div className="min-w-0 flex-1">
-                                    <div className="font-black text-sm text-foreground flex items-center gap-2 flex-wrap">
-                                        {role.name}
-                                        {role.isSystem && (
-                                            <span className="text-[10px] bg-zinc-200/80 text-zinc-700 dark:bg-white/10 dark:text-white/80 px-2 py-0.5 rounded-full font-bold">
-                                                系统
-                                            </span>
-                                        )}
-                                    </div>
-                                    <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">{role.description || "无具体权限描述"}</p>
-                                </div>
-                                <div className={`mt-0.5 w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-all duration-200 ${
-                                    isSelected 
-                                    ? "bg-primary border-primary text-primary-foreground shadow-sm shadow-primary/25 scale-105" 
-                                    : "border-zinc-300 dark:border-white/20 bg-white dark:bg-zinc-800 group-hover:border-primary/40"
-                                }`}>
-                                    {isSelected ? <Check size={11} strokeWidth={4} /> : null}
-                                </div>
-                            </button>
-                        );
-                    }) : (
-                        <div className="rounded-2xl border border-dashed border-border/80 px-4 py-10 text-center bg-muted/10">
-                            <p className="text-sm font-bold text-muted-foreground">当前没有可分配的角色</p>
-                            <p className="text-xs text-muted-foreground/70 mt-1">请先到角色管理中创建或启用角色模板。</p>
-                        </div>
-                    )}
-                </div>
-
-                <div className="relative px-6 py-4 border-t border-border/60 flex justify-end gap-3">
-                    <button 
-                        onClick={onClose} 
-                        className="px-6 py-2.5 rounded-full bg-zinc-100 dark:bg-white/5 hover:bg-zinc-200/80 dark:hover:bg-white/10 text-foreground transition-all text-sm font-bold active:scale-95"
-                    >
-                        取消
-                    </button>
-                    <button 
-                        disabled={isSaving || !selectedId}
-                        onClick={() => onSave(selectedId)}
-                        className={`px-7 sm:px-8 py-2.5 rounded-full font-black text-sm transition-all ${
-                            selectedId && !isSaving
-                                ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25 hover:shadow-primary/35 hover:-translate-y-0.5 active:translate-y-0"
-                                : "bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed shadow-none"
-                        }`}
-                    >
-                        {isSaving ? <Loader2 className="animate-spin" size={18} /> : "确认角色设置"}
-                    </button>
-                </div>
+  return createPortal(
+    <>
+      <div className="fixed inset-0 z-110000 bg-black/55 animate-modal-overlay" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="fixed left-1/2 top-1/2 z-110001 flex max-h-[min(86dvh,640px)] w-[calc(100%-24px)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+              <Shield size={17} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="truncate text-base font-black tracking-tight text-foreground sm:text-lg">
+                {title}
+              </h3>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle}</p>
             </div>
-        </div>,
-        document.body
-    );
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭弹窗"
+            className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-2.5 overflow-y-auto px-5 py-4 sm:px-6">
+          {roles.length > 0 ? (
+            roles.map((role) => {
+              const isSelected = selectedId === role.id;
+              return (
+                <button
+                  key={role.id}
+                  type="button"
+                  onClick={() => setSelectedId(role.id)}
+                  className={cn(
+                    "flex w-full cursor-pointer items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition-colors",
+                    isSelected
+                      ? "border-foreground bg-black/[0.03] ring-1 ring-inset ring-foreground/20 dark:border-white/85 dark:bg-white/[0.07] dark:ring-white/25"
+                      : "border-black/[0.07] bg-black/[0.015] hover:border-black/20 dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/20"
+                  )}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-black text-foreground">
+                      <span>{role.name}</span>
+                      {role.isSystem ? (
+                        <span className="rounded-full bg-black/[0.06] px-2 py-0.5 text-[10px] font-bold text-muted-foreground dark:bg-white/[0.09] dark:text-zinc-300">
+                          系统模板
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {role.description || "无具体权限描述"}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                      isSelected
+                        ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                        : "border-black/20 bg-white dark:border-white/25 dark:bg-white/[0.04]"
+                    )}
+                  >
+                    {isSelected ? <Check size={11} strokeWidth={3.5} /> : null}
+                  </span>
+                </button>
+              );
+            })
+          ) : (
+            <div className="rounded-2xl border border-dashed border-black/12 bg-black/[0.015] px-4 py-10 text-center dark:border-white/12 dark:bg-white/[0.02]">
+              <p className="text-sm font-bold text-foreground/80">当前没有可分配的角色</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                请先到「角色管理」中创建或启用角色模板。
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-end gap-2 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            disabled={isSaving || !selectedId}
+            onClick={() => onSave(selectedId)}
+            className={cn(
+              "inline-flex h-10 items-center justify-center rounded-full px-6 text-xs font-black transition-opacity",
+              selectedId && !isSaving
+                ? "cursor-pointer bg-foreground text-background hover:opacity-90 dark:bg-white dark:text-black"
+                : "cursor-not-allowed bg-black/[0.06] text-muted-foreground/45 dark:bg-white/[0.08]"
+            )}
+          >
+            {isSaving ? <Loader2 className="animate-spin" size={15} /> : "确认分配"}
+          </button>
+        </div>
+      </div>
+    </>,
+    document.body
+  );
+}
+
+function LibraryAuthModal({
+  memberLabel,
+  libraries,
+  selectedLibraryIds,
+  onChangeSelected,
+  onClose,
+  onSave,
+  isSaving,
+}: {
+  memberLabel: string;
+  libraries: ProductLibraryOption[];
+  selectedLibraryIds: string[];
+  onChangeSelected: (next: string[]) => void;
+  onClose: () => void;
+  onSave: () => void;
+  isSaving: boolean;
+}) {
+  useModalLifecycle(onClose);
+
+  const allSelected =
+    libraries.length > 0 && libraries.every((lib) => selectedLibraryIds.includes(lib.id));
+
+  const toggleOne = (id: string) => {
+    if (selectedLibraryIds.includes(id)) {
+      onChangeSelected(selectedLibraryIds.filter((item) => item !== id));
+    } else {
+      onChangeSelected([...selectedLibraryIds, id]);
+    }
+  };
+
+  return createPortal(
+    <>
+      <div className="fixed inset-0 z-110000 bg-black/55 animate-modal-overlay" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="商品库访问授权"
+        className="fixed left-1/2 top-1/2 z-110001 flex max-h-[min(86dvh,600px)] w-[calc(100%-24px)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-400">
+              <FolderLock size={17} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="truncate text-base font-black tracking-tight text-foreground sm:text-lg">
+                商品库访问授权
+              </h3>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{memberLabel}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭弹窗"
+            className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4 sm:px-6">
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>勾选该成员可访问的商品模板库</span>
+            {libraries.length > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeSelected(allSelected ? [] : libraries.map((lib) => lib.id))
+                }
+                className="shrink-0 cursor-pointer font-bold text-foreground/80 transition-colors hover:text-foreground"
+              >
+                {allSelected ? "清空" : "全选"}
+              </button>
+            ) : null}
+          </div>
+
+          {libraries.length > 0 ? (
+            <div className="space-y-2">
+              {libraries.map((lib) => {
+                const isChecked = selectedLibraryIds.includes(lib.id);
+                return (
+                  <button
+                    key={lib.id}
+                    type="button"
+                    onClick={() => toggleOne(lib.id)}
+                    className={cn(
+                      "flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left text-sm transition-colors",
+                      isChecked
+                        ? "border-teal-500/45 bg-teal-500/[0.07] text-foreground dark:border-teal-400/45 dark:bg-teal-500/12"
+                        : "border-black/[0.07] bg-black/[0.015] text-muted-foreground hover:border-black/18 hover:text-foreground dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-white/20"
+                    )}
+                  >
+                    <span className="truncate font-bold">{lib.name}</span>
+                    <span
+                      className={cn(
+                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                        isChecked
+                          ? "border-teal-600 bg-teal-600 text-white dark:border-teal-400 dark:bg-teal-400 dark:text-black"
+                          : "border-black/20 bg-white dark:border-white/25 dark:bg-white/[0.04]"
+                      )}
+                    >
+                      {isChecked ? <Check size={11} strokeWidth={3.5} /> : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-black/12 px-4 py-8 text-center text-xs text-muted-foreground dark:border-white/12">
+              暂无可授权的商品模板库
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+          <span className="font-mono text-xs font-semibold tabular-nums text-muted-foreground">
+            已授权 {selectedLibraryIds.length} 个
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={onSave}
+              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full bg-foreground px-6 text-xs font-black text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-white dark:text-black"
+            >
+              {isSaving ? <Loader2 className="animate-spin" size={15} /> : "保存授权"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </>,
+    document.body
+  );
 }
 
 export function UserManager() {
   const { showToast } = useToast();
   const { user } = useUser();
   const sessionUser = user as SessionUser | null;
+
   const canReadMembers = hasAdminAccess(sessionUser, "members:read");
   const canManageMembers = hasAdminAccess(sessionUser, "members:manage");
   const canManageMemberStatus = hasAdminAccess(sessionUser, "members:status");
@@ -490,32 +903,52 @@ export function UserManager() {
   const canViewLeaderboard = canViewProfitLeaderboard(sessionUser);
   const canManageMemberLibraries = hasAdminAccess(sessionUser, "members:libraries");
   const canManageWhitelist = hasDirectPermission(sessionUser, "whitelist:manage");
-  const canViewEntries = canReadMembers || canManageWhitelist || canManageMembers || canManageMemberStatus || canViewMemberOrders || canManageMemberLibraries;
+  const canViewEntries =
+    canReadMembers ||
+    canManageWhitelist ||
+    canManageMembers ||
+    canManageMemberStatus ||
+    canViewMemberOrders ||
+    canManageMemberLibraries;
+
   const [entries, setEntries] = useState<WhitelistEntry[]>([]);
   const [roles, setRoles] = useState<RoleProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedEmails, setSelectedEmails] = useState<string[]>([]);
   const [activeSection, setActiveSection] = useState<"members" | "leaderboard">("members");
   const showLeaderboard = canViewLeaderboard && activeSection === "leaderboard";
-  
-  // Invite State
-  const [newEmail, setNewEmail] = useState("");
-  const [targetRoleId, setTargetRoleId] = useState("");
-  const [newRemark, setNewRemark] = useState("");
+  const todayDateKey = formatLocalDate(new Date());
+  const [leaderboardDateRange, setLeaderboardDateRange] = useState<DashboardDateRange>(() =>
+    presetDashboardDateRange("today", formatLocalDate(new Date()))
+  );
+  const [leaderboardRefreshToken, setLeaderboardRefreshToken] = useState(0);
+  const [isLeaderboardPending, setIsLeaderboardPending] = useState(false);
+  const resolvedLeaderboardRange =
+    leaderboardDateRange.rangePreset === "custom"
+      ? leaderboardDateRange
+      : presetDashboardDateRange(leaderboardDateRange.rangePreset, todayDateKey);
+
+  // 邀请与删除
+  const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [isInviting, setIsInviting] = useState(false);
   const [deleteEmail, setDeleteEmail] = useState<string | null>(null);
 
-  // Role Edit State
+  // 编辑角色 / 备注 / 商品库 / 筛选
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [currentRoleId, setCurrentRoleId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [editingRemarkEntry, setEditingRemarkEntry] = useState<WhitelistEntry | null>(null);
   const [isSavingRemark, setIsSavingRemark] = useState(false);
+
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [roleFilter, setRoleFilter] = useState<string>("all");
+
   const [isBatchRunning, setIsBatchRunning] = useState(false);
   const [isBatchRoleOpen, setIsBatchRoleOpen] = useState(false);
 
-  // 查看成员订单数据状态
+  // 查看成员订单数据
   const [viewOrdersUser, setViewOrdersUser] = useState<{
     id: string;
     name: string;
@@ -523,45 +956,107 @@ export function UserManager() {
     roleName?: string;
   } | null>(null);
 
-  // 新增：商品库授权状态
+  // 商品库授权状态
+  const [authLibraryUserId, setAuthLibraryUserId] = useState<string | null>(null);
+  const [selectedLibraryIds, setSelectedLibraryIds] = useState<string[]>([]);
+  const [allLibraries, setAllLibraries] = useState<ProductLibraryOption[]>([]);
+
+  // 麦芽田 Cookie 检测状态
   const [cookieStatuses, setCookieStatuses] = useState<Record<string, string>>({});
-  const cookieLabel = (id: string) => ({ valid: "可用", partial: "部分账号不可用", invalid: "Cookie 不可用，请更新或重试", missing: "未配置", checking: "检测中", error: "检测失败，请重试" }[cookieStatuses[id]] || "未检测");
-  const cookieShortLabel = (id: string) => ({ valid: "可用", partial: "部分异常", invalid: "不可用", missing: "未配置", checking: "检测中", error: "失败" }[cookieStatuses[id]] || "未检测");
-  const isMaiyatianConfigured = (user?: WhitelistEntry["user"]) => {
-    return Boolean(user?.hasMaiyatianCookie && user.canViewData !== false);
+
+  const cookieLabel = (id: string) =>
+    ({
+      valid: "可用",
+      partial: "部分账号不可用",
+      invalid: "Cookie 不可用，请更新或重试",
+      missing: "未配置",
+      checking: "检测中",
+      error: "检测失败，请重试",
+    })[cookieStatuses[id]] || "未检测";
+
+  const cookieShortLabel = (id: string) =>
+    ({
+      valid: "可用",
+      partial: "部分异常",
+      invalid: "不可用",
+      missing: "未配置",
+      checking: "检测中",
+      error: "失败",
+    })[cookieStatuses[id]] || "未检测";
+
+  const isMaiyatianConfigured = (member?: WhitelistEntry["user"]) => {
+    return Boolean(member?.hasMaiyatianCookie && member.canViewData !== false);
   };
-  const cookieTone = (id: string) => cookieStatuses[id] === "valid"
-    ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
-    : cookieStatuses[id] === "invalid" ? "text-red-500 bg-red-500/10"
-    : cookieStatuses[id] === "partial" || cookieStatuses[id] === "error" ? "text-amber-500 bg-amber-500/10"
-    : "text-muted-foreground bg-muted/20";
+
+  const cookieTone = (id: string) =>
+    cookieStatuses[id] === "valid"
+      ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/12"
+      : cookieStatuses[id] === "invalid"
+        ? "text-rose-600 dark:text-rose-400 bg-rose-500/12"
+        : cookieStatuses[id] === "partial" || cookieStatuses[id] === "error"
+          ? "text-amber-600 dark:text-amber-400 bg-amber-500/12"
+          : "text-muted-foreground bg-black/[0.04] dark:bg-white/[0.06]";
+
+  const cookieDotTone = (id: string) =>
+    cookieStatuses[id] === "valid"
+      ? "bg-emerald-500"
+      : cookieStatuses[id] === "invalid"
+        ? "bg-rose-500"
+        : cookieStatuses[id] === "partial" || cookieStatuses[id] === "error"
+          ? "bg-amber-500"
+          : "bg-zinc-400";
+
   useEffect(() => {
     if (!canViewMemberOrders || !entries.length) return;
     const controller = new AbortController();
-    const ids = [...new Set(entries.flatMap((entry) => entry.user && entry.user.canViewData !== false ? [entry.user.id] : []))];
-    const versions = new Map(entries.flatMap((entry) => entry.user
-      ? [[entry.user.id, entry.user.maiyatianCookieVersion] as const] : []));
+    const ids = [
+      ...new Set(
+        entries.flatMap((entry) =>
+          entry.user && entry.user.canViewData !== false ? [entry.user.id] : []
+        )
+      ),
+    ];
+    const versions = new Map(
+      entries.flatMap((entry) =>
+        entry.user ? [[entry.user.id, entry.user.maiyatianCookieVersion] as const] : []
+      )
+    );
     const dayMs = 24 * 60 * 60 * 1000;
     const cache = new Map<string, { status: string; checkedAt: number }>();
+
     for (const id of ids) {
       try {
         const value = JSON.parse(localStorage.getItem(`member-cookie-status:${id}`) || "null");
-        if (value && versions.get(id) && value.version === versions.get(id)
-          && ["valid", "partial", "invalid", "missing", "error"].includes(value.status)
-          && Number.isFinite(value.checkedAt) && value.checkedAt <= Date.now()) {
+        if (
+          value &&
+          versions.get(id) &&
+          value.version === versions.get(id) &&
+          ["valid", "partial", "invalid", "missing", "error"].includes(value.status) &&
+          Number.isFinite(value.checkedAt) &&
+          value.checkedAt <= Date.now()
+        ) {
           cache.set(id, value);
         }
-      } catch { /* Storage may be unavailable. Keep an in-memory cache. */ }
+      } catch {
+        /* 存储不可用时仅使用内存缓存 */
+      }
     }
+
     const saveStatus = (id: string, status: string) => {
       if (controller.signal.aborted) return;
       const value = { status, checkedAt: Date.now(), version: versions.get(id) };
       cache.set(id, value);
-      try { localStorage.setItem(`member-cookie-status:${id}`, JSON.stringify(value)); } catch { /* Use the in-memory result. */ }
+      try {
+        localStorage.setItem(`member-cookie-status:${id}`, JSON.stringify(value));
+      } catch {
+        /* 仅使用内存结果 */
+      }
       setCookieStatuses((prev) => ({ ...prev, [id]: status }));
     };
+
     let timer: ReturnType<typeof setTimeout> | undefined;
     let running = false;
+
     const checkAll = async () => {
       if (running || controller.signal.aborted || document.hidden) return;
       running = true;
@@ -578,7 +1073,8 @@ export function UserManager() {
           setCookieStatuses((prev) => ({ ...prev, [id]: "checking" }));
           try {
             const res = await fetch(`/api/admin/users/${id}/cookie-status`, {
-              cache: "no-store", signal: controller.signal,
+              cache: "no-store",
+              signal: controller.signal,
             });
             if (!res.ok) throw new Error("Cookie status check failed");
             const data = await res.json();
@@ -591,13 +1087,22 @@ export function UserManager() {
       await Promise.all(Array.from({ length: Math.min(3, ids.length) }, worker));
       running = false;
       if (!controller.signal.aborted) {
-        const nextCheckIn = Math.min(dayMs, ...ids.map((id) => Math.max(1000, (cache.get(id)?.checkedAt || Date.now()) + dayMs - Date.now())));
+        const nextCheckIn = Math.min(
+          dayMs,
+          ...ids.map((id) =>
+            Math.max(1000, (cache.get(id)?.checkedAt || Date.now()) + dayMs - Date.now())
+          )
+        );
         timer = setTimeout(() => void checkAll(), nextCheckIn);
       }
     };
-    const onVisible = () => { if (!document.hidden) void checkAll(); };
+
+    const onVisible = () => {
+      if (!document.hidden) void checkAll();
+    };
     document.addEventListener("visibilitychange", onVisible);
     void checkAll();
+
     return () => {
       controller.abort();
       clearTimeout(timer);
@@ -605,15 +1110,11 @@ export function UserManager() {
     };
   }, [canViewMemberOrders, entries]);
 
-  const [authLibraryUserId, setAuthLibraryUserId] = useState<string | null>(null);
-  const [selectedLibraryIds, setSelectedLibraryIds] = useState<string[]>([]);
-  const [allLibraries, setAllLibraries] = useState<ProductLibraryOption[]>([]);
-
   useEffect(() => {
     if (authLibraryUserId) {
       fetch("/api/product-libraries")
-        .then(r => r.ok ? r.json() : [])
-        .then(data => {
+        .then((r) => (r.ok ? r.json() : []))
+        .then((data) => {
           if (Array.isArray(data)) {
             setAllLibraries(data);
           }
@@ -622,32 +1123,134 @@ export function UserManager() {
     }
   }, [authLibraryUserId]);
 
+  const memberStats = useMemo(() => {
+    let activeCount = 0;
+    let pendingCount = 0;
+    let disabledCount = 0;
+    let onlineCount = 0;
+    let onlineDeviceCount = 0;
+    let cookieConfiguredCount = 0;
+    let cookieValidCount = 0;
+    let cookieAlertCount = 0;
+    let assignedRoleCount = 0;
+
+    for (const entry of entries) {
+      const roleName = resolveRoleName(entry);
+      if (roleName) assignedRoleCount += 1;
+
+      if (!entry.user) {
+        pendingCount += 1;
+        continue;
+      }
+
+      if (entry.user.status === "DISABLED") {
+        disabledCount += 1;
+      } else {
+        activeCount += 1;
+      }
+
+      const sessions = entry.user.deviceSessions?.length || 0;
+      if (sessions > 0) {
+        onlineCount += 1;
+        onlineDeviceCount += sessions;
+      }
+
+      if (entry.user.hasMaiyatianCookie && entry.user.canViewData !== false) {
+        cookieConfiguredCount += 1;
+        const st = cookieStatuses[entry.user.id];
+        if (st === "valid") cookieValidCount += 1;
+        else if (st === "invalid" || st === "partial" || st === "error") cookieAlertCount += 1;
+      }
+    }
+
+    const total = entries.length;
+    const activationRate = total > 0 ? Math.round((activeCount / total) * 100) : 0;
+
+    return {
+      total,
+      activeCount,
+      pendingCount,
+      disabledCount,
+      onlineCount,
+      onlineDeviceCount,
+      cookieConfiguredCount,
+      cookieValidCount,
+      cookieAlertCount,
+      assignedRoleCount,
+      activationRate,
+    };
+  }, [cookieStatuses, entries]);
+
+  const roleFilterOptions = useMemo(() => {
+    const names = new Set<string>();
+    let hasSuperAdmin = false;
+    let hasUnassigned = false;
+
+    for (const entry of entries) {
+      if (entry.user?.role === "SUPER_ADMIN") {
+        hasSuperAdmin = true;
+      } else {
+        const roleName = resolveRoleName(entry);
+        if (roleName) names.add(roleName);
+        else hasUnassigned = true;
+      }
+    }
+
+    return [
+      { value: "all", label: "全部角色" },
+      ...(hasSuperAdmin ? [{ value: "__SUPER_ADMIN__", label: "超级管理员" }] : []),
+      ...Array.from(names)
+        .sort((a, b) => a.localeCompare(b, "zh-CN"))
+        .map((name) => ({ value: name, label: name })),
+      ...(hasUnassigned ? [{ value: "__UNASSIGNED__", label: "未分配角色" }] : []),
+    ];
+  }, [entries]);
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() || statusFilter !== "all" || roleFilter !== "all"
+  );
+
   const filteredEntries = useMemo(() => {
     let result = entries;
+
+    if (statusFilter === "online") {
+      result = result.filter((entry) => Boolean(entry.user?.deviceSessions?.length));
+    } else if (statusFilter === "pending") {
+      result = result.filter((entry) => !entry.user);
+    } else if (statusFilter === "disabled") {
+      result = result.filter((entry) => entry.user?.status === "DISABLED");
+    }
+
+    if (roleFilter !== "all") {
+      result = result.filter((entry) => {
+        if (roleFilter === "__SUPER_ADMIN__") return entry.user?.role === "SUPER_ADMIN";
+        if (roleFilter === "__UNASSIGNED__") return entry.user?.role !== "SUPER_ADMIN" && !resolveRoleName(entry);
+        return entry.user?.role !== "SUPER_ADMIN" && resolveRoleName(entry) === roleFilter;
+      });
+    }
+
     const keyword = searchQuery.trim();
     if (keyword) {
       const normalizedKeyword = keyword.toLowerCase();
       result = result.filter((entry) => {
         return (
           entry.email.toLowerCase().includes(normalizedKeyword) ||
-          pinyinMatch(entry.remark || "", keyword)
+          pinyinMatch(entry.remark || "", keyword) ||
+          pinyinMatch(entry.user?.name || "", keyword)
         );
       });
     }
 
     return [...result].sort((a, b) => {
-      // 1. 权限权重高的排在前面（高级管理职能优先，展开继承权限多的优先）
       const weightDiff = getMemberPermissionCount(b, roles) - getMemberPermissionCount(a, roles);
       if (weightDiff !== 0) return weightDiff;
 
-      // 2. 权限一样按注册时间排在前面
       const timeDiff = getRegisteredTime(b) - getRegisteredTime(a);
       if (timeDiff !== 0) return timeDiff;
 
-      // 3. 邮箱字符序兜底
       return a.email.localeCompare(b.email);
     });
-  }, [entries, roles, searchQuery]);
+  }, [entries, roleFilter, roles, searchQuery, statusFilter]);
 
   const selectedEntries = useMemo(
     () => filteredEntries.filter((entry) => selectedEmails.includes(entry.email)),
@@ -664,67 +1267,80 @@ export function UserManager() {
   const allFilteredSelected =
     selectableFilteredEntries.length > 0 &&
     selectableFilteredEntries.every((entry) => selectedEmails.includes(entry.email));
-  const shouldHideActionBar = Boolean(editingUserId || isBatchRoleOpen || editingRemarkEntry || deleteEmail || viewOrdersUser);
 
-  const fetchData = useCallback(async () => {
-    if (!canViewEntries) {
-      setEntries([]);
-      setRoles([]);
-      setIsLoading(false);
-      return;
-    }
+  const shouldHideActionBar = Boolean(
+    editingUserId ||
+      isBatchRoleOpen ||
+      editingRemarkEntry ||
+      deleteEmail ||
+      viewOrdersUser ||
+      authLibraryUserId ||
+      isInviteOpen
+  );
 
-    try {
-      const requests: Promise<Response>[] = [fetch("/api/admin/whitelist")];
-      if (canManageMembers || canManageWhitelist) {
-        requests.push(fetch("/api/admin/roles"));
-      }
-
-      const [entriesRes, rolesRes] = await Promise.all(requests);
-      
-      if (entriesRes.ok) setEntries(await entriesRes.json());
-      else setEntries([]);
-
-      if (rolesRes?.ok) {
-        setRoles(await rolesRes.json());
-      } else if (!canManageMembers && !canManageWhitelist) {
+  const fetchData = useCallback(
+    async (silent = false) => {
+      if (!canViewEntries) {
+        setEntries([]);
         setRoles([]);
+        setIsLoading(false);
+        return;
       }
-      
-    } catch {
-      showToast("数据加载失败", "error");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [canManageMembers, canManageWhitelist, canViewEntries, showToast]);
+
+      if (silent) setIsRefreshing(true);
+      try {
+        const requests: Promise<Response>[] = [fetch("/api/admin/whitelist")];
+        if (canManageMembers || canManageWhitelist) {
+          requests.push(fetch("/api/admin/roles"));
+        }
+
+        const [entriesRes, rolesRes] = await Promise.all(requests);
+
+        if (entriesRes.ok) setEntries(await entriesRes.json());
+        else setEntries([]);
+
+        if (rolesRes?.ok) {
+          setRoles(await rolesRes.json());
+        } else if (!canManageMembers && !canManageWhitelist) {
+          setRoles([]);
+        }
+      } catch {
+        showToast("数据加载失败", "error");
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [canManageMembers, canManageWhitelist, canViewEntries, showToast]
+  );
 
   useEffect(() => {
-    fetchData();
+    void fetchData();
   }, [fetchData]);
 
   useEffect(() => {
-    setSelectedEmails((current) => current.filter((email) => entries.some((entry) => entry.email === email)));
+    setSelectedEmails((current) =>
+      current.filter((email) => entries.some((entry) => entry.email === email))
+    );
   }, [entries]);
 
-  // Set default role "基础访客" once roles are loaded
-  useEffect(() => {
-    if (roles.length > 0 && !targetRoleId) {
-      const guestRole = roles.find(r => r.name === "基础访客");
-      if (guestRole) {
-        setTargetRoleId(guestRole.id);
-      }
-    }
-  }, [roles, targetRoleId]);
+  const defaultInviteRoleId = useMemo(() => {
+    const guestRole = roles.find((r) => r.name === "基础访客");
+    return guestRole?.id || roles[0]?.id || "";
+  }, [roles]);
 
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleInviteSubmit = async (payload: {
+    email: string;
+    roleProfileId: string;
+    remark: string;
+  }): Promise<boolean> => {
     if (!canManageWhitelist) {
-        showToast("当前账号不能发起邀请", "error");
-        return;
+      showToast("当前账号不能发起邀请", "error");
+      return false;
     }
-    if (!newEmail || !targetRoleId) {
-        showToast("请填写完整信息", "error");
-        return;
+    if (!payload.email || !payload.roleProfileId) {
+      showToast("请填写完整信息", "error");
+      return false;
     }
 
     setIsInviting(true);
@@ -732,26 +1348,20 @@ export function UserManager() {
       const res = await fetch("/api/admin/whitelist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          email: newEmail, 
-          roleProfileId: targetRoleId,
-          remark: newRemark,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (res.ok) {
         showToast("邀请已发送", "success");
-        setNewEmail("");
-        setNewRemark("");
-        const guestRole = roles.find(r => r.name === "基础访客");
-        setTargetRoleId(guestRole ? guestRole.id : "");
-        fetchData();
-      } else {
-        const err = await res.json();
-        showToast(err.error || "邀请失败", "error");
+        void fetchData(true);
+        return true;
       }
+      const err = await res.json();
+      showToast(err.error || "邀请失败", "error");
+      return false;
     } catch {
       showToast("网络请求失败", "error");
+      return false;
     } finally {
       setIsInviting(false);
     }
@@ -759,25 +1369,25 @@ export function UserManager() {
 
   const handleStatusToggle = async (email: string, currentStatus: string) => {
     if (!canManageMemberStatus) {
-        showToast("当前账号不能修改成员状态", "error");
-        return;
+      showToast("当前账号不能修改成员状态", "error");
+      return;
     }
     const newStatus = currentStatus === "ACTIVE" ? "DISABLED" : "ACTIVE";
     try {
-        const res = await fetch("/api/admin/users/status", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, status: newStatus }),
-        });
-        
-        if (res.ok) {
-            showToast(`账号已${newStatus === "ACTIVE" ? "启用" : "禁用"}`, "success");
-            fetchData();
-        } else {
-            showToast("状态更新失败", "error");
-        }
+      const res = await fetch("/api/admin/users/status", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, status: newStatus }),
+      });
+
+      if (res.ok) {
+        showToast(`账号已${newStatus === "ACTIVE" ? "启用" : "禁用"}`, "success");
+        void fetchData(true);
+      } else {
+        showToast("状态更新失败", "error");
+      }
     } catch {
-        showToast("网络请求失败", "error");
+      showToast("网络请求失败", "error");
     }
   };
 
@@ -794,7 +1404,7 @@ export function UserManager() {
       if (res.ok) {
         showToast("角色已更新", "success");
         setEditingUserId(null);
-        fetchData();
+        void fetchData(true);
       } else {
         showToast("更新失败", "error");
       }
@@ -816,49 +1426,55 @@ export function UserManager() {
         body: JSON.stringify({ dataHidden: !member.dataHidden }),
       });
       if (!response.ok) throw new Error("更新失败");
-      setEntries((current) => current.map((entry) => entry.user?.id === member.id ? { ...entry, user: { ...entry.user, dataHidden: !member.dataHidden } } : entry));
-      showToast(member.dataHidden ? "已恢复数据可见" : "已隐藏数据，仅本人和超级管理员可见", "success");
+      setEntries((current) =>
+        current.map((entry) =>
+          entry.user?.id === member.id
+            ? { ...entry, user: { ...entry.user, dataHidden: !member.dataHidden } }
+            : entry
+        )
+      );
+      showToast(
+        member.dataHidden ? "已恢复数据可见" : "已隐藏数据，仅本人和超级管理员可见",
+        "success"
+      );
     } catch {
       showToast("更新数据可见性失败，请重试", "error");
     } finally {
       setVisibilitySavingId(null);
     }
   };
-  const renderDataVisibilityToggle = (entry: WhitelistEntry, compact = false) => sessionUser?.role === "SUPER_ADMIN" && entry.user ? (
-    <button type="button" disabled={visibilitySavingId !== null} onClick={() => void handleDataVisibilityToggle(entry.user!)}
-      title={entry.user.dataHidden ? "取消隐藏数据" : "隐藏数据，仅本人和超级管理员可见"}
-      aria-label={entry.user.dataHidden ? "取消隐藏数据" : "隐藏数据"}
-      aria-pressed={Boolean(entry.user.dataHidden)}
-      className={cn(
-        "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 transition-all disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-        compact ? "w-8 rounded-full hover:scale-110 active:scale-95" : "w-full rounded-xl border px-3 text-xs font-bold",
-        entry.user.dataHidden
-          ? "border-amber-500/20 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
-          : compact ? "text-muted-foreground hover:bg-primary/15 hover:text-primary" : "border-border text-muted-foreground hover:bg-muted"
-      )}>
-      {visibilitySavingId === entry.user.id ? <Loader2 size={compact ? 15 : 13} className="animate-spin" /> : entry.user.dataHidden ? <EyeOff size={compact ? 15 : 13} /> : <Eye size={compact ? 15 : 13} />}
-      {!compact ? (entry.user.dataHidden ? "取消隐藏" : "隐藏数据") : null}
-    </button>
-  ) : null;
 
-  const handleInternalToggle = async (userId: string, isInternal: boolean) => {
-    if (!canManageMembers) return;
-    try {
-      const res = await fetch(`/api/admin/users/${userId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isInternal }),
-      });
-      if (res.ok) {
-        showToast("用户内部身份已更新", "success");
-        fetchData();
-      } else {
-        showToast("操作失败", "error");
-      }
-    } catch {
-      showToast("网络请求失败", "error");
-    }
-  };
+  const renderDataVisibilityToggle = (entry: WhitelistEntry, compact = false) =>
+    sessionUser?.role === "SUPER_ADMIN" && entry.user ? (
+      <button
+        type="button"
+        disabled={visibilitySavingId !== null}
+        onClick={() => void handleDataVisibilityToggle(entry.user!)}
+        title={entry.user.dataHidden ? "取消隐藏数据" : "隐藏数据，仅本人和超级管理员可见"}
+        aria-label={entry.user.dataHidden ? "取消隐藏数据" : "隐藏数据"}
+        aria-pressed={Boolean(entry.user.dataHidden)}
+        className={cn(
+          "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+          compact
+            ? "h-8 w-8 rounded-full"
+            : "h-8.5 w-full rounded-xl border px-3 text-xs font-bold",
+          entry.user.dataHidden
+            ? "border-amber-500/25 bg-amber-500/12 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+            : compact
+              ? "text-muted-foreground hover:bg-black/[0.06] hover:text-foreground dark:hover:bg-white/[0.1]"
+              : "border-black/8 bg-black/[0.02] text-foreground/85 hover:bg-black/[0.05] dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.07]"
+        )}
+      >
+        {visibilitySavingId === entry.user.id ? (
+          <Loader2 size={compact ? 14.5 : 13} className="animate-spin" />
+        ) : entry.user.dataHidden ? (
+          <EyeOff size={compact ? 14.5 : 13} />
+        ) : (
+          <Eye size={compact ? 14.5 : 13} />
+        )}
+        {!compact ? (entry.user.dataHidden ? "取消隐藏" : "隐藏数据") : null}
+      </button>
+    ) : null;
 
   const handleSaveUserLibraries = async () => {
     if (!authLibraryUserId) return;
@@ -872,7 +1488,7 @@ export function UserManager() {
       if (res.ok) {
         showToast("商品库授权已更新", "success");
         setAuthLibraryUserId(null);
-        fetchData();
+        void fetchData(true);
       } else {
         showToast("更新失败", "error");
       }
@@ -899,7 +1515,7 @@ export function UserManager() {
       if (res.ok) {
         showToast("备注已更新", "success");
         setEditingRemarkEntry(null);
-        fetchData();
+        void fetchData(true);
       } else {
         showToast("备注更新失败", "error");
       }
@@ -911,11 +1527,9 @@ export function UserManager() {
   };
 
   const toggleSelectEmail = (email: string) => {
-    setSelectedEmails((current) => (
-      current.includes(email)
-        ? current.filter((item) => item !== email)
-        : [...current, email]
-    ));
+    setSelectedEmails((current) =>
+      current.includes(email) ? current.filter((item) => item !== email) : [...current, email]
+    );
   };
 
   const toggleSelectAllFiltered = () => {
@@ -929,9 +1543,7 @@ export function UserManager() {
   };
 
   const runBatchStatusChange = async (status: "ACTIVE" | "DISABLED") => {
-    if (!canManageMemberStatus || selectedRegisteredEntries.length === 0) {
-      return;
-    }
+    if (!canManageMemberStatus || selectedRegisteredEntries.length === 0) return;
 
     setIsBatchRunning(true);
     try {
@@ -943,12 +1555,13 @@ export function UserManager() {
           status,
         }),
       });
-      if (!res.ok) {
-        throw new Error("状态更新失败");
-      }
-      showToast(`已批量${status === "ACTIVE" ? "启用" : "禁用"} ${selectedRegisteredEntries.length} 个成员`, "success");
+      if (!res.ok) throw new Error("状态更新失败");
+      showToast(
+        `已批量${status === "ACTIVE" ? "启用" : "禁用"} ${selectedRegisteredEntries.length} 个成员`,
+        "success"
+      );
       setSelectedEmails([]);
-      fetchData();
+      void fetchData(true);
     } catch (error) {
       console.error("Batch status update failed:", error);
       showToast("批量状态更新失败", "error");
@@ -958,9 +1571,7 @@ export function UserManager() {
   };
 
   const runBatchRoleSave = async (roleId: string) => {
-    if (!canManageMembers || selectedEntries.length === 0) {
-      return;
-    }
+    if (!canManageMembers || selectedEntries.length === 0) return;
 
     setIsSaving(true);
     try {
@@ -972,13 +1583,11 @@ export function UserManager() {
           roleProfileId: roleId,
         }),
       });
-      if (!res.ok) {
-        throw new Error("角色更新失败");
-      }
+      if (!res.ok) throw new Error("角色更新失败");
       showToast(`已批量更新 ${selectedEntries.length} 个成员角色`, "success");
       setIsBatchRoleOpen(false);
       setSelectedEmails([]);
-      fetchData();
+      void fetchData(true);
     } catch (error) {
       console.error("Batch role update failed:", error);
       showToast("批量角色更新失败", "error");
@@ -988,9 +1597,7 @@ export function UserManager() {
   };
 
   const runBatchDelete = async () => {
-    if (!canManageWhitelist || selectedEntries.length === 0) {
-      return;
-    }
+    if (!canManageWhitelist || selectedEntries.length === 0) return;
 
     setIsBatchRunning(true);
     try {
@@ -1001,12 +1608,10 @@ export function UserManager() {
           emails: selectedEntries.map((entry) => entry.email),
         }),
       });
-      if (!res.ok) {
-        throw new Error("批量移除失败");
-      }
+      if (!res.ok) throw new Error("批量移除失败");
       showToast(`已批量移除 ${selectedEntries.length} 个成员/邀请`, "success");
       setSelectedEmails([]);
-      fetchData();
+      void fetchData(true);
     } catch (error) {
       console.error("Batch delete failed:", error);
       showToast("批量移除失败", "error");
@@ -1015,349 +1620,820 @@ export function UserManager() {
     }
   };
 
+  const editingUserEntry = editingUserId
+    ? entries.find((entry) => entry.user?.id === editingUserId)
+    : null;
+  const authLibraryEntry = authLibraryUserId
+    ? entries.find((entry) => entry.user?.id === authLibraryUserId)
+    : null;
+
+  const statusTabs: Array<{ id: StatusFilter; label: string; count: number }> = [
+    { id: "all", label: "全部", count: memberStats.total },
+    { id: "online", label: "在线", count: memberStats.onlineCount },
+    { id: "pending", label: "待加入", count: memberStats.pendingCount },
+    { id: "disabled", label: "已禁用", count: memberStats.disabledCount },
+  ];
+
   return (
-    <div className="space-y-6">
-      {canViewLeaderboard && (
-        <nav aria-label="成员管理栏目" className="relative inline-flex w-full rounded-full border border-black/8 bg-black/3 p-1 dark:border-white/10 dark:bg-white/4 sm:w-auto">
-          <span aria-hidden="true" className={cn("pointer-events-none absolute bottom-1 left-1 top-1 w-[calc(50%-4px)] rounded-full bg-foreground shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none dark:bg-white", activeSection === "leaderboard" ? "translate-x-full" : "translate-x-0")} />
-          {([
-            { id: "members", label: "成员列表", icon: Users },
-            { id: "leaderboard", label: "利润排行榜", icon: Trophy },
-          ] as const).map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={activeSection === id}
-              onClick={() => setActiveSection(id)}
-              className={cn("relative z-10 flex flex-1 cursor-pointer select-none items-center justify-center gap-2 rounded-full px-5 py-2 text-center text-sm font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none sm:min-w-35", activeSection === id ? "font-semibold text-background dark:text-black" : "text-muted-foreground hover:text-foreground")}
-            >
-              <Icon size={16} aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-        </nav>
-      )}
-      {showLeaderboard ? (isLoading ? (
-        <div role="status" className="py-20 text-center text-muted-foreground">
-          <Loader2 className="mx-auto mb-4 animate-spin text-primary" size={32} />
-          正在整理成员数据...
-        </div>
-      ) : (
-        <ProfitLeaderboard
-          cacheScope={JSON.stringify([sessionUser?.id, getEffectivePermissions(sessionUser)])}
-          members={entries.flatMap(entry => entry.user && entry.user.canViewData !== false ? [{ id: entry.user.id, name: entry.user.name?.trim() || entry.email.split("@")[0], email: entry.email, credentialVersion: entry.user.maiyatianCookieVersion }] : [])}
-          onSelect={id => {
-            const entry = entries.find(item => item.user?.id === id);
-            if (entry?.user) setViewOrdersUser({ id, name: entry.user.name || entry.email, email: entry.email, roleName: entry.user.roleProfile?.name || entry.roleProfile?.name });
-          }}
-        />
-      )) : (
-      <>
-      {canManageWhitelist && (
-        <div className="relative overflow-hidden rounded-[22px] sm:rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-5 sm:p-6 shadow-sm backdrop-blur-md dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent">
-          <div className="pointer-events-none absolute -right-12 -top-12 hidden h-48 w-48 rounded-full bg-primary/5 blur-2xl sm:block" />
-          <h3 className="relative text-sm font-black flex items-center gap-2 mb-4 text-foreground tracking-wide">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Mail size={13} />
-            </div>
-            邀请新成员
-          </h3>
-          <form onSubmit={handleAdd} className="relative space-y-3">
-            <div className="flex gap-2 flex-1">
-              <div className="flex-1 relative">
-                <input
-                  type="email"
-                  placeholder="输入受邀者邮箱..."
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  required
-                  className="w-full h-10 px-4 rounded-full bg-white dark:bg-white/5 border border-border/80 outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/20 transition-all text-sm shadow-2xs"
-                />
-              </div>
-
-              <div className="w-[110px] sm:w-48 shrink-0">
-                <CustomSelect 
-                  value={targetRoleId}
-                  onChange={setTargetRoleId}
-                  options={roles.map(r => ({ value: r.id, label: r.name }))}
-                  placeholder="角色..."
-                  triggerClassName="w-full h-10 rounded-full bg-white dark:bg-white/5 border border-border/80 px-4 text-sm shadow-2xs"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="flex-1">
-                <input
-                  type="text"
-                  placeholder="备注一下这个成员，方便后续识别"
-                  value={newRemark}
-                  onChange={(e) => setNewRemark(e.target.value)}
-                  maxLength={60}
-                  className="w-full h-10 px-4 rounded-full bg-white dark:bg-white/5 border border-border/80 outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/20 transition-all text-sm shadow-2xs"
-                />
-              </div>
-
-              <div className="w-full sm:w-auto shrink-0">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* 1. 统一单行极净顶栏 */}
+      <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center justify-between gap-2 sm:block">
+            <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-[30px]">
+              成员管理
+            </h1>
+            {/* 移动端与标题同行右上角核心操作 */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+              {showLeaderboard ? (
                 <button
-                  type="submit"
-                  disabled={isInviting}
-                  className="w-full sm:w-auto h-10 px-8 rounded-full bg-primary text-primary-foreground font-black text-sm shadow-lg shadow-primary/25 hover:shadow-primary/35 hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-50 flex items-center justify-center gap-2 whitespace-nowrap"
+                  type="button"
+                  onClick={() => setLeaderboardRefreshToken((value) => value + 1)}
+                  disabled={isLeaderboardPending}
+                  title="刷新利润排行榜"
+                  aria-label="刷新利润排行榜"
+                  className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-50 dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/10"
                 >
-                  {isInviting ? <Loader2 className="animate-spin" size={14} /> : <Plus size={16} />}
-                  发送邀请
+                  <RefreshCw size={14} className={cn(isLeaderboardPending && "animate-spin")} />
                 </button>
-              </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void fetchData(true)}
+                    disabled={isRefreshing}
+                    title="刷新成员列表"
+                    aria-label="刷新成员列表"
+                    className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-50 dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/10"
+                  >
+                    <RefreshCw size={14} className={cn(isRefreshing && "animate-spin")} />
+                  </button>
+                  {canManageWhitelist ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsInviteOpen(true)}
+                      className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-foreground px-3.5 text-xs font-black text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black"
+                    >
+                      <UserPlus size={13.5} />
+                      <span>邀请成员</span>
+                    </button>
+                  ) : null}
+                </>
+              )}
             </div>
-          </form>
-          <p className="relative mt-4 text-xs text-muted-foreground flex items-center gap-1.5 px-1">
-            <AlertCircle size={14} />
-            只有受邀并分配角色的邮箱可完成注册。您可以在“角色管理”页签中自定义更多的角色模板。
+          </div>
+          <p className="mt-0.5 text-xs text-muted-foreground sm:text-[13px]">
+            统一维护团队账号、准入白名单、角色权限与数据可见性
           </p>
         </div>
-      )}
 
-      <div className="relative">
-        <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="搜索邮箱或备注"
-          className="h-11 w-full rounded-full border border-border/70 bg-white dark:bg-white/5 pl-11 pr-4 text-sm outline-none transition-all shadow-2xs focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
-        />
-      </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          {canViewLeaderboard ? (
+            <nav
+              aria-label="成员管理栏目"
+              className="relative inline-flex w-full rounded-full border border-black/8 bg-black/[0.03] p-1 dark:border-white/10 dark:bg-white/[0.04] sm:w-auto"
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute bottom-1 left-1 top-1 w-[calc(50%-4px)] rounded-full bg-foreground shadow-xs transition-transform duration-200 ease-out dark:bg-white",
+                  activeSection === "leaderboard" ? "translate-x-full" : "translate-x-0"
+                )}
+              />
+              {(
+                [
+                  { id: "members", label: "成员列表", icon: Users },
+                  { id: "leaderboard", label: "利润排行榜", icon: Trophy },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={activeSection === id}
+                  onClick={() => setActiveSection(id)}
+                  className={cn(
+                    "relative z-10 flex flex-1 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-bold transition-colors sm:min-w-[116px]",
+                    activeSection === id
+                      ? "text-background dark:text-black"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Icon size={13.5} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </nav>
+          ) : null}
 
-      {/* Members Table - Desktop */}
-      <div className="rounded-[22px] sm:rounded-[28px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent overflow-hidden shadow-sm backdrop-blur-md flex-1">
-        <div className="hidden md:block overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-muted/40 dark:bg-white/[0.03] border-b border-border/60">
-                <th className="px-4 py-3.5 text-center">
-                  <div className="flex justify-center">
-                    <SelectionCircleButton checked={allFilteredSelected} onClick={toggleSelectAllFiltered} />
-                  </div>
-                </th>
-                <th className="px-5 py-3.5 text-xs font-black text-foreground">成员信息</th>
-                <th className="px-5 py-3.5 text-xs font-black text-foreground text-center">最后活动</th>
-                <th className="px-5 py-3.5 text-xs font-black text-foreground text-center">在线设备</th>
-                <th className="px-5 py-3.5 text-xs font-black text-foreground text-center">系统角色</th>
-                <th className="px-5 py-3.5 text-xs font-black text-foreground text-center">状态</th>
-                <th className="px-5 py-3.5 text-xs font-black text-foreground text-center">操作</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={7} className="py-20 text-center text-muted-foreground">
-                    <Loader2 className="animate-spin mx-auto mb-4 text-primary" size={32} />
-                    正在整理成员目录...
-                  </td>
-                </tr>
-              ) : filteredEntries.length === 0 ? (
-                <tr><td colSpan={7} className="py-20 text-center text-muted-foreground">暂无成员数据</td></tr>
+          {/* 移动端排行榜日期选择单独成行 */}
+          {showLeaderboard ? (
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <DateRangePicker
+                startDate={
+                  resolvedLeaderboardRange.rangePreset === "all"
+                    ? ""
+                    : resolvedLeaderboardRange.startDate
+                }
+                endDate={
+                  resolvedLeaderboardRange.rangePreset === "all"
+                    ? ""
+                    : resolvedLeaderboardRange.endDate
+                }
+                onPresetChange={(preset) =>
+                  setLeaderboardDateRange(presetDashboardDateRange(preset, todayDateKey))
+                }
+                onChange={(range) =>
+                  setLeaderboardDateRange(
+                    range.startDate && range.endDate
+                      ? { rangePreset: "custom", ...range }
+                      : presetDashboardDateRange("all", todayDateKey)
+                  )
+                }
+                maxDate={todayDateKey}
+                includeToday
+                hasAllPreset
+                className="h-9.5 min-w-0 flex-1 sm:flex-none"
+                triggerClassName="h-9.5 w-full [&>div>span]:truncate rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-[#111622]"
+              />
+              <button
+                type="button"
+                onClick={() => setLeaderboardRefreshToken((value) => value + 1)}
+                disabled={isLeaderboardPending}
+                title="刷新利润排行榜"
+                aria-label="刷新利润排行榜"
+                className="hidden h-9.5 w-9.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 bg-white text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground disabled:opacity-50 dark:border-white/10 dark:bg-[#111622] dark:hover:bg-white/[0.08] sm:inline-flex"
+              >
+                <RefreshCw size={14.5} className={cn(isLeaderboardPending && "animate-spin")} />
+              </button>
+            </div>
+          ) : (
+            <div className="hidden items-center gap-2 sm:flex">
+              <button
+                type="button"
+                onClick={() => void fetchData(true)}
+                disabled={isRefreshing}
+                title="刷新成员列表"
+                aria-label="刷新成员列表"
+                className="inline-flex h-9.5 w-9.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 bg-white text-muted-foreground transition-colors hover:bg-black/[0.03] hover:text-foreground disabled:opacity-50 dark:border-white/10 dark:bg-[#111622] dark:hover:bg-white/[0.08]"
+              >
+                <RefreshCw size={14.5} className={cn(isRefreshing && "animate-spin")} />
+              </button>
+
+              {canManageWhitelist ? (
+                <button
+                  type="button"
+                  onClick={() => setIsInviteOpen(true)}
+                  className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-foreground px-4.5 text-xs font-black text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black"
+                >
+                  <UserPlus size={14} />
+                  <span>邀请成员</span>
+                </button>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {showLeaderboard ? (
+        isLoading ? (
+          <div role="status" className={cn(SURFACE_CARD_CLASS, "py-20 text-center text-muted-foreground")}>
+            <Loader2 className="mx-auto mb-3 animate-spin text-foreground/60" size={28} />
+            <p className="text-xs font-semibold">正在整理成员数据...</p>
+          </div>
+        ) : (
+          <ProfitLeaderboard
+            cacheScope={JSON.stringify([sessionUser?.id, getEffectivePermissions(sessionUser)])}
+            dateRange={resolvedLeaderboardRange}
+            refreshToken={leaderboardRefreshToken}
+            onRefresh={() => setLeaderboardRefreshToken((value) => value + 1)}
+            onPendingChange={setIsLeaderboardPending}
+            members={entries.flatMap((entry) =>
+              entry.user && entry.user.canViewData !== false
+                ? [
+                    {
+                      id: entry.user.id,
+                      name: entry.user.name?.trim() || entry.email.split("@")[0],
+                      email: entry.email,
+                      credentialVersion: entry.user.maiyatianCookieVersion,
+                    },
+                  ]
+                : []
+            )}
+            onSelect={(id) => {
+              const entry = entries.find((item) => item.user?.id === id);
+              if (entry?.user) {
+                setViewOrdersUser({
+                  id,
+                  name: entry.user.name || entry.email,
+                  email: entry.email,
+                  roleName: entry.user.roleProfile?.name || entry.roleProfile?.name,
+                });
+              }
+            }}
+          />
+        )
+      ) : (
+        <>
+          {/* 2. 旗舰「团队概况」Hero 卡 */}
+          <section className={cn(SURFACE_CARD_CLASS, "relative overflow-hidden p-4 sm:px-6 sm:py-5")}>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-70 dark:opacity-100"
+              style={{
+                background:
+                  "radial-gradient(420px 180px at 0% 0%, rgba(14,165,233,0.08), transparent 70%), radial-gradient(380px 180px at 100% 0%, rgba(16,185,129,0.07), transparent 70%)",
+              }}
+            />
+
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="text-xs font-black tracking-wide text-foreground/90">
+                  团队概况
+                </span>
+                <span className="truncate font-mono text-[11px] tabular-nums text-muted-foreground">
+                  已激活 {memberStats.activeCount} / {memberStats.total}
+                </span>
+              </div>
+              {memberStats.onlineCount > 0 ? (
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <span>{memberStats.onlineCount} 人在线</span>
+                </span>
               ) : (
-                filteredEntries.map((entry) => {
-                  const isRegistered = !!entry.user;
-                  const isSuperAdmin = entry.user?.role === "SUPER_ADMIN";
-                  const roleName = isSuperAdmin ? "超级管理员" : (isRegistered ? entry.user?.roleProfile?.name : entry.roleProfile?.name);
-                  
+                <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
+                  当前无人在线
+                </span>
+              )}
+            </div>
+
+            <div className="relative z-10 mt-3 grid gap-3 sm:mt-3.5 sm:gap-4 lg:grid-cols-[minmax(230px,auto)_minmax(0,1fr)] lg:items-center lg:gap-6">
+              {/* 左侧主指标（移动端紧凑横排，桌面端经典竖排） */}
+              <div className="min-w-0 lg:min-w-[230px] lg:border-r lg:border-black/6 lg:pr-6 dark:lg:border-white/8">
+                <div className="hidden text-[11px] font-semibold text-muted-foreground/85 sm:block">
+                  白名单总成员
+                </div>
+                <div className="flex items-center gap-3 sm:mt-1 sm:block">
+                  <div className="flex shrink-0 items-baseline gap-1 font-mono tabular-nums">
+                    <span className="text-[32px] leading-none font-black tracking-[-0.03em] text-foreground sm:text-[42px]">
+                      {memberStats.total}
+                    </span>
+                    <span className="font-sans text-xs sm:text-sm font-bold text-muted-foreground">人</span>
+                  </div>
+                  <div className="min-w-0 flex-1 sm:mt-2.5">
+                    <div className="mb-1 flex items-center justify-between text-[10.5px] sm:hidden">
+                      <span className="font-semibold text-muted-foreground">白名单总成员</span>
+                      <span className="font-mono font-black tabular-nums text-sky-600 dark:text-sky-400">
+                        激活 {memberStats.activationRate}%
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]">
+                        <div
+                          className="h-full rounded-full bg-sky-500 transition-[width] duration-300"
+                          style={{ width: `${memberStats.activationRate}%` }}
+                        />
+                      </div>
+                      <span className="hidden shrink-0 font-mono text-[11px] font-black tabular-nums text-sky-600 dark:text-sky-400 sm:inline">
+                        激活 {memberStats.activationRate}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 右侧通透三要素微面板（移动端 3 列齐平零空洞） */}
+              <div className="grid grid-cols-3 gap-2.5 rounded-2xl border border-black/6 bg-black/[0.015] p-3 dark:border-white/8 dark:bg-white/[0.02] sm:gap-4 sm:p-4">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStatusFilter((prev) => (prev === "online" ? "all" : "online"))
+                  }
+                  className="min-w-0 cursor-pointer text-left transition-opacity hover:opacity-80"
+                >
+                  <div className="truncate text-[10.5px] sm:text-[11px] font-bold text-muted-foreground">当前在线</div>
+                  <div className="mt-1 sm:mt-1.5 flex items-baseline gap-0.5 sm:gap-1 font-mono tabular-nums">
+                    <span className="text-lg sm:text-2xl leading-none font-black text-emerald-600 dark:text-emerald-400">
+                      {memberStats.onlineCount}
+                    </span>
+                    <span className="font-sans text-[10px] sm:text-[11px] font-semibold text-muted-foreground">
+                      人
+                    </span>
+                  </div>
+                  <div className="mt-1 sm:mt-1.5 truncate font-mono text-[10px] sm:text-[10.5px] tabular-nums text-muted-foreground/80">
+                    {memberStats.onlineDeviceCount > 0
+                      ? `设备 ${memberStats.onlineDeviceCount} 台`
+                      : "无活跃设备"}
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStatusFilter((prev) =>
+                      prev === "pending"
+                        ? memberStats.disabledCount > 0
+                          ? "disabled"
+                          : "all"
+                        : memberStats.pendingCount > 0
+                          ? "pending"
+                          : memberStats.disabledCount > 0
+                            ? "disabled"
+                            : "all"
+                    )
+                  }
+                  className="min-w-0 cursor-pointer border-l border-black/6 pl-2.5 text-left transition-opacity hover:opacity-80 dark:border-white/7 sm:pl-4"
+                >
+                  <div className="truncate text-[10.5px] sm:text-[11px] font-bold text-muted-foreground">待入 / 禁用</div>
+                  <div className="mt-1 sm:mt-1.5 flex items-baseline gap-1 font-mono tabular-nums">
+                    <span className="text-lg sm:text-2xl leading-none font-black text-amber-600 dark:text-amber-400">
+                      {memberStats.pendingCount}
+                    </span>
+                    <span className="text-xs font-bold text-muted-foreground/50">/</span>
+                    <span className="text-lg sm:text-2xl leading-none font-black text-rose-600 dark:text-rose-400">
+                      {memberStats.disabledCount}
+                    </span>
+                  </div>
+                  <div className="mt-1 sm:mt-1.5 truncate text-[10px] sm:text-[10.5px] text-muted-foreground/80">
+                    待 {memberStats.pendingCount} · 禁 {memberStats.disabledCount}
+                  </div>
+                </button>
+
+                <div className="min-w-0 border-l border-black/6 pl-2.5 dark:border-white/7 sm:pl-4">
+                  {canViewMemberOrders ? (
+                    <>
+                      <div className="truncate text-[10.5px] sm:text-[11px] font-bold text-muted-foreground">麦芽田</div>
+                      <div className="mt-1 sm:mt-1.5 flex items-baseline gap-0.5 sm:gap-1 font-mono tabular-nums">
+                        <span className="text-lg sm:text-2xl leading-none font-black text-sky-600 dark:text-sky-400">
+                          {memberStats.cookieConfiguredCount}
+                        </span>
+                        <span className="font-sans text-[10px] sm:text-[11px] font-semibold text-muted-foreground">
+                          <span className="sm:hidden">接入</span>
+                          <span className="hidden sm:inline">人已接入</span>
+                        </span>
+                      </div>
+                      <div className="mt-1 sm:mt-1.5 truncate font-mono text-[10px] sm:text-[10.5px] tabular-nums text-muted-foreground/80">
+                        可用 {memberStats.cookieValidCount}
+                        {memberStats.cookieAlertCount > 0
+                          ? ` · 异常 ${memberStats.cookieAlertCount}`
+                          : " · 正常"}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="truncate text-[10.5px] sm:text-[11px] font-bold text-muted-foreground">角色覆盖</div>
+                      <div className="mt-1 sm:mt-1.5 flex items-baseline gap-0.5 sm:gap-1 font-mono tabular-nums">
+                        <span className="text-lg sm:text-2xl leading-none font-black text-sky-600 dark:text-sky-400">
+                          {memberStats.assignedRoleCount}
+                        </span>
+                        <span className="font-sans text-[10px] sm:text-[11px] font-semibold text-muted-foreground">
+                          / {memberStats.total}
+                        </span>
+                      </div>
+                      <div className="mt-1 sm:mt-1.5 truncate text-[10px] sm:text-[10.5px] text-muted-foreground/80">
+                        {roles.length} 套模板
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. 扁平直出筛选控制栏（不套外框，彻底杜绝角色下拉溢出） */}
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+            {/* 搜索输入框 */}
+            <div className="relative min-w-0 flex-1">
+              <Search
+                size={15}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="搜索成员姓名、邮箱或备注（支持拼音）..."
+                aria-label="搜索成员姓名、邮箱或备注"
+                className="h-10 w-full rounded-full border border-black/10 bg-white pl-9.5 pr-9 text-xs font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-sky-500/50 dark:border-white/12 dark:bg-[#111622] sm:text-[13px]"
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="清空搜索"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-muted-foreground hover:text-foreground"
+                >
+                  <X size={13} />
+                </button>
+              ) : null}
+            </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {/* 状态分段胶囊（移动端 4 列等分绝不溢出） */}
+              <div className="grid h-10 w-full grid-cols-4 items-center gap-0.5 rounded-full border border-black/10 bg-black/[0.03] p-[3px] dark:border-white/12 dark:bg-white/[0.04] sm:inline-flex sm:w-auto">
+                {statusTabs.map((tab) => {
+                  const active = statusFilter === tab.id;
                   return (
-                    <tr key={entry.id} className="hover:bg-muted/20 transition-colors group">
-                      <td className="px-4 py-3 text-center">
-                        <div className="flex justify-center">
-                          {isSuperAdmin ? (
-                            <SelectionCircleButton
-                              checked={false}
-                              disabled
-                              title="不可勾选"
-                            />
-                          ) : (
-                            <SelectionCircleButton checked={selectedEmails.includes(entry.email)} onClick={() => toggleSelectEmail(entry.email)} />
-                          )}
-                        </div>
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setStatusFilter(tab.id)}
+                      className={cn(
+                        "inline-flex h-full cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[11.5px] font-bold leading-none transition-colors sm:shrink-0 sm:gap-1.5 sm:px-3 sm:text-xs",
+                        active
+                          ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black"
+                          : "text-muted-foreground hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      )}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className={cn(
+                          "inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold leading-none tabular-nums transition-colors sm:h-[18px] sm:min-w-[18px] sm:px-1.5 sm:text-[10.5px]",
+                          active
+                            ? "bg-background/16 text-background dark:bg-black/10 dark:text-black/80"
+                            : "bg-black/[0.05] text-muted-foreground/85 dark:bg-white/[0.07] dark:text-white/55"
+                        )}
+                      >
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 角色下拉筛选 */}
+              {roleFilterOptions.length > 2 ? (
+                <div className="w-full sm:w-36 sm:shrink-0">
+                  <CustomSelect
+                    options={roleFilterOptions}
+                    value={roleFilter}
+                    onChange={setRoleFilter}
+                    searchable={false}
+                    placeholder="全部角色"
+                    triggerClassName="h-10 w-full rounded-full border border-black/10 bg-white px-3.5 text-xs font-bold text-foreground shadow-none dark:border-white/12 dark:bg-[#111622]"
+                  />
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          {/* 4. 桌面端成员表格 */}
+          <div className={cn(SURFACE_CARD_CLASS, "hidden overflow-hidden md:block")}>
+            <div className="w-full overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-black/[0.06] bg-black/[0.025] dark:border-white/[0.07] dark:bg-white/[0.03]">
+                    <th className="w-12 px-4 py-3.5 text-center">
+                      <div className="flex justify-center">
+                        <SelectionCircleButton
+                          checked={allFilteredSelected}
+                          onClick={toggleSelectAllFiltered}
+                          disabled={selectableFilteredEntries.length === 0}
+                          title={allFilteredSelected ? "取消全选" : "全选当前列表"}
+                        />
+                      </div>
+                    </th>
+                    <th className="px-4 py-3.5 text-xs font-black text-foreground/85">成员信息</th>
+                    <th className="px-4 py-3.5 text-center text-xs font-black text-foreground/85">
+                      最后活动
+                    </th>
+                    <th className="px-4 py-3.5 text-center text-xs font-black text-foreground/85">
+                      在线设备
+                    </th>
+                    <th className="px-4 py-3.5 text-center text-xs font-black text-foreground/85">
+                      系统角色
+                    </th>
+                    <th className="px-4 py-3.5 text-center text-xs font-black text-foreground/85">
+                      状态
+                    </th>
+                    <th className="px-5 py-3.5 text-center text-xs font-black text-foreground/85">
+                      操作
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={7} className="py-20 text-center text-muted-foreground">
+                        <Loader2 className="mx-auto mb-3 animate-spin text-foreground/60" size={28} />
+                        <p className="text-xs font-semibold">正在整理成员目录...</p>
                       </td>
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-3">
-                          <MemberAvatar
-                            isRegistered={isRegistered}
-                            email={entry.email}
-                            name={entry.user?.name}
-                            size="md"
-                          />
-                          <div className="flex flex-col min-w-0">
-                            <span className="text-sm font-bold truncate">{isRegistered ? entry.user?.name : "待邀请成员"}</span>
-                            <span className="text-[10px] text-muted-foreground font-mono truncate">{entry.email}</span>
-                            {entry.remark && entry.remark !== "系统超级管理员" ? (
-                              <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                                <span className="inline-flex max-w-fit items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-500/20">
-                                  {entry.remark}
+                    </tr>
+                  ) : filteredEntries.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-18 text-center">
+                        <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl border border-black/8 bg-black/[0.025] text-muted-foreground/50 dark:border-white/10 dark:bg-white/[0.04]">
+                          <Users size={20} />
+                        </div>
+                        <p className="text-sm font-bold text-foreground/85">未找到匹配的成员</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {hasActiveFilters ? "可尝试清空搜索词或切换状态筛选" : "点击右上角「邀请成员」添加团队账号"}
+                        </p>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredEntries.map((entry) => {
+                      const isRegistered = Boolean(entry.user);
+                      const isSuperAdmin = entry.user?.role === "SUPER_ADMIN";
+                      const isSelected = selectedEmails.includes(entry.email);
+                      const isOnline = Boolean(entry.user?.deviceSessions?.length);
+                      const roleName = resolveRoleName(entry);
+
+                      return (
+                        <tr
+                          key={entry.id}
+                          className={cn(
+                            "transition-colors",
+                            isSelected
+                              ? "bg-black/[0.035] dark:bg-white/[0.05]"
+                              : "hover:bg-black/[0.02] dark:hover:bg-white/[0.025]"
+                          )}
+                        >
+                          <td className="px-4 py-3 text-center">
+                            <div className="flex justify-center">
+                              {isSuperAdmin ? (
+                                <SelectionCircleButton checked={false} disabled title="超级管理员不可勾选" />
+                              ) : (
+                                <SelectionCircleButton
+                                  checked={isSelected}
+                                  onClick={() => toggleSelectEmail(entry.email)}
+                                />
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3">
+                            <div className="flex min-w-0 items-center gap-3">
+                              <MemberAvatar
+                                isRegistered={isRegistered}
+                                isOnline={isOnline}
+                                email={entry.email}
+                                name={entry.user?.name}
+                                size="md"
+                              />
+                              <div className="flex min-w-0 flex-col">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="truncate text-[13.5px] font-bold text-foreground">
+                                    {isRegistered ? entry.user?.name || entry.email.split("@")[0] : "待邀请成员"}
+                                  </span>
+                                  {entry.remark && entry.remark !== "系统超级管理员" ? (
+                                    <span className="inline-flex max-w-[160px] items-center truncate rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-px text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                      {entry.remark}
+                                    </span>
+                                  ) : null}
+                                  {entry.user?.dataHidden ? (
+                                    <span
+                                      title="数据已隐藏，仅本人和超级管理员可见"
+                                      className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/12 px-1.5 py-px text-[10px] font-bold text-amber-700 dark:text-amber-300"
+                                    >
+                                      <EyeOff size={10} />
+                                      <span>已隐藏</span>
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <span className="mt-0.5 truncate font-mono text-[11.5px] text-muted-foreground">
+                                  {entry.email}
                                 </span>
                               </div>
-                            ) : null}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3 text-center">
-                        <span className="text-xs text-muted-foreground whitespace-nowrap">
-                          {isRegistered ? formatLastActiveAt(entry.user?.lastActiveAt) : "暂无记录"}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3 text-center">
-                        <DevicePresence devices={entry.user?.deviceSessions} compact />
-                      </td>
-                      <td className="px-5 py-3 text-center">
-                        <RoleBadge isSuperAdmin={isSuperAdmin} roleName={roleName} />
-                      </td>
-                      <td className="px-5 py-3 text-center">
-                         {isRegistered ? (
-                             <div className="flex justify-center shrink-0">
-                                 <Switch
-                                     checked={entry.user?.status === 'ACTIVE'}
-                                     onChange={() => handleStatusToggle(entry.email, entry.user?.status || 'ACTIVE')}
-                                     disabled={!canManageMemberStatus || isSuperAdmin}
-                                 />
-                             </div>
-                         ) : (
-                             <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-full border border-amber-500/20 whitespace-nowrap">等待加入</span>
-                         )}
-                      </td>
-                       <td className="px-6 py-4 text-center">
-                         <div className="flex justify-center">
-                            <div className="inline-flex shrink-0 items-center gap-1 bg-muted/20 dark:bg-white/[0.02] p-1 rounded-full border border-border/40">
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3 text-center">
+                            <span className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
+                              {isRegistered ? formatLastActiveAt(entry.user?.lastActiveAt) : "暂无记录"}
+                            </span>
+                          </td>
+
+                          <td className="px-4 py-3 text-center">
+                            <DevicePresence devices={entry.user?.deviceSessions} compact />
+                          </td>
+
+                          <td className="px-4 py-3 text-center">
+                            <RoleBadge isSuperAdmin={isSuperAdmin} roleName={roleName} />
+                          </td>
+
+                          <td className="px-4 py-3 text-center">
+                            {isRegistered ? (
+                              <div className="flex shrink-0 justify-center">
+                                <Switch
+                                  checked={entry.user?.status === "ACTIVE"}
+                                  onChange={() =>
+                                    handleStatusToggle(entry.email, entry.user?.status || "ACTIVE")
+                                  }
+                                  disabled={!canManageMemberStatus || isSuperAdmin}
+                                />
+                              </div>
+                            ) : (
+                              <span className="whitespace-nowrap rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[10.5px] font-bold text-amber-700 dark:text-amber-300">
+                                等待加入
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="px-5 py-3 text-center">
+                            <div className="flex justify-center">
+                              <div className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-black/[0.07] bg-black/[0.02] p-1 dark:border-white/[0.08] dark:bg-white/[0.03]">
                                 {renderDataVisibilityToggle(entry, true)}
-                                {isRegistered && canViewMemberOrders && entry.user?.canViewData !== false ? (
-                                  (() => {
-                                    const isConfigured = isMaiyatianConfigured(entry.user);
-                                    return (
-                                      <button
-                                        onClick={() => {
-                                          if (!isConfigured) {
-                                            showToast("该成员未配置麦芽田账号凭证", "info");
-                                            return;
+
+                                {isRegistered &&
+                                canViewMemberOrders &&
+                                entry.user?.canViewData !== false
+                                  ? (() => {
+                                      const isConfigured = isMaiyatianConfigured(entry.user);
+                                      return (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (!isConfigured) {
+                                              showToast("该成员未配置麦芽田账号凭证", "info");
+                                              return;
+                                            }
+                                            setViewOrdersUser({
+                                              id: entry.user!.id,
+                                              name: entry.user?.name || entry.email,
+                                              email: entry.email,
+                                              roleName:
+                                                entry.user?.roleProfile?.name ||
+                                                entry.roleProfile?.name,
+                                            });
+                                          }}
+                                          disabled={!isConfigured}
+                                          className={cn(
+                                            "relative flex h-8 w-8 items-center justify-center rounded-full transition-colors",
+                                            isConfigured
+                                              ? cn(cookieTone(entry.user!.id), "cursor-pointer hover:opacity-85")
+                                              : "cursor-not-allowed text-muted-foreground/30 opacity-45"
+                                          )}
+                                          title={
+                                            isConfigured
+                                              ? `查看麦芽田订单数据（${cookieLabel(entry.user!.id)}）`
+                                              : "该成员未配置麦芽田账号凭证"
                                           }
-                                          setViewOrdersUser({
-                                            id: entry.user!.id,
-                                            name: entry.user?.name || entry.email,
-                                            email: entry.email,
-                                            roleName: entry.user?.roleProfile?.name || entry.roleProfile?.name,
-                                          });
-                                        }}
-                                        disabled={!isConfigured}
-                                        className={cn(
-                                          "relative h-8 w-8 rounded-full flex items-center justify-center transition-all",
-                                          isConfigured
-                                            ? cn(cookieTone(entry.user!.id), "hover:scale-110 active:scale-95 cursor-pointer")
-                                            : "text-muted-foreground/30 bg-muted/10 cursor-not-allowed opacity-40 border border-transparent"
-                                        )}
-                                        title={
-                                          isConfigured
-                                            ? `查看麦芽田订单数据（${cookieLabel(entry.user!.id)}）`
-                                            : "该成员未配置麦芽田账号凭证"
-                                        }
-                                      >
-                                        <ShoppingBag size={15} />
-                                        {entry.user?.hasMaiyatianCookie && entry.user?.maiyatianCookieCount && entry.user.maiyatianCookieCount > 1 ? (
-                                          <span className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-muted px-0.5 text-[8px] font-black text-foreground ring-2 ring-background leading-none">
-                                            {entry.user.maiyatianCookieCount}
-                                          </span>
-                                        ) : null}
-                                      </button>
-                                    );
-                                  })()
-                                ) : null}
-                               {isRegistered && canManageMembers && !isSuperAdmin ? (
+                                        >
+                                          <ShoppingBag size={14.5} />
+                                          {entry.user?.hasMaiyatianCookie &&
+                                          entry.user?.maiyatianCookieCount &&
+                                          entry.user.maiyatianCookieCount > 1 ? (
+                                            <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-foreground px-0.5 font-mono text-[8.5px] font-black leading-none text-background ring-2 ring-white dark:bg-white dark:text-black dark:ring-[#111622]">
+                                              {entry.user.maiyatianCookieCount}
+                                            </span>
+                                          ) : null}
+                                        </button>
+                                      );
+                                    })()
+                                  : null}
+
+                                {isRegistered && canManageMembers && !isSuperAdmin ? (
                                   <button
+                                    type="button"
                                     onClick={() => {
                                       setEditingUserId(entry.user!.id);
                                       setCurrentRoleId(entry.user!.roleProfileId);
                                     }}
-                                    className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-primary/15 hover:text-primary transition-all hover:scale-110 active:scale-95"
-                                    title="角色分配"
+                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sky-500/14 hover:text-sky-600 dark:hover:text-sky-400"
+                                    title="分配角色"
+                                    aria-label="分配角色"
                                   >
-                                    <Settings2 size={15} />
+                                    <Settings2 size={14.5} />
                                   </button>
                                 ) : null}
+
                                 {isRegistered && canManageMemberLibraries && !isSuperAdmin ? (
                                   <button
+                                    type="button"
                                     onClick={() => {
                                       setAuthLibraryUserId(entry.user!.id);
-                                      setSelectedLibraryIds(entry.user!.accessibleLibraries?.map(l => l.id) || []);
+                                      setSelectedLibraryIds(
+                                        entry.user!.accessibleLibraries?.map((l) => l.id) || []
+                                      );
                                     }}
-                                    className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-indigo-500/15 hover:text-indigo-600 transition-all hover:scale-110 active:scale-95"
+                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-teal-500/14 hover:text-teal-600 dark:hover:text-teal-400"
                                     title="商品库授权"
+                                    aria-label="商品库授权"
                                   >
-                                    <FolderLock size={15} />
+                                    <FolderLock size={14.5} />
                                   </button>
                                 ) : null}
-                               {canManageWhitelist && (
-                                 <button
-                                   onClick={() => setEditingRemarkEntry(entry)}
-                                   className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-amber-500/15 hover:text-amber-600 transition-all hover:scale-110 active:scale-95"
-                                   title="编辑备注"
-                                 >
-                                   <NotebookPen size={15} />
-                                 </button>
-                               )}
-                               {canManageWhitelist && !isSuperAdmin && (
-                                 <button
-                                    onClick={() => setDeleteEmail(entry.email)}
-                                    className="h-8 w-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-red-500/15 hover:text-red-500 transition-all hover:scale-110 active:scale-95"
-                                    title={isRegistered ? "移除成员" : "撤销邀请"}
-                                 >
-                                    <Trash2 size={15} />
-                                 </button>
-                               )}
-                            </div>
-                         </div>
-                       </td>
-                     </tr>
-                   );
-                 })
-               )}
-             </tbody>
-           </table>
-         </div>
 
-        {/* Members Cards - Mobile */}
-        <div className="md:hidden divide-y divide-border">
-          {isLoading ? (
-            <div className="py-20 text-center text-muted-foreground">
-              <Loader2 className="animate-spin mx-auto mb-4 text-primary" size={32} />
-              <p>正在整理成员目录...</p>
+                                {canManageWhitelist ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingRemarkEntry(entry)}
+                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-amber-500/14 hover:text-amber-600 dark:hover:text-amber-400"
+                                    title="编辑备注"
+                                    aria-label="编辑备注"
+                                  >
+                                    <NotebookPen size={14.5} />
+                                  </button>
+                                ) : null}
+
+                                {canManageWhitelist && !isSuperAdmin ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteEmail(entry.email)}
+                                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/14 hover:text-rose-600 dark:hover:text-rose-400"
+                                    title={isRegistered ? "移除成员" : "撤销邀请"}
+                                    aria-label={isRegistered ? "移除成员" : "撤销邀请"}
+                                  >
+                                    <Trash2 size={14.5} />
+                                  </button>
+                                ) : null}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
-          ) : filteredEntries.length === 0 ? (
-            <div className="py-20 text-center text-muted-foreground">暂无成员数据</div>
-          ) : (
-            filteredEntries.map((entry) => {
-              const isRegistered = !!entry.user;
-              const isSuperAdmin = entry.user?.role === "SUPER_ADMIN";
-              const roleName = isSuperAdmin ? "超级管理员" : (isRegistered ? entry.user?.roleProfile?.name : entry.roleProfile?.name);
-              
-              return (
-                <div key={entry.id} className="p-2.5 sm:p-3 transition-colors hover:bg-muted/10">
-                  <div className="rounded-2xl border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background dark:border-white/10 dark:from-white/[0.06] dark:via-white/[0.03] dark:to-transparent p-3 sm:p-3.5 shadow-xs backdrop-blur-md">
-                    {/* 顶部 Header：头像 + 姓名/角色/邮箱/备注 + 状态Switch与勾选 */}
+          </div>
+
+          {/* 5. 移动端成员卡片列表（独立卡片，零嵌套框套框） */}
+          <div className="space-y-2.5 md:hidden">
+            {!isLoading && filteredEntries.length > 0 ? (
+              <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
+                <span className="font-mono tabular-nums">
+                  共 {filteredEntries.length} 位成员
+                </span>
+                {selectableFilteredEntries.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={toggleSelectAllFiltered}
+                    className="inline-flex cursor-pointer items-center gap-1.5 font-bold text-foreground/85"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "inline-flex h-4.5 w-4.5 items-center justify-center rounded-full border transition-colors",
+                        allFilteredSelected
+                          ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                          : "border-black/22 bg-white dark:border-white/25 dark:bg-white/[0.04]"
+                      )}
+                    >
+                      {allFilteredSelected ? <Check size={10} strokeWidth={3.5} /> : null}
+                    </span>
+                    <span>{allFilteredSelected ? "取消全选" : "全选"}</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {isLoading ? (
+              <div className={cn(SURFACE_CARD_CLASS, "py-16 text-center text-muted-foreground")}>
+                <Loader2 className="mx-auto mb-3 animate-spin text-foreground/60" size={26} />
+                <p className="text-xs font-semibold">正在整理成员目录...</p>
+              </div>
+            ) : filteredEntries.length === 0 ? (
+              <div className={cn(SURFACE_CARD_CLASS, "py-16 text-center")}>
+                <p className="text-sm font-bold text-foreground/85">未找到匹配的成员</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {hasActiveFilters ? "可尝试清空搜索词或切换状态筛选" : "暂无成员数据"}
+                </p>
+              </div>
+            ) : (
+              filteredEntries.map((entry) => {
+                const isRegistered = Boolean(entry.user);
+                const isSuperAdmin = entry.user?.role === "SUPER_ADMIN";
+                const isSelected = selectedEmails.includes(entry.email);
+                const isOnline = Boolean(entry.user?.deviceSessions?.length);
+                const roleName = resolveRoleName(entry);
+
+                return (
+                  <div
+                    key={entry.id}
+                    className={cn(
+                      "rounded-[22px] border bg-white p-3.5 transition-colors dark:bg-[#111622]",
+                      isSelected
+                        ? "border-foreground/50 dark:border-white/50"
+                        : "border-black/8 dark:border-white/10"
+                    )}
+                  >
+                    {/* 顶部：头像 + 信息 + 开关/勾选 */}
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="flex min-w-0 flex-1 items-center gap-2.5">
                         <MemberAvatar
                           isRegistered={isRegistered}
+                          isOnline={isOnline}
                           email={entry.email}
                           name={entry.user?.name}
                           size="md"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-sm font-bold truncate">
-                              {isRegistered ? (entry.user?.name || entry.email.split('@')[0]) : "待邀请成员"}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-[13.5px] font-bold text-foreground">
+                              {isRegistered
+                                ? entry.user?.name || entry.email.split("@")[0]
+                                : "待邀请成员"}
                             </span>
                             <RoleBadge isSuperAdmin={isSuperAdmin} roleName={roleName} size="sm" />
                           </div>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground font-mono flex-wrap">
-                            <span className="truncate max-w-[190px]">{entry.email}</span>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span className="max-w-[180px] truncate font-mono text-[11px] text-muted-foreground">
+                              {entry.email}
+                            </span>
                             {entry.remark && entry.remark !== "系统超级管理员" ? (
-                              <span className="inline-flex max-w-[120px] items-center rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-500/20 truncate">
+                              <span className="inline-flex max-w-[120px] items-center truncate rounded-full border border-amber-500/20 bg-amber-500/10 px-1.5 py-px text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                                 {entry.remark}
                               </span>
                             ) : null}
@@ -1365,329 +2441,354 @@ export function UserManager() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                      <div className="flex shrink-0 items-center gap-2 pt-0.5">
                         {isRegistered ? (
                           <Switch
-                            checked={entry.user?.status === 'ACTIVE'}
-                            onChange={() => handleStatusToggle(entry.email, entry.user?.status || 'ACTIVE')}
+                            checked={entry.user?.status === "ACTIVE"}
+                            onChange={() =>
+                              handleStatusToggle(entry.email, entry.user?.status || "ACTIVE")
+                            }
                             disabled={!canManageMemberStatus || isSuperAdmin}
                           />
                         ) : (
-                          <span className="shrink-0 rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">等待加入</span>
+                          <span className="shrink-0 rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                            等待加入
+                          </span>
                         )}
                         {isSuperAdmin ? (
-                          <SelectionCircleButton
-                            checked={false}
-                            disabled
-                            title="不可勾选"
-                          />
+                          <SelectionCircleButton checked={false} disabled title="不可勾选" />
                         ) : (
-                          <SelectionCircleButton checked={selectedEmails.includes(entry.email)} onClick={() => toggleSelectEmail(entry.email)} />
+                          <SelectionCircleButton
+                            checked={isSelected}
+                            onClick={() => toggleSelectEmail(entry.email)}
+                          />
                         )}
                       </div>
                     </div>
 
-                    {/* 元数据行：最后活动与在线设备合并为紧凑双列 */}
-                    <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl bg-muted/30 dark:bg-white/[0.02] px-3 py-2 border border-border/40 text-xs">
+                    {/* 中部元数据双列 */}
+                    <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-2xl border border-black/[0.06] bg-black/[0.02] px-3 py-2 dark:border-white/[0.07] dark:bg-white/[0.03]">
                       <div className="min-w-0">
-                        <div className="text-[10px] font-semibold text-muted-foreground">最后活动</div>
-                        <div className="mt-0.5 text-xs font-semibold text-foreground truncate">
+                        <div className="text-[10px] font-semibold text-muted-foreground">
+                          最后活动
+                        </div>
+                        <div className="mt-0.5 truncate font-mono text-[11.5px] font-semibold tabular-nums text-foreground">
                           {isRegistered ? formatLastActiveAt(entry.user?.lastActiveAt) : "暂无记录"}
                         </div>
                       </div>
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-semibold text-muted-foreground">在线设备</div>
-                        <div className="mt-0.5 flex flex-wrap gap-1 items-center truncate">
+                      <div className="min-w-0 border-l border-black/[0.06] pl-2.5 dark:border-white/[0.07]">
+                        <div className="text-[10px] font-semibold text-muted-foreground">
+                          在线设备
+                        </div>
+                        <div className="mt-0.5 flex items-center truncate">
                           <DevicePresence devices={entry.user?.deviceSessions} />
                         </div>
                       </div>
                     </div>
 
-                    {entry.user?.dataHidden ? <div className="mt-2 text-xs text-muted-foreground">数据已隐藏 · 仅本人和超级管理员可见</div> : null}
-                    {/* 操作按钮区 */}
+                    {entry.user?.dataHidden ? (
+                      <div className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                        <EyeOff size={12} className="shrink-0" />
+                        <span>数据已隐藏 · 仅本人和超级管理员可见</span>
+                      </div>
+                    ) : null}
+
+                    {/* 底部克制统一操作栏 */}
                     <div className="mt-2.5 grid grid-cols-2 gap-1.5">
                       {renderDataVisibilityToggle(entry)}
-                      {canManageWhitelist && (
+
+                      {canManageWhitelist ? (
                         <button
+                          type="button"
                           onClick={() => setEditingRemarkEntry(entry)}
-                          className={`h-8 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold transition-all hover:bg-amber-500/20 active:scale-95 flex items-center justify-center gap-1.5 border border-amber-500/20 ${
-                            !isRegistered ? "col-span-1" : ""
-                          }`}
+                          className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-black/8 bg-black/[0.02] text-xs font-bold text-foreground/85 transition-colors hover:bg-black/[0.05] dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.07]"
                         >
-                          <NotebookPen size={13} />
-                          备注
+                          <NotebookPen size={13} className="text-amber-600 dark:text-amber-400" />
+                          <span>备注</span>
                         </button>
-                      )}
-                      {isRegistered && canManageMembers && !isSuperAdmin && (
+                      ) : null}
+
+                      {isRegistered && canManageMembers && !isSuperAdmin ? (
                         <button
+                          type="button"
                           onClick={() => {
                             setEditingUserId(entry.user!.id);
                             setCurrentRoleId(entry.user!.roleProfileId);
                           }}
-                          className="h-8 rounded-xl bg-primary/10 text-primary text-xs font-bold transition-all hover:bg-primary/20 active:scale-95 flex items-center justify-center gap-1.5 border border-primary/20"
+                          className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-black/8 bg-black/[0.02] text-xs font-bold text-foreground/85 transition-colors hover:bg-black/[0.05] dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.07]"
                         >
-                          <Settings2 size={13} />
-                          角色分配
+                          <Settings2 size={13} className="text-sky-600 dark:text-sky-400" />
+                          <span>分配角色</span>
                         </button>
-                      )}
-                      {isRegistered && canViewMemberOrders && entry.user?.canViewData !== false && (
-                        (() => {
-                          const isConfigured = isMaiyatianConfigured(entry.user);
-                          return (
-                            <button
-                              onClick={() => {
-                                if (!isConfigured) {
-                                  showToast("该成员未配置麦芽田账号凭证", "info");
-                                  return;
-                                }
-                                setViewOrdersUser({
-                                  id: entry.user!.id,
-                                  name: entry.user?.name || entry.email,
-                                  email: entry.email,
-                                  roleName: entry.user?.roleProfile?.name || entry.roleProfile?.name,
-                                });
-                              }}
-                              disabled={!isConfigured}
-                              className={cn(
-                                "h-8 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 border",
-                                isConfigured
-                                  ? cn(cookieTone(entry.user!.id), "hover:scale-[1.01] active:scale-95 cursor-pointer")
-                                  : "border-border/30 text-muted-foreground/40 bg-muted/10 cursor-not-allowed opacity-50 shadow-none"
-                              )}
-                              title={isConfigured ? undefined : "未配置麦芽田账号凭证"}
-                            >
-                              <ShoppingBag size={13} className="shrink-0" />
-                              <span className="truncate">麦芽田订单</span>
-                              <span className="text-[10px] font-semibold shrink-0">
-                                ({cookieShortLabel(entry.user!.id)})
-                              </span>
-                            </button>
-                          );
-                        })()
-                      )}
-                      {isRegistered && canManageMemberLibraries && !isSuperAdmin && (
+                      ) : null}
+
+                      {isRegistered &&
+                      canViewMemberOrders &&
+                      entry.user?.canViewData !== false
+                        ? (() => {
+                            const isConfigured = isMaiyatianConfigured(entry.user);
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!isConfigured) {
+                                    showToast("该成员未配置麦芽田账号凭证", "info");
+                                    return;
+                                  }
+                                  setViewOrdersUser({
+                                    id: entry.user!.id,
+                                    name: entry.user?.name || entry.email,
+                                    email: entry.email,
+                                    roleName:
+                                      entry.user?.roleProfile?.name || entry.roleProfile?.name,
+                                  });
+                                }}
+                                disabled={!isConfigured}
+                                className={cn(
+                                  "inline-flex h-8.5 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold transition-colors",
+                                  isConfigured
+                                    ? "cursor-pointer border-black/8 bg-black/[0.02] text-foreground/90 hover:bg-black/[0.05] dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.07]"
+                                    : "cursor-not-allowed border-black/[0.05] bg-black/[0.01] text-muted-foreground/45 dark:border-white/[0.06]"
+                                )}
+                              >
+                                <ShoppingBag size={13} className="shrink-0" />
+                                <span className="truncate">订单</span>
+                                {isConfigured ? (
+                                  <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+                                    <span
+                                      className={cn(
+                                        "h-1.5 w-1.5 rounded-full",
+                                        cookieDotTone(entry.user!.id)
+                                      )}
+                                    />
+                                    <span>{cookieShortLabel(entry.user!.id)}</span>
+                                  </span>
+                                ) : null}
+                              </button>
+                            );
+                          })()
+                        : null}
+
+                      {isRegistered && canManageMemberLibraries && !isSuperAdmin ? (
                         <button
+                          type="button"
                           onClick={() => {
                             setAuthLibraryUserId(entry.user!.id);
-                            setSelectedLibraryIds(entry.user!.accessibleLibraries?.map(l => l.id) || []);
+                            setSelectedLibraryIds(
+                              entry.user!.accessibleLibraries?.map((l) => l.id) || []
+                            );
                           }}
-                          className="h-8 rounded-xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition-all hover:bg-indigo-500/20 active:scale-95 flex items-center justify-center gap-1.5 border border-indigo-500/20"
+                          className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-black/8 bg-black/[0.02] text-xs font-bold text-foreground/85 transition-colors hover:bg-black/[0.05] dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.07]"
                         >
-                          <FolderLock size={13} className="shrink-0" />
-                          商品库授权
+                          <FolderLock size={13} className="shrink-0 text-teal-600 dark:text-teal-400" />
+                          <span>商品库授权</span>
                         </button>
-                      )}
-                      {canManageWhitelist && !isSuperAdmin && (
+                      ) : null}
+
+                      {canManageWhitelist && !isSuperAdmin ? (
                         <button
+                          type="button"
                           onClick={() => setDeleteEmail(entry.email)}
                           className={cn(
-                            "h-7.5 rounded-lg text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-all flex items-center justify-center gap-1.5 active:scale-95",
-                            isRegistered ? "col-span-2 mt-0.5 border border-red-500/15" : "col-span-1 h-8 rounded-xl bg-red-500/10 border border-red-500/20"
+                            "inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/[0.07] text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/14 dark:text-rose-400",
+                            isRegistered ? "col-span-2" : "col-span-1"
                           )}
                         >
                           <Trash2 size={13} className="shrink-0" />
-                          {isRegistered ? "移除成员" : "撤销邀请"}
+                          <span>{isRegistered ? "移除成员" : "撤销邀请"}</span>
                         </button>
-                      )}
+                      ) : null}
                     </div>
                   </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
- 
-      </>
+                );
+              })
+            )}
+          </div>
+        </>
       )}
 
-       {/* Role Assignment Modal */}
-       {editingUserId && canManageMembers && (
-         <RoleAssignmentModal 
-             roles={roles}
-             currentRoleId={currentRoleId}
-             onClose={() => setEditingUserId(null)}
-             onSave={handleRoleSave}
-             isSaving={isSaving}
-         />
-       )}
-
-       {isBatchRoleOpen && canManageMembers && (
-         <RoleAssignmentModal
-           roles={roles}
-           currentRoleId={null}
-           onClose={() => setIsBatchRoleOpen(false)}
-           onSave={runBatchRoleSave}
-           isSaving={isSaving}
-         />
-       )}
-
-       {editingRemarkEntry && canManageWhitelist && (
-         <RemarkModal
-           email={editingRemarkEntry.email}
-           initialRemark={editingRemarkEntry.remark}
-           onClose={() => setEditingRemarkEntry(null)}
-           onSave={handleRemarkSave}
-           isSaving={isSavingRemark}
-         />
-       )}
- 
-       {canManageWhitelist && (
-         <ConfirmModal
-           isOpen={!!deleteEmail}
-           onClose={() => setDeleteEmail(null)}
-           onConfirm={async () => {
-               if (!deleteEmail) return;
-               if (deleteEmail === "__BATCH__") {
-                   await runBatchDelete();
-                   setDeleteEmail(null);
-                   return;
-               }
-               const res = await fetch(`/api/admin/whitelist?email=${deleteEmail}`, { method: "DELETE" });
-               if (res.ok) {
-                   showToast("已成功移除", "success");
-                   fetchData();
-               } else {
-                   showToast("操作失败", "error");
-               }
-               setDeleteEmail(null);
-           }}
-           title={(() => {
-               if (deleteEmail === "__BATCH__") {
-                 return "批量移除";
-               }
-               const entry = entries.find(e => e.email === deleteEmail);
-               return entry?.user ? "移除成员" : "撤销邀请";
-           })()}
-           message={(() => {
-               if (deleteEmail === "__BATCH__") {
-                 return `确定要批量移除选中的 ${selectedEntries.length} 个成员或邀请吗？`;
-               }
-               const entry = entries.find(e => e.email === deleteEmail);
-               return entry?.user 
-                  ? `确定要移除成员 ${entry.user.name || deleteEmail} 吗？移除后该账号将无法登录且所有权限将被收回。`
-                  : `确定要撤销对 ${deleteEmail} 的入驻邀请吗？`;
-           })()}
-           variant="danger"
-         />
-       )}
-
-       {/* 商品库授权 Modal */}
-      {authLibraryUserId && (
-        <ConfirmModal
-          isOpen={!!authLibraryUserId}
-          onClose={() => setAuthLibraryUserId(null)}
-          onConfirm={handleSaveUserLibraries}
-          title="商品库访问授权"
-          confirmLabel="保存授权"
-          variant="primary"
-          message={
-            <div className="space-y-4 py-2">
-              <p className="text-xs text-muted-foreground">
-                请选择该成员可以访问的商品模板库。可单选、多选，也可以不选择。
-              </p>
-              <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
-                {allLibraries.map((lib) => {
-                  const isChecked = selectedLibraryIds.includes(lib.id);
-                  
-                  return (
-                    <div
-                      key={lib.id}
-                      onClick={() => {
-                        if (isChecked) {
-                          setSelectedLibraryIds(prev => prev.filter(id => id !== lib.id));
-                        } else {
-                          setSelectedLibraryIds(prev => [...prev, lib.id]);
-                        }
-                      }}
-                      className={`flex items-center justify-between p-3.5 rounded-2xl border text-sm transition-all cursor-pointer select-none ${
-                        isChecked
-                          ? "border-primary/40 bg-primary/8 text-foreground shadow-2xs"
-                          : "border-border/60 hover:bg-muted/20 text-muted-foreground hover:border-border"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="pointer-events-none">
-                          <SelectionCircleButton
-                            checked={isChecked}
-                            onClick={() => {}}
-                          />
-                        </div>
-                        <span className="font-semibold">{lib.name}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          }
+      {/* 邀请新成员弹窗 */}
+      {isInviteOpen && canManageWhitelist ? (
+        <InviteMemberModal
+          roles={roles}
+          defaultRoleId={defaultInviteRoleId}
+          onClose={() => setIsInviteOpen(false)}
+          onSubmit={handleInviteSubmit}
+          isInviting={isInviting}
         />
-      )}
+      ) : null}
 
-       <ActionBar
-         selectedCount={shouldHideActionBar || showLeaderboard ? 0 : selectedEntries.length}
-         totalCount={filteredEntries.length}
-         onToggleSelectAll={toggleSelectAllFiltered}
-         onClear={() => setSelectedEmails([])}
-         label="项"
-         extraActions={[
-           ...(canManageMemberStatus ? [
-             {
-               label: "批量启用",
-               icon: <UserCheck size={14} />,
-               onClick: () => void runBatchStatusChange("ACTIVE"),
-               title: "批量启用",
-             },
-             {
-               label: "批量禁用",
-               icon: <Ban size={14} />,
-               onClick: () => void runBatchStatusChange("DISABLED"),
-               title: "批量禁用",
-             },
-           ] : []),
-           ...(canManageMembers ? [
-             {
-               label: "批量分配角色",
-               icon: <Settings2 size={14} />,
-               onClick: () => setIsBatchRoleOpen(true),
-               title: "批量分配角色",
-             },
-           ] : []),
-           ...(canManageWhitelist ? [
-             {
-               label: "批量移除",
-               icon: <Trash2 size={14} />,
-               onClick: () => setDeleteEmail("__BATCH__"),
-               title: "批量移除",
-               variant: "danger" as const,
-             },
-           ] : []),
-         ].filter((action) => {
-           if ((action.label === "批量启用" || action.label === "批量禁用") && (isBatchRunning || selectedRegisteredEntries.length === 0)) {
-             return false;
-           }
-           if (action.label === "批量分配角色" && isSaving) {
-             return false;
-           }
-           if (action.label === "批量移除" && isBatchRunning) {
-             return false;
-           }
-           return true;
-         })}
-       />
+      {/* 单个角色分配弹窗 */}
+      {editingUserId && canManageMembers ? (
+        <RoleAssignmentModal
+          title="设置成员角色"
+          subtitle={
+            editingUserEntry
+              ? `${editingUserEntry.user?.name || editingUserEntry.email} · 选择角色模板更新权限`
+              : "选择一个角色模板以更新访问权限集"
+          }
+          roles={roles}
+          currentRoleId={currentRoleId}
+          onClose={() => setEditingUserId(null)}
+          onSave={handleRoleSave}
+          isSaving={isSaving}
+        />
+      ) : null}
 
-        {/* 成员订单数据弹窗 */}
-        <UserOrdersModal
-          key={viewOrdersUser?.id || "closed"}
-          isOpen={Boolean(viewOrdersUser)}
-          onClose={() => setViewOrdersUser(null)}
-          userId={viewOrdersUser?.id || null}
-         userName={viewOrdersUser?.name}
-         userEmail={viewOrdersUser?.email}
-         roleName={viewOrdersUser?.roleName}
-         canViewProductCosts={sessionUser?.role === "SUPER_ADMIN" || sessionUser?.id === viewOrdersUser?.id}
-         canManageOrders={sessionUser?.role === "SUPER_ADMIN"}
-       />
+      {/* 批量角色分配弹窗 */}
+      {isBatchRoleOpen && canManageMembers ? (
+        <RoleAssignmentModal
+          title={`批量分配角色 (${selectedEntries.length} 人)`}
+          subtitle="将为选中的成员统一更新角色模板"
+          roles={roles}
+          currentRoleId={null}
+          onClose={() => setIsBatchRoleOpen(false)}
+          onSave={runBatchRoleSave}
+          isSaving={isSaving}
+        />
+      ) : null}
+
+      {/* 编辑备注弹窗 */}
+      {editingRemarkEntry && canManageWhitelist ? (
+        <RemarkModal
+          email={editingRemarkEntry.email}
+          initialRemark={editingRemarkEntry.remark}
+          onClose={() => setEditingRemarkEntry(null)}
+          onSave={handleRemarkSave}
+          isSaving={isSavingRemark}
+        />
+      ) : null}
+
+      {/* 商品库访问授权弹窗 */}
+      {authLibraryUserId ? (
+        <LibraryAuthModal
+          memberLabel={
+            authLibraryEntry
+              ? `${authLibraryEntry.user?.name || "成员"} (${authLibraryEntry.email})`
+              : "配置可访问的商品模板库"
+          }
+          libraries={allLibraries}
+          selectedLibraryIds={selectedLibraryIds}
+          onChangeSelected={setSelectedLibraryIds}
+          onClose={() => setAuthLibraryUserId(null)}
+          onSave={handleSaveUserLibraries}
+          isSaving={isSaving}
+        />
+      ) : null}
+
+      {/* 移除确认弹窗 */}
+      {canManageWhitelist ? (
+        <ConfirmModal
+          isOpen={Boolean(deleteEmail)}
+          onClose={() => setDeleteEmail(null)}
+          onConfirm={async () => {
+            if (!deleteEmail) return;
+            if (deleteEmail === "__BATCH__") {
+              await runBatchDelete();
+              setDeleteEmail(null);
+              return;
+            }
+            const res = await fetch(`/api/admin/whitelist?email=${encodeURIComponent(deleteEmail)}`, {
+              method: "DELETE",
+            });
+            if (res.ok) {
+              showToast("已成功移除", "success");
+              void fetchData(true);
+            } else {
+              showToast("操作失败", "error");
+            }
+            setDeleteEmail(null);
+          }}
+          title={(() => {
+            if (deleteEmail === "__BATCH__") return "批量移除";
+            const entry = entries.find((e) => e.email === deleteEmail);
+            return entry?.user ? "移除成员" : "撤销邀请";
+          })()}
+          message={(() => {
+            if (deleteEmail === "__BATCH__") {
+              return `确定要批量移除选中的 ${selectedEntries.length} 个成员或邀请吗？`;
+            }
+            const entry = entries.find((e) => e.email === deleteEmail);
+            return entry?.user
+              ? `确定要移除成员 ${entry.user.name || deleteEmail} 吗？移除后该账号将无法登录且所有权限将被收回。`
+              : `确定要撤销对 ${deleteEmail} 的入驻邀请吗？`;
+          })()}
+          variant="danger"
+        />
+      ) : null}
+
+      {/* 底部批量操作栏 */}
+      <ActionBar
+        selectedCount={shouldHideActionBar || showLeaderboard ? 0 : selectedEntries.length}
+        totalCount={selectableFilteredEntries.length}
+        onToggleSelectAll={toggleSelectAllFiltered}
+        onClear={() => setSelectedEmails([])}
+        label="项"
+        extraActions={[
+          ...(canManageMemberStatus
+            ? [
+                {
+                  label: "批量启用",
+                  icon: <UserCheck size={14} />,
+                  onClick: () => void runBatchStatusChange("ACTIVE"),
+                  title: "批量启用",
+                },
+                {
+                  label: "批量禁用",
+                  icon: <Ban size={14} />,
+                  onClick: () => void runBatchStatusChange("DISABLED"),
+                  title: "批量禁用",
+                },
+              ]
+            : []),
+          ...(canManageMembers
+            ? [
+                {
+                  label: "批量分配角色",
+                  icon: <Settings2 size={14} />,
+                  onClick: () => setIsBatchRoleOpen(true),
+                  title: "批量分配角色",
+                },
+              ]
+            : []),
+          ...(canManageWhitelist
+            ? [
+                {
+                  label: "批量移除",
+                  icon: <Trash2 size={14} />,
+                  onClick: () => setDeleteEmail("__BATCH__"),
+                  title: "批量移除",
+                  variant: "danger" as const,
+                },
+              ]
+            : []),
+        ].filter((action) => {
+          if (
+            (action.label === "批量启用" || action.label === "批量禁用") &&
+            (isBatchRunning || selectedRegisteredEntries.length === 0)
+          ) {
+            return false;
+          }
+          if (action.label === "批量分配角色" && isSaving) return false;
+          if (action.label === "批量移除" && isBatchRunning) return false;
+          return true;
+        })}
+      />
+
+      {/* 成员订单数据弹窗 */}
+      <UserOrdersModal
+        key={viewOrdersUser?.id || "closed"}
+        isOpen={Boolean(viewOrdersUser)}
+        onClose={() => setViewOrdersUser(null)}
+        userId={viewOrdersUser?.id || null}
+        userName={viewOrdersUser?.name}
+        userEmail={viewOrdersUser?.email}
+        roleName={viewOrdersUser?.roleName}
+        canViewProductCosts={
+          sessionUser?.role === "SUPER_ADMIN" || sessionUser?.id === viewOrdersUser?.id
+        }
+        canManageOrders={sessionUser?.role === "SUPER_ADMIN"}
+      />
     </div>
   );
 }

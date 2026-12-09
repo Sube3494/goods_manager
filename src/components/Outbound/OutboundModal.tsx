@@ -412,6 +412,15 @@ export function OutboundModal({ isOpen, onClose, onSubmit }: OutboundModalProps)
 
   const displayProducts = products.filter(product => product.shopId === selectedShopId);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSubmitting) onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
+
   if (!isOpen) return null;
 
   return createPortal(
@@ -421,218 +430,225 @@ export function OutboundModal({ isOpen, onClose, onSubmit }: OutboundModalProps)
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-          onClick={onClose}
+          transition={{ duration: 0.16 }}
+          className="absolute inset-0 bg-black/55"
+          onClick={() => {
+            if (!isSubmitting) onClose();
+          }}
         />
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
+          initial={{ opacity: 0, scale: 0.98, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="relative w-full max-w-4xl h-[92dvh] sm:h-[680px] max-h-[92dvh] sm:max-h-[85vh] overflow-hidden rounded-[24px] sm:rounded-[32px] bg-white dark:bg-gray-900/95 backdrop-blur-2xl border border-border/60 dark:border-white/10 shadow-2xl flex flex-col mx-1 sm:mx-0"
+          exit={{ opacity: 0, scale: 0.98, y: 10 }}
+          transition={{ duration: 0.16 }}
+          className="relative mx-1 flex h-[92dvh] max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-[24px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] sm:mx-0 sm:h-[680px] sm:max-h-[85vh] sm:rounded-[28px]"
         >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-border/60 dark:border-white/10 px-4 sm:px-6 py-3.5 sm:py-4.5 shrink-0 bg-white/50 dark:bg-white/[0.03]">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          {/* 顶栏 */}
+          <div className="flex shrink-0 items-center justify-between border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+            <div className="flex items-center gap-3 min-w-0">
               {mobileView === "review" && (
                 <button
                   type="button"
                   onClick={() => setMobileView("selection")}
-                  className="md:hidden -ml-1 p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground transition-all shrink-0"
+                  className="-ml-1 shrink-0 cursor-pointer rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground md:hidden dark:hover:bg-white/10"
                   title="返回选择商品"
                 >
                   <ChevronLeft size={20} />
                 </button>
               )}
-              <div className="p-2 rounded-2xl bg-primary/10 text-primary hidden sm:flex items-center justify-center shadow-2xs shrink-0">
-                <Plus size={20} />
+              <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400 sm:flex">
+                <Plus size={18} />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base sm:text-xl font-black tracking-tight text-foreground truncate">
-                    {mobileView === "review" ? "出库信息与批次确认" : "选择出库商品"}
+                <h2 className="truncate text-base font-black tracking-tight text-foreground">
+                  {mobileView === "review" ? "出库信息与批次确认" : "新增出库登记"}
                 </h2>
-                <p className="hidden sm:block text-xs text-muted-foreground mt-0.5">记录销售、领用或库存损耗，支持指定批次精确扣减</p>
-                <p className="sm:hidden text-[11px] text-muted-foreground mt-0.5 truncate">
-                  {mobileView === "review" 
-                    ? `已选 ${selectedItems.length} 项商品，请设置门店与批次` 
-                    : "点击商品加入出库清单，下一步可指定具体批次"}
+                <p className="mt-0.5 hidden text-[11px] text-muted-foreground sm:block">
+                  记录销售、领用或库存损耗，支持指定批次精确扣减
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:hidden">
+                  {mobileView === "review"
+                    ? `已选 ${selectedItems.length} 项商品，请确认门店与批次`
+                    : "点击商品加入出库清单，下一步可指定批次"}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-                {mobileView === "review" && (
-                    <button 
-                        type="button"
-                        onClick={() => setMobileView("selection")}
-                        className="text-[11px] font-bold text-primary px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/15 md:hidden transition-colors"
-                    >
-                        加商品
-                    </button>
-                )}
-                <button onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-white/10 transition-colors active:scale-95">
-                  <X size={18} />
+              {mobileView === "review" && (
+                <button
+                  type="button"
+                  onClick={() => setMobileView("selection")}
+                  className="cursor-pointer rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-700 transition-colors hover:bg-sky-500/18 md:hidden dark:text-sky-300"
+                >
+                  加商品
                 </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isSubmitting}
+                aria-label="关闭弹窗"
+                className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-45 dark:border-white/12 dark:hover:bg-white/10"
+              >
+                <X size={16} />
+              </button>
             </div>
           </div>
 
           <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
             {/* Left/Selection: Product Selection */}
-            <div className={`w-full md:w-80 border-r border-border/60 dark:border-white/10 flex flex-col justify-between bg-muted/20 dark:bg-white/[0.02] ${mobileView === "review" ? "hidden md:flex" : "flex"}`}>
-              <div className="p-4 sm:p-5 space-y-3">
+            <div className={`w-full md:w-80 border-r border-black/[0.06] dark:border-white/[0.07] flex flex-col justify-between bg-black/[0.015] dark:bg-white/[0.015] ${mobileView === "review" ? "hidden md:flex" : "flex"}`}>
+              <div className="p-4 space-y-3 border-b border-black/[0.06] dark:border-white/[0.06]">
                 <div className="space-y-1.5 md:hidden">
-                    <label className="text-[10px] uppercase tracking-widest font-black text-muted-foreground px-1">出库门店</label>
-                    <CustomSelect
-                        value={selectedShopId}
-                        onChange={setSelectedShopId}
-                        options={shops.map((shop) => ({
-                          value: shop.id,
-                          label: shop.name,
-                        }))}
-                        placeholder="选择门店"
-                        triggerClassName="bg-white/70 dark:bg-white/5 border border-border/60 dark:border-white/10 rounded-full px-4 py-2 h-[38px] text-xs font-bold shadow-2xs"
-                    />
+                  <label className="text-[11px] font-bold text-muted-foreground px-1">出库门店</label>
+                  <CustomSelect
+                    value={selectedShopId}
+                    onChange={setSelectedShopId}
+                    options={shops.map((shop) => ({
+                      value: shop.id,
+                      label: shop.name,
+                    }))}
+                    placeholder="选择门店"
+                    triggerClassName="bg-white dark:bg-white/[0.04] border border-black/10 dark:border-white/12 rounded-full px-3.5 h-9.5 text-xs font-bold"
+                  />
                 </div>
 
                 <div className="space-y-1.5">
-                    <label className="text-[10px] uppercase tracking-widest font-black text-muted-foreground px-1">快速查找</label>
-                    <div className="relative">
-                        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <input
-                            type="text"
-                            placeholder="输入名称或 SKU..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full pl-9 pr-4 py-2 rounded-full bg-white/70 dark:bg-white/5 border border-border/60 dark:border-white/10 text-xs font-bold focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary/50 transition-all shadow-2xs"
-                        />
-                    </div>
+                  <label className="text-[11px] font-bold text-muted-foreground px-1">快速查找</label>
+                  <div className="relative">
+                    <Search size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="text"
+                      placeholder="输入名称或 SKU..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="h-9.5 w-full rounded-full border border-black/10 bg-white pl-9 pr-4 text-xs font-medium text-foreground outline-none transition-colors focus:border-sky-500/50 dark:border-white/12 dark:bg-white/[0.04]"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-scroll p-2 space-y-1 relative scrollbar-none sm:scrollbar-thin">
-
-                {(isLoadingProducts || isSearching) ? (
-                    <div className="py-10 text-center flex flex-col items-center justify-center gap-3">
-                        <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                        <span className="text-xs text-muted-foreground font-medium">
-                            {isSearching ? "正在搜索..." : "正在加载商品..."}
-                        </span>
-                    </div>
+              <div className="flex-1 overflow-y-auto p-2.5 space-y-1 relative custom-scrollbar">
+                {isLoadingProducts || isSearching ? (
+                  <div className="py-10 text-center flex flex-col items-center justify-center gap-3">
+                    <div className="w-5 h-5 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
+                    <span className="text-xs text-muted-foreground font-medium">
+                      {isSearching ? "正在搜索..." : "正在加载商品..."}
+                    </span>
+                  </div>
                 ) : displayProducts.length > 0 ? (
                   <>
-                    {displayProducts.map(p => {
+                    {displayProducts.map((p) => {
                       const itemKey = p.shopProductId || p.id;
-                      const isSelected = selectedItems.some(item => getItemKey(item) === itemKey);
+                      const isSelected = selectedItems.some((item) => getItemKey(item) === itemKey);
                       return (
-                          <button
-                            key={itemKey}
-                            onClick={() => addItem(p)}
-                            className={`w-full text-left p-2 rounded-xl transition-all ${isSelected ? 'bg-primary/10 border-primary/20 ring-1 ring-primary/20 shadow-inner' : 'hover:bg-white dark:hover:bg-white/5 group'}`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="relative h-10 w-10 rounded-lg overflow-hidden border border-white/10 bg-muted shrink-0 shadow-sm">
-                                 {p.image ? <Image src={p.image} alt={p.name} fill className="object-cover" /> : <Package className="w-full h-full p-2 text-muted-foreground/40" />}
-                                 {isSelected && (
-                                     <div className="absolute inset-0 bg-primary/10 ring-2 ring-inset ring-primary/20" />
-                                 )}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className={`text-xs truncate ${isSelected ? 'text-primary font-medium' : 'text-foreground'}`} title={p.name}>{p.name}</p>
-                                <p className="text-[10px] text-muted-foreground truncate font-mono uppercase tracking-tighter">{p.sku}</p>
-                                {p.shopName && (
-                                  <span className="inline-flex items-center gap-0.5 rounded-full border border-sky-500/20 bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-bold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300 shadow-2xs mt-0.5">
-                                    <Store size={8} className="text-sky-600 dark:text-sky-400 shrink-0" />
-                                    <span>{p.shopName}</span>
-                                  </span>
-                                )}
-                              </div>
-                               <div className="flex items-center gap-1.5 shrink-0">
-                                  <div className={`text-[10px] font-bold px-2 py-0.5 rounded-full transition-all ${isSelected ? 'bg-primary/20 text-primary border border-primary/20 shadow-2xs' : 'bg-muted/60 text-muted-foreground border border-transparent'}`}>
-                                      库存 {p.stock}
-                                  </div>
-                                  {isSelected && (
-                                    <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-full">
-                                      已加入
-                                    </span>
-                                  )}
-                               </div>
+                        <button
+                          key={itemKey}
+                          type="button"
+                          onClick={() => addItem(p)}
+                          className={cn(
+                            "w-full cursor-pointer rounded-2xl border p-2.5 text-left transition-colors",
+                            isSelected
+                              ? "border-sky-500/35 bg-sky-500/[0.08]"
+                              : "border-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
+                          )}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="relative h-10 w-10 rounded-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.08] bg-black/[0.03] dark:bg-white/[0.05] shrink-0">
+                              {p.image ? <Image src={p.image} alt={p.name} fill className="object-cover" /> : <Package className="w-full h-full p-2 text-muted-foreground/45" />}
                             </div>
-                          </button>
+                            <div className="flex-1 min-w-0">
+                              <p className={cn("text-xs truncate font-bold", isSelected ? "text-sky-700 dark:text-sky-300" : "text-foreground")} title={p.name}>{p.name}</p>
+                              <p className="text-[10px] text-muted-foreground truncate font-mono">{p.sku}</p>
+                              {p.shopName && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full border border-sky-500/20 bg-sky-500/10 px-1.5 py-0.2 text-[9px] font-bold text-sky-700 dark:text-sky-300 mt-0.5">
+                                  <Store size={8} className="shrink-0" />
+                                  <span>{p.shopName}</span>
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-col items-end gap-1 shrink-0">
+                              <div className={cn("font-mono text-[10px] font-bold tabular-nums px-2 py-0.5 rounded-full border", isSelected ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25" : "bg-black/[0.04] dark:bg-white/[0.06] text-muted-foreground border-transparent")}>
+                                库 {p.stock}
+                              </div>
+                              {isSelected && (
+                                <span className="text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 border border-emerald-500/20 px-1.5 py-0.2 rounded-full">
+                                  已加入
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
                       );
                     })}
-                    
-                    {/* Infinite scroll trigger */}
+
                     <div ref={observerTarget} className="h-10 flex items-center justify-center">
                       {isNextPageLoading && (
-                        <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+                        <div className="w-4 h-4 border-2 border-sky-500/30 border-t-sky-500 rounded-full animate-spin" />
                       )}
                     </div>
                   </>
                 ) : (
-                    <div className="py-20 text-center flex flex-col items-center justify-center gap-4">
-                        <div className="p-4 rounded-full bg-muted/20 text-muted-foreground/20 border border-dashed border-border">
-                            <Package size={32} />
-                        </div>
-                        <div className="space-y-1">
-                            <p className="text-sm font-bold text-foreground">未找到匹配商品</p>
-                            <p className="text-xs text-muted-foreground italic">换个关键词试试？</p>
-                        </div>
+                  <div className="py-16 text-center flex flex-col items-center justify-center gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-muted-foreground/50">
+                      <Package size={24} />
                     </div>
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-bold text-foreground">未找到匹配商品</p>
+                      <p className="text-[11px] text-muted-foreground">换个关键词试试</p>
+                    </div>
+                  </div>
                 )}
               </div>
 
-              {/* Left Side Footer - visible on desktop */}
-              <div className={`p-4 sm:p-5 shrink-0 flex-col gap-0.5 border-t border-border/60 dark:border-white/10 hidden md:flex bg-white/40 dark:bg-white/[0.02]`}>
-                  <span className="text-xs sm:text-sm font-bold text-foreground">共选择 {selectedItems.length} 项商品</span>
-                  <span className="text-[10px] text-muted-foreground">已选清单实时汇总</span>
+              <div className="p-4 shrink-0 flex-col gap-0.5 border-t border-black/[0.06] dark:border-white/[0.07] hidden md:flex bg-black/[0.015] dark:bg-white/[0.02]">
+                <span className="font-mono text-xs font-bold tabular-nums text-foreground">共选择 {selectedItems.length} 项商品</span>
+                <span className="text-[11px] text-muted-foreground">已选清单实时汇总</span>
               </div>
-
-
             </div>
 
             {/* Right: Selected List & Meta */}
             <div className={`flex-1 flex flex-col bg-transparent ${mobileView === "selection" ? "hidden md:flex" : "flex"}`}>
-                <div className="flex flex-col h-full overflow-hidden">
-
-                    <div className="p-4 sm:p-5 grid grid-cols-2 gap-4 shrink-0 border-b border-border/60 dark:border-white/10">
-
-
-                    <div className="space-y-1.5">
-                        <label className="text-[10px] uppercase tracking-widest font-black text-muted-foreground px-1">出库门店</label>
-                        <CustomSelect
-                            value={selectedShopId}
-                            onChange={setSelectedShopId}
-                            options={shops.map((shop) => ({
-                              value: shop.id,
-                              label: shop.name,
-                            }))}
-                            placeholder="选择门店"
-                            triggerClassName="bg-white/70 dark:bg-white/5 border border-border/60 dark:border-white/10 rounded-full px-4 py-2 h-[38px] text-xs font-bold shadow-2xs"
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <label className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground px-1">出库业务类型</label>
-                        <CustomSelect 
-                            value={type}
-                                onChange={(val) => setType(val)}
-                                options={[
-                                    { value: "Sale", label: "销售出库" },
-                                    { value: "Sample", label: "样板/领用" },
-                                    { value: "Loss", label: "库存损耗" },
-                                    { value: "Return", label: "退货出库" }
-                                ]}
-                                triggerClassName="bg-white dark:bg-white/5 border border-border dark:border-white/10 rounded-xl px-4 py-2 h-[38px] text-sm"
-                            />
-                        </div>
-                        <div className="space-y-1.5 col-span-2">
-                            <label className="text-[10px] uppercase tracking-widest font-black text-muted-foreground px-1">备注信息</label>
-                            <input 
-                                type="text"
-                                value={note}
-                                onChange={(e) => setNote(e.target.value)}
-                                placeholder="补充说明（选填）..."
-                                className="w-full bg-white/70 dark:bg-white/5 border border-border/60 dark:border-white/10 rounded-full px-4 py-2 text-xs font-bold focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary/50 transition-all shadow-2xs"
-                            />
-                        </div>
-                    </div>
+              <div className="flex flex-col h-full overflow-hidden">
+                <div className="p-4 sm:p-5 grid grid-cols-2 gap-3.5 shrink-0 border-b border-black/[0.06] dark:border-white/[0.07]">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-muted-foreground px-1">出库门店</label>
+                    <CustomSelect
+                      value={selectedShopId}
+                      onChange={setSelectedShopId}
+                      options={shops.map((shop) => ({
+                        value: shop.id,
+                        label: shop.name,
+                      }))}
+                      placeholder="选择门店"
+                      triggerClassName="bg-white dark:bg-white/[0.04] border border-black/10 dark:border-white/12 rounded-full px-3.5 h-9.5 text-xs font-bold"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-muted-foreground px-1">出库业务类型</label>
+                    <CustomSelect
+                      value={type}
+                      onChange={(val) => setType(val)}
+                      options={[
+                        { value: "Sale", label: "销售出库" },
+                        { value: "Sample", label: "样板/领用" },
+                        { value: "Loss", label: "库存损耗" },
+                        { value: "Return", label: "退货出库" },
+                      ]}
+                      triggerClassName="bg-white dark:bg-white/[0.04] border border-black/10 dark:border-white/12 rounded-full px-3.5 h-9.5 text-xs font-bold"
+                    />
+                  </div>
+                  <div className="space-y-1.5 col-span-2">
+                    <label className="text-[11px] font-bold text-muted-foreground px-1">备注信息</label>
+                    <input
+                      type="text"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="补充说明（选填）..."
+                      className="h-9.5 w-full rounded-full border border-black/10 bg-white px-4 text-xs font-medium text-foreground outline-none transition-colors focus:border-sky-500/50 dark:border-white/12 dark:bg-white/[0.04]"
+                    />
+                  </div>
+                </div>
 
 
                     <div className="flex-1 overflow-y-auto p-4 bg-muted/10 dark:bg-transparent">
@@ -829,59 +845,60 @@ export function OutboundModal({ isOpen, onClose, onSubmit }: OutboundModalProps)
                     </div>
 
                   {/* Right Side Footer Area - Desktop Only */}
-                  <div className="p-4 sm:p-5 border-t border-border/60 dark:border-white/10 shrink-0 hidden md:block bg-white/50 dark:bg-white/[0.03]">
-                      <button
-                          onClick={handleSubmit}
-                          disabled={selectedItems.length === 0 || isSubmitting}
-                          className="w-full h-11 sm:h-12 rounded-full bg-primary text-primary-foreground font-black text-sm shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
-                      >
-                          <CheckCircle size={18} />
-                          <span>{isSubmitting ? "正在登记..." : "确认并减扣库存"}</span>
-                      </button>
+                  <div className="hidden md:block shrink-0 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02]">
+                    <button
+                      type="button"
+                      onClick={handleSubmit}
+                      disabled={selectedItems.length === 0 || isSubmitting}
+                      className="flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-45 dark:bg-white dark:text-black"
+                    >
+                      <CheckCircle size={15} />
+                      <span>{isSubmitting ? "正在登记..." : "确认并减扣库存"}</span>
+                    </button>
                   </div>
                 </div>
             </div>
           </div>
 
-          {/* Mobile Bottom Bar - Fixed at bottom of modal body */}
-          <div className="md:hidden border-t border-border/60 dark:border-white/10 p-3.5 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl shrink-0">
-              <div className="flex items-center justify-between mb-2.5">
-                  <div className="flex flex-col">
-                      <span className="text-xs font-bold text-foreground">
-                        已选 {selectedItems.length} 项商品 · 共 {selectedItems.reduce((acc, it) => acc + Math.max(0, it.quantity), 0)} 件
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">
-                        {mobileView === "selection" ? "点击下一步可配置门店与出库批次" : "确认门店与批次分配后提交"}
-                      </span>
-                  </div>
-                  {mobileView === "review" && (
-                    <button 
-                        type="button"
-                        onClick={() => setMobileView("selection")}
-                        className="text-xs font-bold text-primary px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/15 transition-colors"
-                    >
-                        继续加品
-                    </button>
-                  )}
+          {/* Mobile Bottom Bar */}
+          <div className="md:hidden shrink-0 border-t border-black/[0.06] bg-black/[0.015] p-3.5 dark:border-white/[0.07] dark:bg-white/[0.02]">
+            <div className="flex items-center justify-between mb-2.5">
+              <div className="flex flex-col">
+                <span className="font-mono text-xs font-bold tabular-nums text-foreground">
+                  已选 {selectedItems.length} 项 · 共 {selectedItems.reduce((acc, it) => acc + Math.max(0, it.quantity), 0)} 件
+                </span>
+                <span className="text-[10.5px] text-muted-foreground">
+                  {mobileView === "selection" ? "点击下一步配置门店与出库批次" : "确认门店与批次分配后提交"}
+                </span>
               </div>
-              <button
+              {mobileView === "review" && (
+                <button
                   type="button"
-                  onClick={handleSubmit}
-                  disabled={selectedItems.length === 0 || isSubmitting}
-                  className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-black text-sm shadow-lg shadow-primary/25 flex items-center justify-center gap-2 disabled:opacity-50 active:scale-98 transition-all"
-              >
-                  {mobileView === "selection" ? (
-                      <>
-                          <span>下一步：确认门店与批次 ({selectedItems.length})</span>
-                          <ChevronRight size={16} />
-                      </>
-                  ) : (
-                      <>
-                          <CheckCircle size={16} />
-                          <span>{isSubmitting ? "正在登记..." : "确认出库并扣减库存"}</span>
-                      </>
-                  )}
-              </button>
+                  onClick={() => setMobileView("selection")}
+                  className="cursor-pointer rounded-full border border-sky-500/25 bg-sky-500/10 px-3 py-1 text-xs font-bold text-sky-700 transition-colors dark:text-sky-300"
+                >
+                  继续加品
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={selectedItems.length === 0 || isSubmitting}
+              className="flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:opacity-45 dark:bg-white dark:text-black"
+            >
+              {mobileView === "selection" ? (
+                <>
+                  <span>下一步：确认门店与批次 ({selectedItems.length})</span>
+                  <ChevronRight size={15} />
+                </>
+              ) : (
+                <>
+                  <CheckCircle size={15} />
+                  <span>{isSubmitting ? "正在登记..." : "确认出库并扣减库存"}</span>
+                </>
+              )}
+            </button>
           </div>
 
 

@@ -1,14 +1,7 @@
-/*
- * @Author: Sube3494 2237608602@qq.com
- * @Date: 2026-03-03 19:55:03
- * @LastEditors: Sube3494 2237608602@qq.com
- * @LastEditTime: 2026-09-08 09:08:27
- * @FilePath: \goods\src\app\admin\members\page.tsx
- * @Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
- */
 "use client";
 
-import { Users, ShieldAlert, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { Loader2, ShieldAlert } from "lucide-react";
 import { UserManager } from "@/components/Admin/UserManager";
 import { useUser } from "@/hooks/useUser";
 import { hasAdminAccess, SessionUser } from "@/lib/permissions";
@@ -26,65 +19,38 @@ export default function MembersPage() {
 
   if (isUserLoading) {
     return (
-        <div className="flex flex-col items-center justify-center min-h-[60dvh] gap-4">
-            <Loader2 className="animate-spin text-primary" size={40} />
-            <p className="text-muted-foreground animate-pulse text-sm">正在核验访问权限...</p>
-        </div>
+      <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-3 text-muted-foreground">
+        <Loader2 className="animate-spin text-foreground/70" size={30} />
+        <p className="text-xs font-semibold">正在核验访问权限...</p>
+      </div>
     );
   }
 
   if (!canAccessMembersCenter) {
     return (
-        <div className="flex flex-col items-center justify-center min-h-[60dvh] gap-6 text-center animate-in fade-in zoom-in-95 duration-500">
-            <div className="h-20 w-20 rounded-full bg-red-500/10 flex items-center justify-center text-red-500 mb-2">
-                <ShieldAlert size={40} />
-            </div>
-            <div>
-                <h2 className="text-2xl font-bold text-foreground">访问受限</h2>
-                <p className="text-muted-foreground mt-2 max-w-sm">
-                    当前账号没有成员与准入管理能力，因此无法进入这个区域。
-                </p>
-            </div>
-            <button 
-                onClick={() => window.location.href = "/"}
-                className="px-6 py-2.5 rounded-full bg-primary text-primary-foreground font-bold shadow-lg shadow-primary/25 hover:-translate-y-0.5 transition-all"
-            >
-                返回概览
-            </button>
+      <div className="mx-auto flex min-h-[60dvh] max-w-md flex-col items-center justify-center gap-5 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-rose-500/20 bg-rose-500/10 text-rose-500">
+          <ShieldAlert size={30} />
         </div>
+        <div className="space-y-1.5">
+          <h2 className="text-xl font-black tracking-tight text-foreground">访问受限</h2>
+          <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            当前账号暂无成员与准入管理权限，无法进入该页面。
+          </p>
+        </div>
+        <Link
+          href="/"
+          className="inline-flex h-10 items-center justify-center rounded-full bg-foreground px-6 text-xs font-black text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black"
+        >
+          返回概览
+        </Link>
+      </div>
     );
   }
 
   return (
-    <div className="space-y-6 text-foreground">
-      {/* 顶部标题与环境光晕 Hero */}
-      <div className="relative overflow-hidden rounded-[22px] border border-border/60 bg-linear-to-br from-white/95 via-white/85 to-background p-4 shadow-sm backdrop-blur-md dark:border-white/10 dark:from-white/6 dark:via-white/3 dark:to-transparent sm:rounded-4xl sm:px-7 sm:py-6">
-        <div className="pointer-events-none absolute -right-16 -top-16 hidden h-64 w-64 rounded-full bg-primary/8 blur-3xl sm:block" />
-        <div className="pointer-events-none absolute -bottom-16 -left-16 hidden h-64 w-64 rounded-full bg-sky-500/5 blur-3xl sm:block" />
-
-        <div className="relative flex flex-col gap-4 sm:gap-5">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-6">
-            <div className="space-y-1 sm:space-y-1.5">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary shadow-2xs sm:h-9 sm:w-9">
-                  <Users size={18} />
-                </div>
-                <h1 className="text-xl font-black tracking-tight text-foreground sm:text-3xl">
-                  成员管理中心
-                </h1>
-              </div>
-              <p className="hidden max-w-2xl text-xs leading-relaxed text-muted-foreground sm:block sm:text-sm">
-                统一维护成员账号、准入白名单与邀请链路。系统依据你的实际管理 Capability 动态呈现可用操作，严密保障协作安全。
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-8">
-        <UserManager />
-      </div>
-
+    <div className="text-foreground">
+      <UserManager />
     </div>
   );
 }

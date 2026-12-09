@@ -62,11 +62,11 @@ export function CustomerHistoryModal({
     <AnimatePresence>
       <div className="fixed inset-0 z-[95000] flex items-center justify-center p-2 sm:p-5">
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          onClick={onClose} className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-        <motion.div initial={{ opacity: 0, scale: 0.96, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 12 }} transition={{ duration: 0.2, ease: "easeOut" }}
+          onClick={onClose} className="absolute inset-0 bg-black/55" />
+        <motion.div initial={{ opacity: 0, scale: 0.97, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.97, y: 10 }} transition={{ duration: 0.16, ease: "easeOut" }}
           ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="customer-history-title"
-          className="relative flex h-[90dvh] w-full max-w-[1440px] flex-col overflow-hidden rounded-[28px] border border-border/70 bg-background text-foreground shadow-2xl dark:border-white/10"
+          className="relative flex h-[90dvh] w-full max-w-[1440px] flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white text-foreground shadow-2xl dark:border-white/12 dark:bg-[#111622]"
           onClick={(event) => event.stopPropagation()}>
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/50 px-4 py-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">

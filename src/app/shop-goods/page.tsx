@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import { nanoid } from "nanoid/non-secure";
 import { AnimatePresence, motion } from "framer-motion";
-import { Search, Plus, Store, X, ArrowUp, Trash2, AlertCircle, ListOrdered, Save, Check, Link2, ArrowRightLeft, ChevronUp, ChevronDown, Boxes, Upload, Download, CopyPlus, FileSpreadsheet } from "lucide-react";
+import { Search, Plus, Store, X, ArrowUp, Trash2, AlertCircle, ListOrdered, Save, Check, Link2, ArrowRightLeft, ChevronUp, ChevronDown, Boxes, Upload, Download, CopyPlus, FileSpreadsheet, LayoutGrid, TableProperties, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { ImportModal } from "@/components/Goods/ImportModal";
 import { GoodsCard } from "@/components/Goods/GoodsCard";
@@ -773,6 +773,20 @@ function ShopSortWorkbench({
     }
   }, [categories, isDraftReady, onClose, onSaved, persistDraft, rows, shop?.id, showToast]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (deleteCategoryTarget) {
+        setDeleteCategoryTarget(null);
+        return;
+      }
+      void closeWorkbench();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, deleteCategoryTarget, closeWorkbench]);
+
   if (!isOpen || typeof document === "undefined") return null;
 
   return createPortal(
@@ -782,66 +796,105 @@ function ShopSortWorkbench({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-9998 bg-black/45 backdrop-blur-sm"
+        transition={{ duration: 0.16 }}
+        className="fixed inset-0 z-9998 bg-black/55"
         onClick={() => { void closeWorkbench(); }}
       />
       <motion.div
         key="shop-sort-panel"
-        initial={{ opacity: 0, y: 24, scale: 0.98 }}
+        initial={{ opacity: 0, y: 12, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 24, scale: 0.98 }}
-        className="fixed inset-0 z-9999 mx-auto flex max-w-7xl flex-col overflow-hidden border border-border bg-background shadow-2xl sm:inset-x-6 sm:top-4 sm:bottom-4 sm:rounded-2xl"
+        exit={{ opacity: 0, y: 12, scale: 0.98 }}
+        transition={{ duration: 0.16 }}
+        className="fixed inset-0 z-9999 mx-auto flex max-w-7xl flex-col overflow-hidden border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] sm:inset-x-6 sm:top-4 sm:bottom-4 sm:rounded-[28px]"
       >
-        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-foreground">店铺商品排序</h2>
-              <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                {draftSaveStatus === "loading" ? "正在读取账户记忆" : draftSaveStatus === "ready" ? "修改后保存到账户" : draftSaveStatus === "saving" ? "正在保存到账户" : draftSaveStatus === "error" ? "账户保存失败，请重试" : "已保存到账户"}
-              </span>
-              {hasRestoredDraft && (
-                <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
-                  已恢复草稿
-                </span>
-              )}
+        <div className="flex flex-col gap-3 border-b border-black/[0.06] px-4 py-3.5 dark:border-white/[0.07] sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:py-4">
+          <div className="flex items-start justify-between gap-3 min-w-0">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center rounded-full border border-teal-500/20 bg-teal-500/10 text-teal-600 dark:text-teal-400 sm:flex">
+                <ListOrdered size={17} />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <h2 className="text-base font-black text-foreground">店铺商品排序</h2>
+                  <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                    {draftSaveStatus === "loading" ? "正在读取账户记忆" : draftSaveStatus === "ready" ? "修改后保存到账户" : draftSaveStatus === "saving" ? "正在保存到账户" : draftSaveStatus === "error" ? "账户保存失败，请重试" : "已保存到账户"}
+                  </span>
+                  {hasRestoredDraft && (
+                    <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                      已恢复草稿
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">{shop?.name || "当前店铺"} · 以临时分类排序；不参与排序的商品会清空店内码；点击“应用到店铺”保存</p>
+                {draftSaveStatus === "error" && draftSaveError && <p className="mt-1 text-xs text-rose-500">{draftSaveError}</p>}
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground">{shop?.name || "当前店铺"} · 以临时分类排序；不参与排序的商品会清空店内码；点击“应用到店铺”保存</p>
-            {draftSaveStatus === "error" && draftSaveError && <p className="mt-1 text-xs text-red-500">{draftSaveError}</p>}
+            <button
+              type="button"
+              onClick={() => { void closeWorkbench(); }}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:border-white/12 dark:hover:bg-white/10 cursor-pointer lg:hidden"
+              title="关闭"
+              aria-label="关闭"
+            >
+              <X size={16} />
+            </button>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {draftSaveStatus === "error" && isDraftReady && <button type="button" onClick={() => { void retryDraftSave(); }} className="h-9 rounded-xl border border-red-500/40 px-3 text-xs font-bold text-red-500">重试保存到账户</button>}
-            <button type="button" onClick={fillGroupsFromOriginalCategory} className="h-9 rounded-xl border border-border px-3 text-xs font-bold text-foreground hover:bg-muted/60">用原分类初始化</button>
-            <button type="button" onClick={autoNumberByGroup} className="inline-flex h-9 items-center gap-2 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground hover:opacity-90"><ListOrdered size={15} />生成店内码</button>
-            <button type="button" onClick={() => { void saveRows(); }} disabled={isSaving || rows.length === 0} className="inline-flex h-9 items-center gap-2 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"><Save size={15} />{isSaving ? "应用中" : `应用到店铺${changedCount ? ` ${changedCount}` : ""}`}</button>
-            <button type="button" onClick={() => { void closeWorkbench(); }} className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border text-muted-foreground hover:bg-muted/60" title="关闭"><X size={16} /></button>
+          <div className="grid grid-cols-3 gap-2 shrink-0 sm:flex sm:flex-wrap sm:items-center">
+            {draftSaveStatus === "error" && isDraftReady && (
+              <button type="button" onClick={() => { void retryDraftSave(); }} className="col-span-3 sm:col-span-1 h-9 rounded-full border border-rose-500/35 bg-rose-500/10 px-3.5 text-xs font-bold text-rose-600 dark:text-rose-400 cursor-pointer">
+                重试保存到账户
+              </button>
+            )}
+            <button type="button" onClick={fillGroupsFromOriginalCategory} className="inline-flex h-9 items-center justify-center rounded-full border border-black/10 bg-white px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-bold text-foreground transition-colors hover:bg-black/5 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10 cursor-pointer whitespace-nowrap">
+              <span className="sm:hidden">原分类初始化</span>
+              <span className="hidden sm:inline">用原分类初始化</span>
+            </button>
+            <button type="button" onClick={autoNumberByGroup} className="inline-flex h-9 items-center justify-center gap-1 sm:gap-1.5 rounded-full bg-foreground px-2.5 sm:px-4 text-[11px] sm:text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black cursor-pointer whitespace-nowrap">
+              <ListOrdered size={13} className="shrink-0 sm:h-3.5 sm:w-3.5" />
+              <span>生成店内码</span>
+            </button>
+            <button type="button" onClick={() => { void saveRows(); }} disabled={isSaving || rows.length === 0} className="inline-flex h-9 items-center justify-center gap-1 sm:gap-1.5 rounded-full bg-emerald-600 px-2.5 sm:px-4 text-[11px] sm:text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer whitespace-nowrap">
+              <Save size={13} className="shrink-0 sm:h-3.5 sm:w-3.5" />
+              <span>{isSaving ? "应用中" : `应用到店铺${changedCount ? ` (${changedCount})` : ""}`}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { void closeWorkbench(); }}
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:border-white/12 dark:hover:bg-white/10 cursor-pointer lg:inline-flex"
+              title="关闭"
+              aria-label="关闭"
+            >
+              <X size={16} />
+            </button>
           </div>
         </div>
 
-        <div className="grid gap-3 border-b border-border p-3 sm:p-4 md:grid-cols-[160px_minmax(0,1fr)_260px] lg:grid-cols-[160px_minmax(0,1fr)_260px]">
-          <label className="text-xs font-medium text-muted-foreground">
+        <div className="grid gap-3 border-b border-black/[0.06] bg-black/[0.015] px-4 py-3 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6 md:grid-cols-[160px_minmax(0,1fr)_260px]">
+          <label className="text-xs font-bold text-muted-foreground">
             起始店内码
-            <input value={startNumber} onChange={(e) => setStartNumber(e.target.value)} placeholder="如 1001 / N1 / A001" className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary" />
+            <input value={startNumber} onChange={(e) => setStartNumber(e.target.value)} placeholder="如 1001 / N1 / A001" className="mt-1 h-9.5 w-full rounded-full border border-black/10 bg-white px-3.5 font-mono text-xs sm:text-sm text-foreground outline-none transition-colors focus:border-sky-500/50 dark:border-white/12 dark:bg-white/[0.04]" />
           </label>
           
           <div className="flex flex-col justify-end">
-            <label className="text-xs font-medium text-muted-foreground mb-1 flex items-center justify-between">
+            <label className="mb-1 flex items-center justify-between text-xs font-bold text-muted-foreground">
               <span>搜索商品</span>
-              <span className="hidden sm:inline text-[11px] text-muted-foreground/60">支持 N1、A001；每个分类单独占位</span>
+              <span className="hidden sm:inline text-[11px] font-normal text-muted-foreground/70">支持 N1、A001；每个分类单独占位</span>
             </label>
             <div className="relative flex items-center">
-              <Search size={15} className="absolute left-3 text-muted-foreground pointer-events-none" />
+              <Search size={14} className="pointer-events-none absolute left-3.5 text-muted-foreground" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="搜索商品名称、店内码、分类..."
-                className="h-10 w-full rounded-xl border border-border bg-background pl-9 pr-8 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus:border-primary"
+                className="h-9.5 w-full rounded-full border border-black/10 bg-white pl-9 pr-8 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground/75 outline-none transition-colors focus:border-sky-500/50 dark:border-white/12 dark:bg-white/[0.04]"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="absolute right-2.5 flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10 cursor-pointer"
                   title="清空搜索"
                 >
                   <X size={13} />
@@ -851,46 +904,48 @@ function ShopSortWorkbench({
           </div>
 
           <div className="flex flex-col justify-end">
-            <span className="text-xs font-medium text-muted-foreground mb-1">新建临时分类</span>
+            <span className="mb-1 text-xs font-bold text-muted-foreground">新建临时分类</span>
             <div className="flex items-center gap-2">
-              <input value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addCategory(); }} placeholder="新建临时分类" className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary" />
-              <button type="button" onClick={addCategory} className="h-10 shrink-0 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground">新建</button>
+              <input value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addCategory(); }} placeholder="输入分类名称" className="h-9.5 min-w-0 flex-1 rounded-full border border-black/10 bg-white px-3.5 text-xs sm:text-sm text-foreground outline-none transition-colors focus:border-sky-500/50 dark:border-white/12 dark:bg-white/[0.04]" />
+              <button type="button" onClick={addCategory} className="h-9.5 shrink-0 rounded-full bg-foreground px-4 text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black cursor-pointer">新建</button>
             </div>
           </div>
         </div>
 
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[300px_1fr]">
-          <aside className="custom-scrollbar shop-sort-scrollbar max-h-[42vh] min-h-0 overflow-y-auto border-b border-border bg-muted/20 p-3 lg:max-h-none lg:border-b-0 lg:border-r">
+          <aside className="custom-scrollbar shop-sort-scrollbar max-h-[42vh] min-h-0 overflow-y-auto border-b border-black/[0.06] bg-black/[0.015] p-3 dark:border-white/[0.07] dark:bg-white/[0.015] lg:max-h-none lg:border-b-0 lg:border-r">
             <button
               type="button"
               onClick={() => setSelectedCategoryName("all")}
               className={cn(
-                "mb-2 flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-sm font-bold transition-colors",
-                selectedCategoryName === "all" ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+                "mb-2 flex h-10 w-full items-center justify-between rounded-2xl px-3.5 text-left text-xs sm:text-sm font-bold transition-colors cursor-pointer",
+                selectedCategoryName === "all"
+                  ? "bg-foreground text-background dark:bg-white dark:text-black"
+                  : "hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
               )}
             >
               <span>参与排序</span>
-              <span>{rows.filter(row => !row.sortExcluded).length}</span>
+              <span className="font-mono tabular-nums">{rows.filter(row => !row.sortExcluded).length}</span>
             </button>
             <button
               type="button"
               onClick={() => { setSelectedCategoryName(null); setSearchQuery(""); }}
               aria-pressed={selectedCategoryName === null}
               className={cn(
-                "mb-3 flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-bold transition-colors",
+                "mb-2.5 flex w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-left text-xs sm:text-sm font-bold transition-colors cursor-pointer",
                 selectedCategoryName === null
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-400"
+                  ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                  : "border-amber-500/25 bg-amber-500/8 text-amber-700 hover:bg-amber-500/15 dark:text-amber-400"
               )}
             >
               <span>
                 未分配临时分类
                 <span className="mt-0.5 block text-[11px] font-normal opacity-80">点击查看，勾选后可批量分配</span>
               </span>
-              <span>{unassignedCount}</span>
+              <span className="font-mono tabular-nums">{unassignedCount}</span>
             </button>
-            <button type="button" onClick={() => { setSelectedCategoryName("__excluded"); setSearchQuery(""); setSelectedRowIds([]); }} className={cn("mb-3 flex h-10 w-full items-center justify-between rounded-xl px-3 text-sm font-bold", selectedCategoryName === "__excluded" ? "bg-primary text-primary-foreground" : "bg-muted/50 text-muted-foreground")}>
-              <span>不参与排序（无编码）</span><span>{rows.filter(row => row.sortExcluded).length}</span>
+            <button type="button" onClick={() => { setSelectedCategoryName("__excluded"); setSearchQuery(""); setSelectedRowIds([]); }} className={cn("mb-3 flex h-10 w-full items-center justify-between rounded-2xl px-3.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer", selectedCategoryName === "__excluded" ? "bg-foreground text-background dark:bg-white dark:text-black" : "bg-black/[0.03] text-muted-foreground hover:bg-black/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.08]")}>
+              <span>不参与排序（无编码）</span><span className="font-mono tabular-nums">{rows.filter(row => row.sortExcluded).length}</span>
             </button>
             <div className="space-y-2">
               {categories.map((category, index) => (
@@ -899,8 +954,8 @@ function ShopSortWorkbench({
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => handleCategoryDrop(category.id)}
                   className={cn(
-                    "rounded-xl border border-border bg-background p-2 transition-colors",
-                    selectedCategoryName === category.name && "border-primary bg-primary/5",
+                    "rounded-2xl border border-black/[0.08] bg-white p-2.5 transition-colors dark:border-white/[0.08] dark:bg-[#111622]",
+                    selectedCategoryName === category.name && "border-sky-500/45 bg-sky-500/[0.05] dark:bg-sky-500/[0.08]",
                     draggingCategoryId === category.id && "opacity-60"
                   )}
                 >
@@ -915,12 +970,12 @@ function ShopSortWorkbench({
                       }}
                       onDragEnd={() => setDraggingCategoryId(null)}
                       onClick={() => setSelectedCategoryName(category.name)}
-                      className="h-8 w-7 cursor-grab rounded-lg text-muted-foreground hover:bg-muted active:cursor-grabbing"
+                      className="h-8 w-7 cursor-grab rounded-lg text-muted-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.06] active:cursor-grabbing"
                       title="拖动分类排序"
                     >
                       ::
                     </button>
-                    <div className="flex min-w-0 flex-1 items-center">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
                       <div className="relative h-8 max-w-30 shrink-0">
                         <span aria-hidden className="invisible block whitespace-pre pr-1 text-sm font-semibold">
                           {category.name || " "}
@@ -931,9 +986,9 @@ function ShopSortWorkbench({
                           className="absolute inset-0 h-8 w-full bg-transparent text-sm font-semibold text-foreground outline-none"
                         />
                       </div>
-                      <span className="shrink-0 rounded-lg bg-muted px-2 py-1 text-xs font-bold text-muted-foreground">{categoryCounts.get(category.name.trim()) || 0}</span>
+                      <span className="shrink-0 rounded-full bg-black/[0.05] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground dark:bg-white/[0.08]">{categoryCounts.get(category.name.trim()) || 0}</span>
                     </div>
-                    <label className="flex h-8 w-24 shrink-0 items-center gap-1 rounded-lg border border-border bg-background px-2 text-[10px] font-bold text-muted-foreground">
+                    <label className="flex h-8 w-24 shrink-0 items-center gap-1 rounded-full border border-black/10 bg-white px-2.5 text-[10px] font-bold text-muted-foreground dark:border-white/12 dark:bg-white/[0.04]">
                       <span>占</span>
                       <input
                         value={category.rangeSize}
@@ -942,44 +997,47 @@ function ShopSortWorkbench({
                         step="1"
                         min="1"
                         placeholder="自动"
-                        className="min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none"
+                        className="min-w-0 flex-1 bg-transparent font-mono text-xs tabular-nums text-foreground outline-none"
                       />
                     </label>
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-1">
-                    <button type="button" onClick={() => pinCategoryToTop(category.id)} disabled={index === 0} className="h-8 rounded-lg border border-border text-xs font-bold text-muted-foreground disabled:opacity-40">置顶</button>
-                    <button type="button" onClick={() => setDeleteCategoryTarget(category)} className="h-8 rounded-lg border border-rose-500/20 text-xs font-bold text-rose-500 hover:bg-rose-500/10">删除</button>
+                  <div className="mt-2 grid grid-cols-2 gap-1.5">
+                    <button type="button" onClick={() => pinCategoryToTop(category.id)} disabled={index === 0} className="h-7.5 rounded-full border border-black/10 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground disabled:opacity-35 dark:border-white/10 dark:hover:bg-white/[0.06] cursor-pointer">置顶</button>
+                    <button type="button" onClick={() => setDeleteCategoryTarget(category)} className="h-7.5 rounded-full border border-rose-500/20 text-xs font-bold text-rose-500 transition-colors hover:bg-rose-500/10 cursor-pointer">删除</button>
                   </div>
                 </div>
               ))}
               {categories.length === 0 && (
-                <div className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">还没有可用分类</div>
+                <div className="rounded-2xl border border-dashed border-black/12 p-4 text-center text-xs text-muted-foreground dark:border-white/15">还没有可用分类</div>
               )}
             </div>
           </aside>
 
           <div className="custom-scrollbar shop-sort-scrollbar min-h-0 overflow-auto">
           {isLoading ? (
-            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">正在加载排序商品...</div>
+            <div className="flex h-full items-center justify-center gap-2 text-xs font-medium text-muted-foreground">
+              <Loader2 size={15} className="animate-spin text-sky-500" />
+              正在加载排序商品...
+            </div>
           ) : loadError ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-sm text-muted-foreground">
               <p>{loadError}，已有排序记忆不会被覆盖。</p>
-              <button type="button" onClick={() => { void loadRows(); }} className="rounded-xl border border-border px-4 py-2 text-foreground">重新加载</button>
+              <button type="button" onClick={() => { void loadRows(); }} className="h-9 rounded-full border border-black/10 bg-white px-4 text-xs font-bold text-foreground hover:bg-black/5 dark:border-white/12 dark:bg-white/[0.04] cursor-pointer">重新加载</button>
             </div>
           ) : (
             <>
-            <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/95 px-3 py-2 backdrop-blur">
+            <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-white px-4 py-2.5 dark:border-white/[0.07] dark:bg-[#111622]">
               <div className="text-xs font-medium text-muted-foreground">
-                已选 <strong className="text-foreground">{selectedRowIds.length}</strong> 件，当前显示 <strong className="text-foreground">{sortedPreview.length}</strong> 件
+                已选 <strong className="font-mono tabular-nums text-foreground">{selectedRowIds.length}</strong> 件，当前显示 <strong className="font-mono tabular-nums text-foreground">{sortedPreview.length}</strong> 件
                 {rows.length !== sortedPreview.length && (
-                  <span className="ml-1 text-muted-foreground/60">(共 {rows.length} 件)</span>
+                  <span className="ml-1 font-mono tabular-nums text-muted-foreground/70">(共 {rows.length} 件)</span>
                 )}
               </div>
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="text-xs font-bold text-primary hover:underline"
+                  className="text-xs font-bold text-sky-600 hover:underline dark:text-sky-400 cursor-pointer"
                 >
                   清除搜索「{searchQuery}」
                 </button>
@@ -992,11 +1050,11 @@ function ShopSortWorkbench({
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => handleRowDrop(row.id)}
                   className={cn(
-                    "rounded-xl border border-border bg-background p-3 transition-colors",
+                    "rounded-2xl border border-black/[0.08] bg-white p-3 transition-colors dark:border-white/[0.08] dark:bg-white/[0.02]",
                     draggingRowId === row.id && "opacity-60"
                   )}
                 >
-                  <div className="mb-3 flex items-center gap-3">
+                  <div className="mb-3 flex items-center gap-2.5">
                     <button
                       type="button"
                       draggable
@@ -1015,50 +1073,50 @@ function ShopSortWorkbench({
                       type="button"
                       onClick={() => toggleRowSelection(row.id)}
                       className={cn(
-                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-all",
+                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer",
                         selectedRowIds.includes(row.id)
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-muted/20"
+                          ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                          : "border-black/20 dark:border-white/25"
                       )}
                       title="选择商品"
                     >
                       {selectedRowIds.includes(row.id) && <Check size={12} strokeWidth={4} />}
                     </button>
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/50">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-black/[0.08] bg-black/[0.03] dark:border-white/[0.08] dark:bg-white/[0.04]">
                       {row.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={row.image} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <Store size={16} className="text-muted-foreground/40" />
+                        <Store size={15} className="text-muted-foreground/45" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="line-clamp-1 text-sm font-bold text-foreground">{row.name}</div>
-                      <div className="mt-1 text-xs font-bold text-muted-foreground">顺序 {index + 1}</div>
+                      <div className="mt-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground">顺序 #{index + 1}</div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onClick={() => moveRowInCategory(row.id, 'up')}
                         disabled={row.sortExcluded || firstRowIdByGroup.get(getShopSortGroupName(row)) === row.id}
-                        className="inline-flex h-8 w-7 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted active:scale-95 disabled:cursor-not-allowed disabled:opacity-30"
+                        className="inline-flex h-7.5 w-7 items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-30 dark:border-white/12 dark:hover:bg-white/10 cursor-pointer"
                         title="上移一位"
                       >
-                        <ChevronUp size={15} />
+                        <ChevronUp size={14} />
                       </button>
                       <button
                         type="button"
                         onClick={() => moveRowInCategory(row.id, 'down')}
-                        className="inline-flex h-8 w-7 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted active:scale-95 disabled:cursor-not-allowed disabled:opacity-30"
+                        className="inline-flex h-7.5 w-7 items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-30 dark:border-white/12 dark:hover:bg-white/10 cursor-pointer"
                         title="下移一位"
                       >
-                        <ChevronDown size={15} />
+                        <ChevronDown size={14} />
                       </button>
                       <button
                         type="button"
                         onClick={() => pinRowToCategoryTop(row.id)}
                         disabled={row.sortExcluded || firstRowIdByGroup.get(getShopSortGroupName(row)) === row.id}
-                        className="inline-flex h-8 w-7 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted active:scale-95 disabled:cursor-not-allowed disabled:opacity-30"
+                        className="inline-flex h-7.5 w-7 items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-30 dark:border-white/12 dark:hover:bg-white/10 cursor-pointer"
                         title="置顶到当前分类"
                       >
                         <ArrowUp size={13} />
@@ -1068,11 +1126,11 @@ function ShopSortWorkbench({
                   <div className="grid grid-cols-2 gap-2">
                     <label className="text-[11px] font-bold text-muted-foreground">
                       店内码
-                      <input value={row.skuInput} disabled={row.sortExcluded} onChange={(e) => updateRow(row.id, "skuInput", e.target.value)} placeholder="店内码" className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 font-mono text-sm text-foreground outline-none focus:border-primary" />
+                      <input value={row.skuInput} disabled={row.sortExcluded} onChange={(e) => updateRow(row.id, "skuInput", e.target.value)} placeholder="店内码" className="mt-1 h-9 w-full rounded-full border border-black/10 bg-white px-3.5 font-mono text-xs text-foreground outline-none focus:border-sky-500/50 dark:border-white/12 dark:bg-white/[0.04]" />
                     </label>
                     <label className="text-[11px] font-bold text-muted-foreground">
                       临时分类
-                      <input value={row.sortGroupNameInput} disabled={row.sortExcluded} onBlur={completeTemporaryCategories} onChange={(e) => updateRow(row.id, "sortGroupNameInput", e.target.value)} placeholder="临时分类" className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary" />
+                      <input value={row.sortGroupNameInput} disabled={row.sortExcluded} onBlur={completeTemporaryCategories} onChange={(e) => updateRow(row.id, "sortGroupNameInput", e.target.value)} placeholder="临时分类" className="mt-1 h-9 w-full rounded-full border border-black/10 bg-white px-3.5 text-xs text-foreground outline-none focus:border-sky-500/50 dark:border-white/12 dark:bg-white/[0.04]" />
                     </label>
                   </div>
                 </div>
@@ -1086,7 +1144,7 @@ function ShopSortWorkbench({
                     <button
                       type="button"
                       onClick={() => setSearchQuery("")}
-                      className="ml-2 text-xs font-bold text-primary hover:underline"
+                      className="ml-2 text-xs font-bold text-sky-600 hover:underline dark:text-sky-400 cursor-pointer"
                     >
                       清空搜索
                     </button>
@@ -1095,22 +1153,22 @@ function ShopSortWorkbench({
               ) : null}
             </div>
             <table className="hidden w-full min-w-190 text-left text-sm md:table">
-              <thead className="sticky top-0 z-10 bg-muted/80 text-center text-xs text-muted-foreground backdrop-blur">
+              <thead className="sticky top-[41px] z-10 border-b border-black/[0.06] bg-slate-50 text-center text-xs font-bold text-muted-foreground dark:border-white/[0.07] dark:bg-[#182032]">
                 <tr>
-                  <th className="w-24 px-3 py-3"></th>
-                  <th className="w-20 px-3 py-3 text-center">顺序</th>
-                  <th className="w-32 px-3 py-3 text-center">店内码</th>
-                  <th className="w-44 px-3 py-3 text-center">临时分类</th>
-                  <th className="px-3 py-3 text-center">商品</th>
+                  <th className="w-28 px-3 py-2.5"></th>
+                  <th className="w-20 px-3 py-2.5 text-center">顺序</th>
+                  <th className="w-36 px-3 py-2.5 text-center">店内码</th>
+                  <th className="w-44 px-3 py-2.5 text-center">临时分类</th>
+                  <th className="px-3 py-2.5 text-left">商品</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
                 {sortedPreview.map((row, index) => (
                   <tr
                     key={row.id}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => handleRowDrop(row.id)}
-                    className={cn("hover:bg-muted/30", draggingRowId === row.id && "opacity-60")}
+                    className={cn("transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03]", draggingRowId === row.id && "opacity-60")}
                   >
                     <td className="px-3 py-2 text-center">
                       <div className="flex items-center justify-center gap-2">
@@ -1118,7 +1176,7 @@ function ShopSortWorkbench({
                         type="button"
                         onClick={() => pinRowToCategoryTop(row.id)}
                         disabled={row.sortExcluded || firstRowIdByGroup.get(getShopSortGroupName(row)) === row.id}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-35"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-35 dark:border-white/12 dark:hover:bg-white/10 cursor-pointer"
                         title="置顶到当前分类"
                       >
                         <ArrowUp size={13} />
@@ -1141,10 +1199,10 @@ function ShopSortWorkbench({
                         type="button"
                         onClick={() => toggleRowSelection(row.id)}
                         className={cn(
-                          "flex h-5 w-5 items-center justify-center rounded-full border-2 transition-all",
+                          "flex h-5 w-5 items-center justify-center rounded-full border-2 transition-colors cursor-pointer",
                           selectedRowIds.includes(row.id)
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-muted/20 hover:border-primary/60"
+                            ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                            : "border-black/20 hover:border-foreground/60 dark:border-white/25 dark:hover:border-white/70"
                         )}
                         title="选择商品"
                       >
@@ -1152,24 +1210,24 @@ function ShopSortWorkbench({
                       </button>
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-center text-xs font-bold text-muted-foreground">{index + 1}</td>
+                    <td className="px-3 py-2 text-center font-mono text-xs font-bold tabular-nums text-muted-foreground">{index + 1}</td>
                     <td className="px-3 py-2">
-                      <input value={row.skuInput} disabled={row.sortExcluded} onChange={(e) => updateRow(row.id, "skuInput", e.target.value)} placeholder="店内码" className="h-9 w-full rounded-xl border border-border bg-background px-3 font-mono text-sm outline-none focus:border-primary" />
+                      <input value={row.skuInput} disabled={row.sortExcluded} onChange={(e) => updateRow(row.id, "skuInput", e.target.value)} placeholder="店内码" className="h-8.5 w-full rounded-full border border-black/10 bg-white px-3 font-mono text-xs outline-none focus:border-sky-500/50 dark:border-white/12 dark:bg-white/[0.04]" />
                     </td>
                     <td className="px-3 py-2">
-                      <input value={row.sortGroupNameInput} disabled={row.sortExcluded} onBlur={completeTemporaryCategories} onChange={(e) => updateRow(row.id, "sortGroupNameInput", e.target.value)} placeholder="临时分类" className="h-9 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary" />
+                      <input value={row.sortGroupNameInput} disabled={row.sortExcluded} onBlur={completeTemporaryCategories} onChange={(e) => updateRow(row.id, "sortGroupNameInput", e.target.value)} placeholder="临时分类" className="h-8.5 w-full rounded-full border border-black/10 bg-white px-3 text-xs outline-none focus:border-sky-500/50 dark:border-white/12 dark:bg-white/[0.04]" />
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/50">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-black/[0.08] bg-black/[0.03] dark:border-white/[0.08] dark:bg-white/[0.04]">
                           {row.image ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={row.image} alt="" className="h-full w-full object-cover" />
                           ) : (
-                            <Store size={16} className="text-muted-foreground/40" />
+                            <Store size={15} className="text-muted-foreground/45" />
                           )}
                         </div>
-                        <div className="min-w-0 font-medium text-foreground line-clamp-1">{row.name}</div>
+                        <div className="min-w-0 font-semibold text-foreground line-clamp-1">{row.name}</div>
                       </div>
                     </td>
                   </tr>
@@ -1186,7 +1244,7 @@ function ShopSortWorkbench({
                         <button
                           type="button"
                           onClick={() => setSearchQuery("")}
-                          className="ml-2 text-xs font-bold text-primary hover:underline"
+                          className="ml-2 text-xs font-bold text-sky-600 hover:underline dark:text-sky-400 cursor-pointer"
                         >
                           清空搜索
                         </button>
@@ -1204,41 +1262,40 @@ function ShopSortWorkbench({
           {selectedRowIds.length > 0 && (
             <motion.div
               key="shop-sort-batch-bar"
-              initial={{ y: 80, x: "-50%", opacity: 0 }}
+              initial={{ y: 24, x: "-50%", opacity: 0 }}
               animate={{ y: 0, x: "-50%", opacity: 1 }}
-              exit={{ y: 80, x: "-50%", opacity: 0 }}
-              transition={{ type: "spring", stiffness: 400, damping: 30 }}
-              className="absolute bottom-4 left-1/2 z-30 w-[calc(100%-1rem)] pointer-events-none sm:w-fit sm:max-w-[calc(100%-2rem)]"
+              exit={{ y: 24, x: "-50%", opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              className="pointer-events-none absolute bottom-4 left-1/2 z-30 w-[calc(100%-1.5rem)] sm:w-fit sm:max-w-[calc(100%-2rem)]"
             >
-              <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2 rounded-3xl glass-panel px-3 py-2 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.5)] sm:h-12 sm:flex-nowrap sm:gap-5 sm:rounded-full sm:px-6 sm:py-0">
+              <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[22px] border border-black/10 bg-white px-4 py-2.5 shadow-2xl dark:border-white/15 dark:bg-[#182032] sm:h-12 sm:flex-nowrap sm:gap-3.5 sm:rounded-full sm:px-5 sm:py-0">
                 <button
                   type="button"
                   onClick={toggleVisibleSelection}
                   className={cn(
-                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-all",
+                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors cursor-pointer",
                     allVisibleSelected
-                      ? "border-foreground bg-foreground text-background dark:text-black"
-                      : "border-black/10 dark:border-white/10 hover:border-black/20 dark:hover:border-white/20"
+                      ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                      : "border-black/20 hover:border-foreground/60 dark:border-white/25 dark:hover:border-white/70"
                   )}
                   title={allVisibleSelected ? "取消当前显示" : "全选当前显示"}
                 >
                   {allVisibleSelected && <Check size={12} strokeWidth={4} />}
                 </button>
-                <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:gap-3">
-                  <span className="truncate whitespace-nowrap text-[13px] font-black text-black dark:text-white sm:text-sm">
-                    已选 <span className="font-number">{selectedRowIds.length}</span> 件商品
+                <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+                  <span className="truncate whitespace-nowrap text-xs font-black text-foreground sm:text-sm">
+                    已选 <span className="font-mono tabular-nums">{selectedRowIds.length}</span> 件
                   </span>
-                  <span className="hidden text-[10px] font-bold uppercase tracking-widest text-black/40 dark:text-white/40 md:inline">批量转移</span>
                 </div>
                 <button type="button" onClick={() => {
                   const excluded = selectedCategoryName !== "__excluded";
                   setRows(previous => previous.map(row => selectedRowIds.includes(row.id) ? setShopSortExcluded(row, excluded) : row));
                   setSelectedRowIds([]);
                   showToast(excluded ? "已排除排序并清空编码，点击应用到店铺保存" : "已恢复参与排序，可重新分配分类和编码", "success");
-                }} className="h-9 shrink-0 rounded-full border border-border px-3 text-xs font-bold sm:h-8">
-                  {selectedCategoryName === "__excluded" ? "恢复参与排序" : "不参与排序并清空编码"}
+                }} className="h-8 shrink-0 rounded-full border border-black/10 bg-white px-3 text-xs font-bold text-foreground transition-colors hover:bg-black/5 dark:border-white/12 dark:bg-white/[0.06] dark:hover:bg-white/10 cursor-pointer">
+                  {selectedCategoryName === "__excluded" ? "恢复参与排序" : "不参与排序"}
                 </button>
-                {selectedCategoryName !== "__excluded" && <div className="h-9 w-44 sm:h-8 sm:w-52">
+                {selectedCategoryName !== "__excluded" && <div className="h-8 w-40 sm:w-48">
                   <CustomSelect
                     value={batchTargetCategoryName}
                     onChange={setBatchTargetCategoryName}
@@ -1247,24 +1304,24 @@ function ShopSortWorkbench({
                       ...categories.map((category) => ({ value: category.name, label: category.name })),
                     ]}
                     className="h-full"
-                    triggerClassName="h-full rounded-full border border-border bg-background/90 px-3 text-xs font-bold text-foreground hover:bg-muted/40"
+                    triggerClassName="h-full rounded-full border border-black/10 bg-white px-3 text-xs font-bold text-foreground dark:border-white/12 dark:bg-white/[0.06]"
                   />
                 </div>}
                 {selectedCategoryName !== "__excluded" &&
                 <button
                   type="button"
                   onClick={applyBatchTargetCategory}
-                  className="h-9 shrink-0 whitespace-nowrap rounded-full bg-primary px-4 text-xs font-black text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:bg-primary/90 active:scale-[0.98] sm:h-8 sm:px-5"
+                  className="h-8 shrink-0 whitespace-nowrap rounded-full bg-foreground px-4 text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black cursor-pointer"
                 >
                   转移
                 </button>}
                 <button
                   type="button"
                   onClick={() => setSelectedRowIds([])}
-                  className="h-9 w-9 shrink-0 rounded-full text-black/40 transition-all hover:bg-black/5 hover:text-black dark:text-white/40 dark:hover:bg-white/5 dark:hover:text-white sm:h-auto sm:w-auto sm:p-2"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10 cursor-pointer"
                   title="清空选择"
                 >
-                  <X size={20} />
+                  <X size={16} />
                 </button>
               </div>
             </motion.div>
@@ -1277,37 +1334,41 @@ function ShopSortWorkbench({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 z-40 flex items-center justify-center bg-black/35 p-4 backdrop-blur-sm"
+              transition={{ duration: 0.14 }}
+              className="absolute inset-0 z-40 flex items-center justify-center bg-black/55 p-4"
               onClick={() => setDeleteCategoryTarget(null)}
             >
               <motion.div
-                initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                initial={{ opacity: 0, y: 8, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 18, scale: 0.96 }}
-                className="w-full max-w-sm rounded-2xl border border-border bg-background p-5 shadow-2xl"
+                exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                transition={{ duration: 0.14 }}
+                className="w-full max-w-sm overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]"
                 onClick={(event) => event.stopPropagation()}
               >
-                <div className="text-base font-bold text-foreground">删除临时分类</div>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  确定删除「{deleteCategoryTarget.name}」吗？
-                  {(categoryCounts.get(deleteCategoryTarget.name) || 0) > 0
-                    ? ` 该分类下 ${categoryCounts.get(deleteCategoryTarget.name) || 0} 件商品会移到「未分组」。`
-                    : ""}
-                </p>
-                <div className="mt-5 flex justify-end gap-2">
+                <div className="p-5 sm:p-6">
+                  <div className="text-base font-black text-foreground">删除临时分类</div>
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                    确定删除「{deleteCategoryTarget.name}」吗？
+                    {(categoryCounts.get(deleteCategoryTarget.name) || 0) > 0
+                      ? ` 该分类下 ${categoryCounts.get(deleteCategoryTarget.name) || 0} 件商品会移到「未分组」。`
+                      : ""}
+                  </p>
+                </div>
+                <div className="flex justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02]">
                   <button
                     type="button"
                     onClick={() => setDeleteCategoryTarget(null)}
-                    className="h-10 rounded-xl border border-border px-4 text-sm font-bold text-foreground hover:bg-muted/60"
+                    className="h-9.5 rounded-full border border-black/10 bg-white px-4 text-xs font-bold text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10 cursor-pointer"
                   >
                     取消
                   </button>
                   <button
                     type="button"
                     onClick={() => deleteCategory(deleteCategoryTarget)}
-                    className="h-10 rounded-xl bg-rose-500 px-4 text-sm font-bold text-white hover:bg-rose-600"
+                    className="h-9.5 rounded-full bg-rose-600 px-5 text-xs font-bold text-white transition-opacity hover:opacity-90 cursor-pointer"
                   >
-                    删除
+                    确认删除
                   </button>
                 </div>
               </motion.div>
@@ -2581,100 +2642,284 @@ export default function ShopGoodsPage() {
     }
   }, [fetchCategories, fetchShopProducts, fetchSuppliers, selectedShop, showToast]);
 
+  useEffect(() => {
+    if (importErrors.length === 0) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setImportErrors([]);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [importErrors.length]);
+
   return (
-    <div className="space-y-4 sm:space-y-8">
-      <div className="flex items-center justify-between gap-2 sm:gap-4">
-        <div className="min-w-0 flex items-center shrink-0">
-          <h1 className="text-xl sm:text-4xl font-bold tracking-tight text-foreground truncate">店铺商品</h1>
+    <div className="space-y-3 sm:space-y-6">
+      {/* 1. 统一无图标大标题 + 操作栏（移动端：标题与主操作同行，辅助 5 钮满宽等分带短标；桌面端：单行两端对齐） */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="min-w-0">
+            <h1 className="text-2xl sm:text-[30px] font-black tracking-tight text-foreground truncate">店铺商品</h1>
+            <p className="mt-1 hidden sm:block text-xs text-muted-foreground">
+              集中维护门店专属商品、店内码排序与跨店库存调拨
+            </p>
+          </div>
+
+          {filteredShops.length > 0 && (
+            <button
+              type="button"
+              onClick={() => selectedShop ? setIsCreateOpen(true) : showToast("先选择一个目标店铺再新建商品", "error")}
+              title="新建店铺商品"
+              className={cn(
+                "inline-flex sm:hidden h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-bold transition-opacity",
+                selectedShop
+                  ? "cursor-pointer bg-foreground text-background hover:opacity-90 dark:bg-white dark:text-black"
+                  : "cursor-not-allowed bg-black/10 text-muted-foreground opacity-55 dark:bg-white/10"
+              )}
+            >
+              <Plus size={14} strokeWidth={2.5} />
+              <span>新建</span>
+            </button>
+          )}
         </div>
+
         {filteredShops.length > 0 && (
-          <div className="flex items-center justify-end gap-1 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 ml-auto">
-            <button onClick={() => setIsMeituanMappingOpen(true)} title="商品配对" className="flex items-center justify-center gap-2 rounded-full border border-border/60 bg-white dark:bg-white/5 h-8.5 w-8.5 sm:w-auto sm:h-11 px-0 sm:px-5 text-sm font-bold text-foreground hover:bg-white/80 dark:hover:bg-white/10 transition-all shrink-0 shadow-xs"><Link2 size={16} className="sm:size-[18px] shrink-0 text-amber-500" /><span className="hidden sm:inline truncate">商品配对</span></button>
+          <div className="grid grid-cols-5 gap-1.5 sm:flex sm:items-center sm:justify-end sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setIsMeituanMappingOpen(true)}
+              title="商品配对"
+              className="inline-flex h-9 sm:h-10 sm:w-auto shrink-0 cursor-pointer items-center justify-center gap-1 sm:gap-1.5 rounded-full border border-black/10 bg-white px-1 sm:px-3.5 text-[11px] sm:text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/[0.06]"
+            >
+              <Link2 size={13} className="shrink-0 text-amber-600 dark:text-amber-400 sm:size-[14px]" />
+              <span className="sm:hidden whitespace-nowrap">配对</span>
+              <span className="hidden sm:inline whitespace-nowrap">商品配对</span>
+            </button>
+
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <button type="button" title="导入" aria-label="导入" disabled={!selectedShop} className="flex h-8.5 w-8.5 shrink-0 items-center justify-center gap-2 rounded-full border border-border/60 bg-white px-0 text-sm font-bold text-foreground shadow-xs transition-all hover:bg-white/80 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:w-auto sm:px-4 dark:bg-white/5 dark:hover:bg-white/10">
-                  <Upload size={16} className="shrink-0 text-sky-500 sm:size-[18px]" />
-                  <span className="hidden sm:inline">导入</span>
-                  <ChevronDown size={14} className="hidden text-muted-foreground sm:block" />
+                <button
+                  type="button"
+                  title="导入"
+                  aria-label="导入"
+                  disabled={!selectedShop}
+                  className="inline-flex h-9 sm:h-10 sm:w-auto shrink-0 cursor-pointer items-center justify-center gap-1 sm:gap-1.5 rounded-full border border-black/10 bg-white px-1 sm:px-3.5 text-[11px] sm:text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-45 dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/[0.06]"
+                >
+                  <Upload size={13} className="shrink-0 text-sky-600 dark:text-sky-400 sm:size-[14px]" />
+                  <span className="whitespace-nowrap">导入</span>
+                  <ChevronDown size={13} className="hidden text-muted-foreground sm:block" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40">
+              <DropdownMenuContent align="start" className="w-40">
                 <DropdownMenuItem onSelect={() => setIsImportOpen(true)}><FileSpreadsheet />从 Excel 导入</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setIsImportFromShopOpen(true)}><Store />从其他店铺导入</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <button onClick={handleExport} title="导出" className="flex items-center justify-center gap-2 rounded-full border border-border/60 bg-white dark:bg-white/5 h-8.5 w-8.5 sm:w-auto sm:h-11 px-0 sm:px-4 text-sm font-bold text-foreground hover:bg-white/80 dark:hover:bg-white/10 transition-all shrink-0 shadow-xs"><Download size={16} className="sm:size-[18px] shrink-0 text-emerald-500" /><span className="hidden sm:inline truncate">导出</span></button>
-            <button onClick={() => selectedShop ? setIsSortOpen(true) : showToast("先选择一个目标店铺再排序", "error")} title="排序" className={cn("flex items-center justify-center gap-2 rounded-full border border-border/60 h-8.5 w-8.5 sm:w-auto sm:h-11 px-0 sm:px-5 text-sm font-bold transition-all shrink-0 shadow-xs", selectedShop ? "bg-white dark:bg-white/5 text-foreground hover:bg-white/80 dark:hover:bg-white/10" : "bg-muted/60 text-muted-foreground cursor-not-allowed")}><ListOrdered size={16} className="sm:size-[18px] shrink-0 text-indigo-500 dark:text-indigo-400" /><span className="hidden sm:inline truncate">排序</span></button>
-            <button onClick={() => selectedShop ? setIsCreateOpen(true) : showToast("先选择一个目标店铺再新建商品", "error")} title="新建店铺商品" className={cn("flex items-center justify-center gap-2 rounded-full border border-border/60 h-8.5 w-8.5 sm:w-auto sm:h-11 px-0 sm:px-5 text-sm font-bold transition-all shrink-0 shadow-xs", selectedShop ? "bg-white dark:bg-white/5 text-foreground hover:bg-white/80 dark:hover:bg-white/10" : "bg-muted/60 text-muted-foreground cursor-not-allowed")}><Plus size={16} className="sm:size-[18px] shrink-0 text-primary" /><span className="hidden sm:inline truncate">新建店铺商品</span></button>
-            <button onClick={() => selectedShop ? setIsPickerOpen(true) : showToast("先选择一个目标店铺再从主库复制", "error")} title="从主库复制" className={cn("flex items-center justify-center gap-2 rounded-full border border-border/60 h-8.5 w-8.5 sm:w-auto sm:h-11 px-0 sm:px-5 text-sm font-bold transition-all shrink-0 shadow-xs", selectedShop ? "bg-white dark:bg-white/5 text-foreground hover:bg-white/80 dark:hover:bg-white/10" : "bg-muted/60 text-muted-foreground cursor-not-allowed")}><CopyPlus size={16} className="sm:size-[18px] shrink-0 text-violet-500" /><span className="hidden sm:inline truncate">从主库复制</span></button>
+
+            <button
+              type="button"
+              onClick={handleExport}
+              title="导出"
+              className="inline-flex h-9 sm:h-10 sm:w-auto shrink-0 cursor-pointer items-center justify-center gap-1 sm:gap-1.5 rounded-full border border-black/10 bg-white px-1 sm:px-3.5 text-[11px] sm:text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/[0.06]"
+            >
+              <Download size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400 sm:size-[14px]" />
+              <span className="whitespace-nowrap">导出</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => selectedShop ? setIsSortOpen(true) : showToast("先选择一个目标店铺再排序", "error")}
+              title="排序"
+              className={cn(
+                "inline-flex h-9 sm:h-10 sm:w-auto shrink-0 items-center justify-center gap-1 sm:gap-1.5 rounded-full border px-1 sm:px-3.5 text-[11px] sm:text-xs font-bold transition-colors",
+                selectedShop
+                  ? "cursor-pointer border-black/10 bg-white text-foreground hover:bg-black/[0.03] dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/[0.06]"
+                  : "cursor-not-allowed border-black/[0.06] bg-black/[0.03] text-muted-foreground opacity-55 dark:border-white/[0.06] dark:bg-white/[0.03]"
+              )}
+            >
+              <ListOrdered size={13} className="shrink-0 text-teal-600 dark:text-teal-400 sm:size-[14px]" />
+              <span className="whitespace-nowrap">排序</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => selectedShop ? setIsPickerOpen(true) : showToast("先选择一个目标店铺再从主库复制", "error")}
+              title="从主库复制"
+              className={cn(
+                "inline-flex h-9 sm:h-10 sm:w-auto shrink-0 items-center justify-center gap-1 sm:gap-1.5 rounded-full border px-1 sm:px-3.5 text-[11px] sm:text-xs font-bold transition-colors",
+                selectedShop
+                  ? "cursor-pointer border-black/10 bg-white text-foreground hover:bg-black/[0.03] dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/[0.06]"
+                  : "cursor-not-allowed border-black/[0.06] bg-black/[0.03] text-muted-foreground opacity-55 dark:border-white/[0.06] dark:bg-white/[0.03]"
+              )}
+            >
+              <CopyPlus size={13} className="shrink-0 text-sky-600 dark:text-sky-400 sm:size-[14px]" />
+              <span className="sm:hidden whitespace-nowrap">复制</span>
+              <span className="hidden sm:inline whitespace-nowrap">从主库复制</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => selectedShop ? setIsCreateOpen(true) : showToast("先选择一个目标店铺再新建商品", "error")}
+              title="新建店铺商品"
+              className={cn(
+                "hidden sm:inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4.5 text-xs font-bold transition-opacity",
+                selectedShop
+                  ? "cursor-pointer bg-foreground text-background hover:opacity-90 dark:bg-white dark:text-black"
+                  : "cursor-not-allowed bg-black/10 text-muted-foreground opacity-55 dark:bg-white/10"
+              )}
+            >
+              <Plus size={15} />
+              <span>新建商品</span>
+            </button>
           </div>
         )}
       </div>
 
-      <div className="flex flex-col xl:flex-row items-stretch xl:items-center gap-2">
-        <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-          <div className="h-10 sm:h-11 px-4 sm:px-5 rounded-full bg-white dark:bg-white/5 border border-border dark:border-white/10 flex items-center gap-2.5 sm:gap-3 focus-within:ring-2 focus-within:ring-primary/20 transition-all dark:hover:bg-white/10 flex-1 relative min-w-[160px]">
-            <Search size={18} className="text-muted-foreground shrink-0" />
-            <input type="text" placeholder="搜索商品、编号或店铺..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-transparent border-none outline-none w-full text-foreground placeholder:text-muted-foreground text-xs sm:text-sm h-full pr-8" />
-            {searchQuery && <button onClick={() => setSearchQuery("")} className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 p-1 rounded-full transition-colors"><X size={14} /></button>}
-          </div>
+      {/* 2. 扁平搜索与多维筛选栏（无多余嵌套外框、无重置按钮） */}
+      <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:gap-2.5">
+        <div className="relative min-w-0 flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="搜索商品名称、店内码或店铺..."
+            aria-label="搜索店铺商品"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-9.5 w-full rounded-full border border-black/10 bg-white pl-9.5 pr-9 text-xs font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-foreground/30 dark:border-white/10 dark:bg-[#111622] dark:focus:border-white/25 sm:h-10 sm:text-[13px]"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label="清空搜索"
+              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <X size={13} />
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 xl:flex gap-2 sm:gap-2.5 w-full xl:w-auto shrink-0">
+        <div className="grid w-full shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 xl:flex xl:w-auto xl:items-center xl:gap-2">
           {filteredShops.length > 0 && (
-            <div className="xl:w-36 h-10 sm:h-11">
-              <CustomSelect value={selectedShopId} onChange={setSelectedShopId} options={filteredShops.map((shop) => ({ value: shop.id, label: shop.name }))} placeholder="选择店铺" matchTriggerWidth className="h-full" triggerClassName={cn("h-full rounded-full border text-xs sm:text-sm py-0 px-2 sm:px-3 transition-all truncate", selectedShop ? "bg-primary/10 border-primary/20 text-primary dark:bg-primary/20 dark:border-primary/30 dark:text-primary font-medium" : "bg-white dark:bg-white/5 border-border dark:border-white/10 hover:bg-white/5")} />
+            <div className="h-9.5 sm:h-10 xl:w-36">
+              <CustomSelect
+                value={selectedShopId}
+                onChange={setSelectedShopId}
+                options={filteredShops.map((shop) => ({ value: shop.id, label: shop.name }))}
+                placeholder="选择店铺"
+                matchTriggerWidth
+                className="h-full"
+                triggerClassName={cn(
+                  "h-full rounded-full border px-3 text-xs font-bold shadow-none transition-colors truncate",
+                  selectedShop
+                    ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                    : "border-black/10 bg-white text-foreground hover:border-black/20 dark:border-white/10 dark:bg-[#111622] dark:hover:border-white/20"
+                )}
+              />
             </div>
           )}
-          <div className="xl:w-32 h-10 sm:h-11">
-            <CustomSelect value={selectedCategory} onChange={setSelectedCategory} options={categoryOptions} placeholder="全部分类" matchTriggerWidth className="h-full" triggerClassName="h-full rounded-full border text-xs sm:text-sm py-0 px-2 sm:px-3 transition-all truncate bg-white dark:bg-white/5 border-border dark:border-white/10 hover:bg-white/5" />
+          <div className="h-9.5 sm:h-10 xl:w-34">
+            <CustomSelect
+              value={selectedCategory}
+              onChange={setSelectedCategory}
+              options={categoryOptions}
+              placeholder="全部分类"
+              matchTriggerWidth
+              className="h-full"
+              triggerClassName={cn(
+                "h-full rounded-full border px-3 text-xs font-bold shadow-none transition-colors truncate",
+                selectedCategory !== "all"
+                  ? "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300"
+                  : "border-black/10 bg-white text-foreground hover:border-black/20 dark:border-white/10 dark:bg-[#111622] dark:hover:border-white/20"
+              )}
+            />
           </div>
-          <div className="xl:w-32 h-10 sm:h-11">
-            <CustomSelect value={selectedSupplier} onChange={setSelectedSupplier} options={[{ value: "all", label: "所有供应商" }, { value: "unknown", label: "未知供应商" }, ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))]} placeholder="所有供应商" matchTriggerWidth className="h-full" triggerClassName="h-full rounded-full border text-xs sm:text-sm py-0 px-2 sm:px-3 transition-all truncate bg-white dark:bg-white/5 border-border dark:border-white/10 hover:bg-white/5" />
+          <div className="h-9.5 sm:h-10 xl:w-34">
+            <CustomSelect
+              value={selectedSupplier}
+              onChange={setSelectedSupplier}
+              options={[
+                { value: "all", label: "所有供应商" },
+                { value: "unknown", label: "未知供应商" },
+                ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
+              ]}
+              placeholder="所有供应商"
+              matchTriggerWidth
+              className="h-full"
+              triggerClassName={cn(
+                "h-full rounded-full border px-3 text-xs font-bold shadow-none transition-colors truncate",
+                selectedSupplier !== "all"
+                  ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                  : "border-black/10 bg-white text-foreground hover:border-black/20 dark:border-white/10 dark:bg-[#111622] dark:hover:border-white/20"
+              )}
+            />
           </div>
-          <div className="xl:w-36 h-10 sm:h-11">
-            <CustomSelect value={sortBy} onChange={setSortBy} options={[{ value: "sku-asc", label: "店内码从小到大" }, { value: "sku-desc", label: "店内码从大到小" }, { value: "createdAt-desc", label: "最新创建" }, { value: "createdAt-asc", label: "最早创建" }, { value: "stock-desc", label: "库存从高到低" }, { value: "stock-asc", label: "库存从低到高" }, { value: "shop-asc", label: "店铺 A-Z" }, { value: "shop-desc", label: "店铺 Z-A" }, { value: "name-asc", label: "名称 A-Z" }]} searchable={false} align="right" matchTriggerWidth className="h-full" triggerClassName="h-full rounded-full border text-xs sm:text-sm py-0 px-2 sm:px-3 transition-all truncate bg-white dark:bg-white/5 border-border dark:border-white/10 hover:bg-white/5" />
+          <div className="h-9.5 sm:h-10 xl:w-40">
+            <CustomSelect
+              value={sortBy}
+              onChange={setSortBy}
+              options={[
+                { value: "sku-asc", label: "店内码从小到大" },
+                { value: "sku-desc", label: "店内码从大到小" },
+                { value: "createdAt-desc", label: "最新创建" },
+                { value: "createdAt-asc", label: "最早创建" },
+                { value: "stock-desc", label: "库存从高到低" },
+                { value: "stock-asc", label: "库存从低到高" },
+                { value: "shop-asc", label: "店铺 A-Z" },
+                { value: "shop-desc", label: "店铺 Z-A" },
+                { value: "name-asc", label: "名称 A-Z" },
+              ]}
+              searchable={false}
+              align="right"
+              matchTriggerWidth
+              className="h-full"
+              triggerClassName="h-full rounded-full border border-black/10 bg-white px-3 text-xs font-bold text-foreground shadow-none transition-colors hover:border-black/20 truncate dark:border-white/10 dark:bg-[#111622] dark:hover:border-white/20"
+            />
           </div>
         </div>
       </div>
 
       {needsAddress && !isLoading && (
-        <div className="flex h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-white dark:bg-white/5 text-center px-6">
-          <div className="rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 p-4 mb-4"><Store size={32} className="text-indigo-500 dark:text-indigo-400" /></div>
-          <h3 className="text-lg font-semibold">还没有店铺地址信息</h3>
-          <p className="text-sm text-muted-foreground mb-5">请先到个人信息里添加店铺地址，系统会自动把地址同步成可选店铺。</p>
-          <Link href="/profile#address-library" className="inline-flex items-center justify-center rounded-full bg-primary px-5 h-10 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all">去添加店铺地址</Link>
+        <div className="flex h-64 flex-col items-center justify-center rounded-[24px] border border-dashed border-black/12 bg-white px-6 text-center dark:border-white/12 dark:bg-[#111622]">
+          <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-full border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+            <Store size={22} />
+          </div>
+          <h3 className="text-base font-black text-foreground">还没有店铺地址信息</h3>
+          <p className="mt-1 mb-5 text-xs text-muted-foreground sm:text-sm">请先到个人信息里添加店铺地址，系统会自动把地址同步成可选店铺。</p>
+          <Link href="/profile#address-library" className="inline-flex h-10 items-center justify-center rounded-full bg-foreground px-5 text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black">
+            去添加店铺地址
+          </Link>
         </div>
       )}
 
-      {/* 视图切换按钮与总计 */}
-      <div className="flex items-center justify-between gap-3 my-4">
-        <p className="text-xs sm:text-sm font-medium text-muted-foreground">
-          共 <strong className="text-foreground font-bold">{totalResults || displayedItems.length}</strong> 件店铺商品
+      {/* 3. 统计与视图切换 */}
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[13px]">
+          共 <strong className="font-black text-foreground">{totalResults || displayedItems.length}</strong> 件店铺商品
         </p>
-        <div className="flex items-center gap-1.5 p-1 bg-muted/60 dark:bg-white/5 rounded-2xl border border-border/50 shrink-0">
+        <div className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full border border-black/8 bg-black/[0.03] p-[3px] dark:border-white/10 dark:bg-white/[0.04]">
           <button
             type="button"
             onClick={() => setViewMode("card")}
             className={cn(
-              "px-3 py-1.5 rounded-xl text-xs font-bold transition-all",
+              "inline-flex h-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold leading-none transition-colors",
               viewMode === "card"
-                ? "bg-white dark:bg-gray-800 text-foreground shadow-sm"
+                ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            卡片视图
+            <LayoutGrid size={13} />
+            <span>卡片视图</span>
           </button>
           <button
             type="button"
             onClick={() => setViewMode("quickEdit")}
             className={cn(
-              "px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center touch-manipulation",
+              "inline-flex h-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold leading-none transition-colors touch-manipulation",
               viewMode === "quickEdit"
-                ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
+                ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
+            <TableProperties size={13} />
             <span className="hidden sm:inline">快速编辑模式</span>
             <span className="sm:hidden">快速编辑</span>
           </button>
@@ -2696,10 +2941,10 @@ export default function ShopGoodsPage() {
           isLoading={isLoading}
         />
       ) : !needsAddress && isLoading && items.length === 0 ? (
-        <div className="grid gap-3 sm:gap-6 grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{Array.from({ length: 10 }).map((_, index) => <GoodsCardSkeleton key={index} />)}</div>
+        <div className="grid gap-3 sm:gap-5 grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{Array.from({ length: 10 }).map((_, index) => <GoodsCardSkeleton key={index} />)}</div>
       ) : !needsAddress ? (
         <>
-          <div className="grid gap-3 sm:gap-6 grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 transition-opacity duration-300">
+          <div className="grid gap-3 sm:gap-5 grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {displayedItems.map((product, index) => (
               <GoodsCard key={product.displayId} product={{ id: product.displayId, sku: product.sku || undefined, name: product.name, categoryId: product.categoryId || "", category: product.categoryName ? { id: product.categoryId || "", name: product.categoryName, count: 0 } : undefined, costPrice: product.costPrice || 0, stock: product.stock || 0, image: product.image || undefined, isPublic: product.isPublic ?? true, isDiscontinued: product.isDiscontinued ?? false, remark: product.remark || undefined, specs: product.specs || undefined, supplierId: product.supplierId || undefined, supplier: product.supplier || undefined }} onEdit={() => {
                 const rawTarget = items.find((item) => item.id === product.linkedIds[0]);
@@ -2710,8 +2955,35 @@ export default function ShopGoodsPage() {
               }} isSelected={selectedIds.includes(product.displayId)} anySelected={selectedIds.length > 0} onToggleSelect={handleToggleSelect} priority={index < 4} hideDiscontinuedState={true} />
             ))}
           </div>
-          {displayedItems.length > 0 && <div ref={observerTarget} className="flex justify-center mt-8 mb-12 py-4">{isNextPageLoading ? <div className="flex items-center gap-3 text-muted-foreground bg-white/5 px-6 py-2 rounded-full border border-white/10 animate-pulse"><div className="w-5 h-5 border-2 border-primary/20 border-t-primary rounded-full animate-spin" /><span className="text-sm font-medium">正在拉取更多记录...</span></div> : hasMore ? <div className="h-10 invisible" /> : <div className="text-muted-foreground text-sm font-medium flex items-center gap-2 opacity-50"><div className="w-1.5 h-1.5 rounded-full bg-current" />当前店铺商品已全部展示<div className="w-1.5 h-1.5 rounded-full bg-current" /></div>}</div>}
-          {!isLoading && displayedItems.length === 0 && <div className="flex h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-white dark:bg-white/5 text-center"><div className="rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 p-4 mb-4"><Store size={32} className="text-indigo-500 dark:text-indigo-400" /></div><h3 className="text-lg font-semibold">还没有店铺商品</h3><p className="text-sm text-muted-foreground">{selectedShop ? `当前店铺是 ${selectedShop.name}，可以从右上角主库复制。` : "请先选择一个店铺。"}</p></div>}
+          {displayedItems.length > 0 && (
+            <div ref={observerTarget} className="mt-8 mb-12 flex justify-center py-4">
+              {isNextPageLoading ? (
+                <div className="inline-flex items-center gap-2.5 rounded-full border border-black/10 bg-white px-5 py-2 text-xs font-bold text-muted-foreground dark:border-white/12 dark:bg-[#111622]">
+                  <Loader2 size={14} className="animate-spin text-sky-500" />
+                  <span>正在拉取更多记录...</span>
+                </div>
+              ) : hasMore ? (
+                <div className="h-10 invisible" />
+              ) : (
+                <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground/65">
+                  <span className="h-1 w-1 rounded-full bg-current" />
+                  <span>当前店铺商品已全部展示</span>
+                  <span className="h-1 w-1 rounded-full bg-current" />
+                </div>
+              )}
+            </div>
+          )}
+          {!isLoading && displayedItems.length === 0 && (
+            <div className="flex h-64 flex-col items-center justify-center rounded-[24px] border border-dashed border-black/12 bg-white px-6 text-center dark:border-white/12 dark:bg-[#111622]">
+              <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-full border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                <Store size={22} />
+              </div>
+              <h3 className="text-base font-black text-foreground">还没有店铺商品</h3>
+              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                {selectedShop ? `当前店铺是 ${selectedShop.name}，可以从右上角“从主库复制”或“新建商品”添加。` : "请先选择一个店铺。"}
+              </p>
+            </div>
+          )}
         </>
       ) : null}
 
@@ -2829,72 +3101,85 @@ export default function ShopGoodsPage() {
       ) : null}
 
       {typeof document !== "undefined" && createPortal(
-        <AnimatePresence>
+        <>
           {showScrollTop && (
-            <motion.button initial={{ opacity: 0, scale: 0.5, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.5, y: 20 }} onClick={scrollToTop} className="fixed bottom-24 sm:bottom-12 right-6 sm:right-12 z-9999 p-3 sm:p-4 rounded-full bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] backdrop-blur-xl text-foreground hover:scale-110 active:scale-95 transition-all group">
-              <ArrowUp size={24} className="group-hover:-translate-y-1 transition-transform" />
-            </motion.button>
+            <button
+              type="button"
+              onClick={scrollToTop}
+              aria-label="返回顶部"
+              className="fixed bottom-24 sm:bottom-10 right-5 sm:right-10 z-9999 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white text-foreground shadow-lg transition-colors hover:bg-black/5 dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/10"
+            >
+              <ArrowUp size={18} />
+            </button>
           )}
           {importErrors.length > 0 && (
-            <div className="fixed inset-0 z-60000 flex items-center justify-center p-4">
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-                onClick={() => setImportErrors([])}
-              />
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="relative w-full max-w-xl max-h-[80vh] overflow-hidden rounded-3xl bg-white dark:bg-gray-900/90 backdrop-blur-xl border border-border/50 shadow-2xl p-6 md:p-8 flex flex-col z-60000 animate-in fade-in-50 duration-200"
+            <div
+              className="fixed inset-0 z-60000 flex items-center justify-center bg-black/55 p-3 sm:p-4"
+              onClick={() => setImportErrors([])}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]"
               >
-                <div className="flex items-center justify-between border-b border-border pb-4 mb-4">
-                  <div className="flex items-center gap-2.5 text-destructive">
-                    <AlertCircle size={24} />
-                    <h3 className="text-lg md:text-xl font-bold">导入失败日志明细</h3>
+                <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6 shrink-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                      <AlertCircle size={17} />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-base font-black text-foreground truncate">导入失败日志明细</h3>
+                      <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">
+                        共 <span className="font-mono font-bold tabular-nums text-rose-600 dark:text-rose-400">{importErrors.length}</span> 条异常记录
+                      </p>
+                    </div>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setImportErrors([])}
-                    className="rounded-full p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-all"
+                    aria-label="关闭弹窗"
+                    className="flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:border-white/12 dark:hover:bg-white/10"
                   >
-                    <X size={18} />
+                    <X size={16} />
                   </button>
                 </div>
-                
-                <div className="flex-1 overflow-y-auto min-h-0 space-y-2 pr-2 scrollbar-none">
+
+                <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 sm:px-6 space-y-2 custom-scrollbar">
                   {importErrors.map((err, idx) => (
-                    <div key={idx} className="flex gap-2.5 items-start p-3.5 rounded-2xl bg-destructive/5 border border-destructive/10 text-destructive text-sm font-medium">
-                      <span className="shrink-0 flex items-center justify-center w-5 h-5 rounded-full bg-destructive/15 text-[11px] font-black">{idx + 1}</span>
+                    <div
+                      key={idx}
+                      className="flex items-start gap-2.5 rounded-2xl border border-rose-500/15 bg-rose-500/[0.06] p-3 text-xs font-medium text-rose-700 dark:text-rose-300"
+                    >
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-500/15 font-mono text-[10px] font-black tabular-nums">
+                        {idx + 1}
+                      </span>
                       <span className="leading-relaxed">{err}</span>
                     </div>
                   ))}
                 </div>
 
-                <div className="flex justify-end gap-3 border-t border-border pt-4 mt-6">
+                <div className="flex items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard.writeText(importErrors.join('\n'));
+                      navigator.clipboard.writeText(importErrors.join("\n"));
                       showToast("日志复制成功", "success");
                     }}
-                    className="h-11 px-5 rounded-full text-sm font-medium border border-border text-foreground hover:bg-secondary transition-all active:scale-95"
+                    className="h-10 cursor-pointer rounded-full border border-black/10 bg-white px-5 text-xs font-bold text-foreground transition-colors hover:bg-black/5 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10"
                   >
                     复制全部日志
                   </button>
                   <button
                     type="button"
                     onClick={() => setImportErrors([])}
-                    className="h-11 px-6 rounded-full text-sm font-medium bg-destructive text-destructive-foreground hover:opacity-90 transition-all active:scale-95"
+                    className="h-10 cursor-pointer rounded-full bg-foreground px-6 text-xs font-bold text-background transition-opacity hover:opacity-90 dark:bg-white dark:text-black"
                   >
                     关闭
                   </button>
                 </div>
-              </motion.div>
+              </div>
             </div>
           )}
-        </AnimatePresence>,
+        </>,
         document.body
       )}
       {exportProgress && (

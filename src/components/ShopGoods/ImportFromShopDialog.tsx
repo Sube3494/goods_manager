@@ -62,20 +62,26 @@ export function ImportFromShopDialog({ targetShop, shops, onClose, onImported }:
       className="max-w-2xl"
       footer={(
         <>
-          <button type="button" className={cn(importCancelClassName, "px-4 sm:px-6")} disabled={isImporting} onClick={onClose}>取消</button>
-          <Button type="button" variant="outline" className="h-11 rounded-full px-4" disabled={!sourceShopId || isImporting} onClick={() => void submit(true)}>
+          <button type="button" className={importCancelClassName} disabled={isImporting} onClick={onClose}>取消</button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 rounded-full border-black/10 bg-white px-4 text-xs font-bold text-foreground hover:bg-black/5 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10 cursor-pointer"
+            disabled={!sourceShopId || isImporting}
+            onClick={() => void submit(true)}
+          >
             导入整店商品
           </Button>
-          <button type="button" className={cn(importConfirmClassName, "px-4 sm:px-8")} disabled={!selection.size || isImporting} onClick={() => void submit(false)}>
-            {isImporting ? <Spinner aria-label="正在导入" /> : <CheckCircle size={18} className="hidden sm:block" />}
-            {isImporting ? "正在导入…" : `导入所选（${selection.size}）`}
+          <button type="button" className={importConfirmClassName} disabled={!selection.size || isImporting} onClick={() => void submit(false)}>
+            {isImporting ? <Spinner aria-label="正在导入" /> : <CheckCircle size={15} className="hidden sm:block" />}
+            {isImporting ? "正在导入…" : `导入所选 (${selection.size})`}
           </button>
         </>
       )}
     >
       <fieldset disabled={isImporting} className="space-y-4 disabled:opacity-70">
         <fieldset className="space-y-2" disabled={sourceShops.length === 0}>
-          <legend className="text-sm font-medium text-foreground">来源店铺</legend>
+          <legend className="text-xs font-bold text-muted-foreground">来源店铺</legend>
           <CustomSelect
             value={sourceShopId}
             options={sourceShops.map((shop) => ({ value: shop.id, label: shop.name }))}
@@ -86,7 +92,7 @@ export function ImportFromShopDialog({ targetShop, shops, onClose, onImported }:
               setError("");
             }}
             placeholder={sourceShops.length ? "选择来源店铺" : "没有其他可用店铺"}
-            triggerClassName="h-11 w-full rounded-full border border-border bg-white px-4 dark:border-white/10 dark:bg-white/5"
+            triggerClassName="h-10 w-full rounded-full border border-black/10 bg-white px-4 text-xs font-bold dark:border-white/12 dark:bg-white/[0.04]"
           />
         </fieldset>
         {sourceShopId && (
@@ -156,41 +162,42 @@ function SourceProducts({ shopId, selection, disabled, onToggle }: {
 
   return (
     <div className="grid gap-3 text-sm">
-      <InputGroup className="h-11 rounded-full border-border bg-white dark:bg-white/5">
-        <InputGroupAddon className="pl-3"><Search /></InputGroupAddon>
+      <InputGroup className="h-10 rounded-full border-black/10 bg-white dark:border-white/12 dark:bg-white/[0.04]">
+        <InputGroupAddon className="pl-3.5"><Search size={14} /></InputGroupAddon>
         <InputGroupInput
           aria-label="搜索来源商品"
           placeholder="搜索商品名称或店内码"
           value={search}
           disabled={disabled}
           onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+          className="text-xs sm:text-sm"
         />
       </InputGroup>
-      <div className="max-h-[min(30dvh,20rem)] min-h-20 overflow-y-auto rounded-2xl border border-border/60" aria-busy={!current}>
-        {!current ? <div role="status" className="flex items-center gap-2 p-3 text-muted-foreground"><Spinner aria-hidden="true" />正在加载商品…</div>
+      <div className="max-h-[min(32dvh,20rem)] min-h-20 overflow-y-auto rounded-2xl border border-black/[0.08] bg-white custom-scrollbar dark:border-white/[0.08] dark:bg-white/[0.02]" aria-busy={!current}>
+        {!current ? <div role="status" className="flex items-center gap-2 p-4 text-xs text-muted-foreground"><Spinner aria-hidden="true" />正在加载商品…</div>
           : current.error ? (
-            <div className="flex items-center gap-2 p-3">
-              <p role="alert" className="text-destructive">{current.error}</p>
-              <Button variant="outline" size="sm" disabled={disabled} onClick={() => setRetry((value) => value + 1)}>重试</Button>
+            <div className="flex items-center gap-2 p-4 text-xs">
+              <p role="alert" className="text-rose-600 dark:text-rose-400">{current.error}</p>
+              <Button variant="outline" size="sm" className="rounded-full" disabled={disabled} onClick={() => setRetry((value) => value + 1)}>重试</Button>
             </div>
           ) : current.items.length ? (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
               {current.items.map((item) => {
                 const selected = selection.has(item.id);
                 return (
                   <li key={item.id}>
-                    <label className={cn("group relative flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/50", selected && "bg-muted/50")}>
+                    <label className={cn("group relative flex cursor-pointer items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.04]", selected && "bg-sky-500/[0.05] dark:bg-sky-500/[0.08]")}>
                       <input type="checkbox" aria-label={item.name} checked={selected} disabled={disabled} onChange={() => onToggle(item.id)} className="peer sr-only" />
                       <ProductSelectionThumbnail image={item.image} name={item.name} />
-                      <span className="min-w-0 flex-1 break-words">{item.name}</span>
-                      {item.sku && <span className="max-w-[25%] break-words text-xs text-muted-foreground">{item.sku}</span>}
+                      <span className="min-w-0 flex-1 break-words text-xs sm:text-sm font-semibold text-foreground">{item.name}</span>
+                      {item.sku && <span className="max-w-[28%] truncate rounded-full bg-black/[0.04] px-2 py-0.5 font-mono text-[11px] font-bold text-muted-foreground dark:bg-white/[0.07]">{item.sku}</span>}
                       <ProductSelectionIndicator selected={selected} className="peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2" />
                     </label>
                   </li>
                 );
               })}
             </ul>
-          ) : <p className="p-3 text-muted-foreground">没有找到商品</p>}
+          ) : <p className="p-4 text-center text-xs text-muted-foreground">没有找到商品</p>}
       </div>
       {total > 20 && (
         <Pagination

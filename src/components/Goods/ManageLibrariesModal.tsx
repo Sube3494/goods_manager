@@ -1,10 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { createPortal } from "react-dom";
-import { X, Plus, Trash2, Edit3, Check, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { X, Plus, Trash2, Edit3, Check, Loader2, Layers } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 
 interface Library {
@@ -25,7 +23,7 @@ export function ManageLibrariesModal({
   isOpen,
   onClose,
   libraries,
-  onUpdate
+  onUpdate,
 }: ManageLibrariesModalProps) {
   const { showToast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
@@ -36,16 +34,25 @@ export function ManageLibrariesModal({
   const [editingName, setEditingName] = useState("");
 
   useEffect(() => {
-    if (isOpen) {
-      const originalStyle = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = originalStyle;
-      };
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+    const originalStyle = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (editingId) {
+        setEditingId(null);
+        return;
+      }
+      onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalStyle;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, editingId, onClose]);
 
-  if (typeof window === "undefined" || !isOpen) return null;
+  if (typeof document === "undefined" || !isOpen) return null;
 
   // 创建新商品库
   const handleCreate = async (e: React.FormEvent) => {
@@ -58,8 +65,8 @@ export function ManageLibrariesModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: newLibName.trim()
-        })
+          name: newLibName.trim(),
+        }),
       });
 
       const data = await res.json();
@@ -69,24 +76,24 @@ export function ManageLibrariesModal({
 
       showToast("商品库创建成功", "success");
       setNewLibName("");
-      onUpdate(); // 刷新父组件的库列表
-    } catch (err: any) {
-      showToast(err.message, "error");
+      onUpdate();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "创建商品库失败", "error");
     } finally {
       setIsSaving(false);
     }
   };
 
   // 保存单行修改 (编辑商品库)
-  const handleSaveEdit = async (id: string, originalIsPublic: boolean) => {
+  const handleSaveEdit = async (id: string) => {
     if (!editingName.trim()) return;
     try {
       const res = await fetch(`/api/product-libraries/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: editingName.trim()
-        })
+          name: editingName.trim(),
+        }),
       });
 
       const data = await res.json();
@@ -97,12 +104,10 @@ export function ManageLibrariesModal({
       showToast("修改成功", "success");
       setEditingId(null);
       onUpdate();
-    } catch (err: any) {
-      showToast(err.message, "error");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "修改失败", "error");
     }
   };
-
-
 
   // 删除商品库
   const handleDelete = async (id: string) => {
@@ -110,7 +115,7 @@ export function ManageLibrariesModal({
 
     try {
       const res = await fetch(`/api/product-libraries/${id}`, {
-        method: "DELETE"
+        method: "DELETE",
       });
 
       const data = await res.json();
@@ -120,151 +125,168 @@ export function ManageLibrariesModal({
 
       showToast("商品库已成功删除", "success");
       onUpdate();
-    } catch (err: any) {
-      showToast(err.message, "error");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "删除失败", "error");
     }
   };
 
   return createPortal(
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm transition-all sm:p-4">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 10 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 10 }}
-          transition={{ duration: 0.2 }}
-          className="relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-[26px] border border-black/10 bg-white/96 shadow-[0_24px_80px_rgba(15,23,42,0.24)] backdrop-blur-xl dark:border-white/10 dark:bg-[#111722]/96 dark:shadow-[0_28px_90px_rgba(0,0,0,0.52)] sm:rounded-[30px]"
-        >
-          {/* Header */}
-          <div className="flex items-start justify-between gap-4 border-b border-black/8 px-4 py-4 dark:border-white/8 sm:px-7 sm:py-5">
+    <div
+      className="fixed inset-0 z-60000 flex items-center justify-center bg-black/55 p-3 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="relative flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* 顶栏 */}
+        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
+              <Layers size={17} />
+            </div>
             <div className="min-w-0">
-              <h2 className="text-xl font-black tracking-tight text-foreground sm:text-2xl">管理商品模板库</h2>
-              <p className="mt-1 text-xs font-medium leading-5 text-muted-foreground sm:text-sm">配置商品库档案名称，系统内置库仅支持改名。</p>
+              <h2 className="text-base font-black tracking-tight text-foreground truncate">管理商品模板库</h2>
+              <p className="mt-0.5 text-[11px] font-medium text-muted-foreground truncate">
+                配置商品库档案名称，系统内置库仅支持改名
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-transparent text-muted-foreground transition-all hover:border-black/8 hover:bg-black/5 hover:text-foreground dark:hover:border-white/10 dark:hover:bg-white/8"
-              aria-label="关闭"
-            >
-              <X size={19} />
-            </button>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full border border-black/10 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:border-white/12 dark:hover:bg-white/10 cursor-pointer"
+            aria-label="关闭"
+          >
+            <X size={16} />
+          </button>
+        </div>
 
-          {/* Form to create new library */}
-          <form onSubmit={handleCreate} className="flex flex-col gap-3 border-b border-black/8 bg-slate-50/80 p-4 dark:border-white/8 dark:bg-white/[0.03] sm:flex-row sm:items-center sm:p-6">
-            <div className="flex-1">
-              <input
-                type="text"
-                placeholder="新建商品库名称..."
-                value={newLibName}
-                onChange={(e) => setNewLibName(e.target.value)}
-                className="h-11 w-full rounded-2xl border border-black/8 bg-white px-4 text-sm font-medium text-foreground outline-none transition-all placeholder:text-muted-foreground/70 focus:border-primary/30 focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/6 dark:focus:border-primary/40"
-                disabled={isSaving}
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={isSaving || !newLibName.trim()}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-sm font-black text-primary-foreground shadow-lg shadow-primary/15 transition-all hover:bg-primary/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isSaving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
-              新增商品库
-            </button>
-          </form>
+        {/* 新增商品库表单 */}
+        <form
+          onSubmit={handleCreate}
+          className="flex flex-col gap-2.5 border-b border-black/[0.06] bg-black/[0.015] px-5 py-4 dark:border-white/[0.07] dark:bg-white/[0.02] sm:flex-row sm:items-center sm:px-6"
+        >
+          <div className="flex-1">
+            <input
+              type="text"
+              placeholder="输入新商品库名称..."
+              value={newLibName}
+              onChange={(e) => setNewLibName(e.target.value)}
+              className="h-10 w-full rounded-full border border-black/10 bg-white px-4 text-xs sm:text-sm font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-sky-500/50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/12 dark:bg-white/[0.04]"
+              disabled={isSaving}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isSaving || !newLibName.trim()}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-white dark:text-black cursor-pointer"
+          >
+            {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} strokeWidth={2.5} />}
+            新增商品库
+          </button>
+        </form>
 
-          {/* List of libraries */}
-          <div className="max-h-[45vh] flex-1 space-y-4 overflow-y-auto bg-white/70 p-3 dark:bg-transparent sm:p-6">
-            <div className="overflow-hidden rounded-[22px] border border-black/8 bg-white shadow-xs dark:border-white/10 dark:bg-white/[0.035]">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-black/8 bg-slate-50 text-xs font-bold text-muted-foreground dark:border-white/8 dark:bg-white/[0.045]">
-                    <th className="px-4 py-3 sm:px-5">商品库名称</th>
-                    <th className="px-4 py-3 text-right sm:px-5">操作</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-black/6 dark:divide-white/8">
-                  {libraries.map((lib) => {
-                    const isSystem = lib.code === "public" || lib.code === "secret";
-                    const isEditing = editingId === lib.id;
+        {/* 商品库列表 */}
+        <div className="max-h-[48vh] flex-1 overflow-y-auto px-5 py-4 custom-scrollbar sm:px-6">
+          <div className="overflow-hidden rounded-2xl border border-black/[0.08] bg-white dark:border-white/[0.08] dark:bg-white/[0.02]">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-black/[0.06] bg-black/[0.02] text-[11px] font-bold text-muted-foreground dark:border-white/[0.06] dark:bg-white/[0.03]">
+                  <th className="px-4 py-2.5 sm:px-5">商品库名称</th>
+                  <th className="px-4 py-2.5 text-right sm:px-5">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
+                {libraries.map((lib) => {
+                  const isSystem = lib.code === "public" || lib.code === "secret";
+                  const isEditing = editingId === lib.id;
 
-                    return (
-                      <tr key={lib.id} className="group transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.045]">
-                        <td className="px-4 py-3.5 font-semibold text-foreground sm:px-5">
-                          {isEditing ? (
-                            <div className="flex items-center gap-2 w-full">
-                              <input
-                                type="text"
-                                value={editingName}
-                                onChange={(e) => setEditingName(e.target.value)}
-                                className="h-9 min-w-[70px] max-w-[11rem] flex-1 rounded-xl border border-black/8 bg-white px-3 text-sm font-semibold text-foreground outline-none transition-all focus:border-primary/30 focus:ring-2 focus:ring-primary/15 dark:border-white/10 dark:bg-white/6 sm:max-w-[18rem]"
-                                autoFocus
-                              />
-                              <button
-                                type="button"
-                                onClick={() => handleSaveEdit(lib.id, lib.isPublic)}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/15 bg-emerald-500/10 text-emerald-600 transition-all hover:bg-emerald-500/18 dark:text-emerald-400"
-                                title="保存"
-                              >
-                                <Check size={14} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingId(null)}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-rose-500/15 bg-rose-500/10 text-rose-600 transition-all hover:bg-rose-500/18 dark:text-rose-400"
-                                title="取消"
-                              >
-                                <X size={14} />
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              <span>{lib.name}</span>
-                              {isSystem && (
-                                <span className="inline-flex items-center rounded-full border border-primary/15 bg-primary/8 px-2 py-0.5 text-[10px] font-black leading-none text-primary">
-                                  内置
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 text-right sm:px-5">
-                          <div className="flex justify-end gap-1.5">
-                            {!isEditing && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingId(lib.id);
-                                  setEditingName(lib.name);
-                                }}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-muted-foreground transition-all hover:bg-primary/10 hover:text-primary"
-                                title="编辑名称"
-                              >
-                                <Edit3 size={14} />
-                              </button>
-                            )}
-                            {!isSystem && (
-                              <button
-                                type="button"
-                                onClick={() => handleDelete(lib.id)}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-muted-foreground transition-all hover:bg-rose-500/10 hover:text-rose-500"
-                                title="删除"
-                              >
-                                <Trash2 size={14} />
-                              </button>
+                  return (
+                    <tr
+                      key={lib.id}
+                      className="transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
+                    >
+                      <td className="px-4 py-3 font-semibold text-foreground sm:px-5">
+                        {isEditing ? (
+                          <div className="flex items-center gap-2 w-full">
+                            <input
+                              type="text"
+                              value={editingName}
+                              onChange={(e) => setEditingName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  void handleSaveEdit(lib.id);
+                                }
+                              }}
+                              className="h-8.5 min-w-[80px] max-w-[12rem] flex-1 rounded-full border border-black/12 bg-white px-3.5 text-xs sm:text-sm font-semibold text-foreground outline-none transition-colors focus:border-sky-500/50 dark:border-white/15 dark:bg-white/[0.05] sm:max-w-[18rem]"
+                              autoFocus
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void handleSaveEdit(lib.id)}
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400 cursor-pointer"
+                              title="保存"
+                            >
+                              <Check size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingId(null)}
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/10 bg-black/[0.03] text-muted-foreground transition-colors hover:bg-black/10 hover:text-foreground dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10 cursor-pointer"
+                              title="取消"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs sm:text-sm">{lib.name}</span>
+                            {isSystem && (
+                              <span className="inline-flex items-center rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold leading-none text-sky-600 dark:text-sky-400">
+                                内置
+                              </span>
                             )}
                           </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right sm:px-5">
+                        <div className="flex justify-end gap-1.5">
+                          {!isEditing && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(lib.id);
+                                setEditingName(lib.name);
+                              }}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sky-500/10 hover:text-sky-600 dark:hover:text-sky-400 cursor-pointer"
+                              title="编辑名称"
+                            >
+                              <Edit3 size={14} />
+                            </button>
+                          )}
+                          {!isSystem && (
+                            <button
+                              type="button"
+                              onClick={() => void handleDelete(lib.id)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                              title="删除"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </motion.div>
+        </div>
       </div>
-    </AnimatePresence>,
+    </div>,
     document.body
   );
 }

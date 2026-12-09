@@ -39,13 +39,13 @@ export function getTrackingUrl(num: string, courierName?: string) {
 export function getPurchaseStatusColor(status: PurchaseStatus) {
   switch (status) {
     case "Received":
-      return "bg-emerald-500/10 text-emerald-500 border-emerald-500/20";
+      return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20";
     case "Confirmed":
     case "Ordered":
     case "Shipped":
-      return "bg-blue-500/10 text-blue-500 border-blue-500/20";
+      return "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20";
     default:
-      return "bg-zinc-500/10 text-zinc-500 border-zinc-500/20";
+      return "bg-black/[0.04] text-muted-foreground border-black/10 dark:bg-white/[0.05] dark:border-white/10";
   }
 }
 
