@@ -202,7 +202,7 @@ function amountTooltip(value: unknown) {
 
 const TOOLTIP_PLATFORM_ORDER = ["美团", "京东", "淘宝", "抖店", "线下交易"] as const;
 
-// 同步视口防裁切偏移：监听 Recharts wrapper 异步 transform 变更及页面滚动，贴近右缘时优先翻转至光标左侧
+// 同步视口及祖先容器防裁切偏移：监听 Recharts wrapper 异步 transform 变更及页面滚动，贴近卡片/裁剪容器右缘时优先翻转至光标左侧
 function useViewportClampedTooltip(
   active: boolean | undefined,
   depsKey: string,
@@ -222,24 +222,73 @@ function useViewportClampedTooltip(
       const vw = window.innerWidth;
       const vh = window.innerHeight;
 
+      let minLeft = pad;
+      let maxRight = vw - pad;
+      let minTop = pad;
+      let maxBottom = vh - pad;
+
+      // 向上收集所有水平裁剪祖先（如页面 overflow-x-clip）及图表所属卡片容器边界，避免在大屏居中布局下伸出卡片右侧被裁切
+      let ancestor: HTMLElement | null = el.parentElement;
+      let chartCardBounded = false;
+      while (ancestor && ancestor !== document.body && ancestor !== document.documentElement) {
+        const style = window.getComputedStyle(ancestor);
+        const clipX =
+          style.overflowX === "hidden" ||
+          style.overflowX === "clip" ||
+          style.overflowX === "scroll" ||
+          style.overflowX === "auto";
+        const clipY = style.overflowY === "hidden" || style.overflowY === "clip";
+        const isChartSection = !chartCardBounded && ancestor.tagName === "SECTION";
+
+        if (clipX || clipY || isChartSection) {
+          const aRect = ancestor.getBoundingClientRect();
+          if (aRect.width > 0 && aRect.height > 0) {
+            if (clipX || isChartSection) {
+              minLeft = Math.max(minLeft, aRect.left + pad);
+              maxRight = Math.min(maxRight, aRect.right - pad);
+            }
+            if (clipY) {
+              minTop = Math.max(minTop, aRect.top + pad);
+              maxBottom = Math.min(maxBottom, aRect.bottom - pad);
+            }
+          }
+          if (isChartSection) {
+            chartCardBounded = true;
+          }
+        }
+        ancestor = ancestor.parentElement;
+      }
+
+      if (maxRight <= minLeft) {
+        minLeft = pad;
+        maxRight = vw - pad;
+      }
+      if (maxBottom <= minTop) {
+        minTop = pad;
+        maxBottom = vh - pad;
+      }
+
+      const availW = maxRight - minLeft;
+      const availH = maxBottom - minTop;
+
       let dy = 0;
-      if (rect.height >= vh - pad * 2) {
-        dy = pad - rect.top;
-      } else if (rect.top < pad) {
-        dy = pad - rect.top;
-      } else if (rect.bottom > vh - pad) {
-        dy = (vh - pad) - rect.bottom;
+      if (rect.height >= availH) {
+        dy = minTop - rect.top;
+      } else if (rect.top < minTop) {
+        dy = minTop - rect.top;
+      } else if (rect.bottom > maxBottom) {
+        dy = maxBottom - rect.bottom;
       }
 
       let dx = 0;
-      if (rect.width >= vw - pad * 2) {
-        dx = pad - rect.left;
-      } else if (rect.right > vw - pad) {
+      if (rect.width >= availW) {
+        dx = minLeft - rect.left;
+      } else if (rect.right > maxRight) {
         // Recharts 默认 offset 约 10px；左侧放得下时直接翻转到光标左侧避免遮挡数据点
         const flipDx = -(rect.width + 20);
-        dx = rect.left + flipDx >= pad ? flipDx : (vw - pad) - rect.right;
-      } else if (rect.left < pad) {
-        dx = pad - rect.left;
+        dx = rect.left + flipDx >= minLeft ? flipDx : maxRight - rect.right;
+      } else if (rect.left < minLeft) {
+        dx = minLeft - rect.left;
       }
 
       if (dx !== 0 || dy !== 0) {
