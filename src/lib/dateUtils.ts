@@ -47,6 +47,12 @@ export function formatLocalDateTime(date: Date | string, includeSeconds = false)
   }
 }
 
+export function parseDeliveryRangeSegments(text: string) {
+  const match = text.match(/((?:\d{4}[-/])?\d{2}[-/]\d{2}\s+\d{1,2}:\d{2}(?::\d{2})?)\s*[-~至]\s*((?:\d{4}[-/])?\d{2}[-/]\d{2}\s+\d{1,2}:\d{2}(?::\d{2})?|\d{1,2}:\d{2}(?::\d{2})?)/)
+    || text.match(/(\d{1,2}:\d{2}(?::\d{2})?)\s*[-~至]\s*(\d{1,2}:\d{2}(?::\d{2})?)/);
+  return match ? { start: match[1], end: match[2] } : null;
+}
+
 /**
  * 格式化日期为本地日期 (Asia/Shanghai)
  * @param date - 日期对象或 ISO 字符串

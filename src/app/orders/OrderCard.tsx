@@ -61,7 +61,7 @@ import {
   isSelfDeliveryForFee,
   readDeliveryFeeFromValue,
 } from "@/lib/autoPickOrderStatus";
-import { formatLocalDate, formatLocalDateTime } from "@/lib/dateUtils";
+import { formatLocalDate, formatLocalDateTime, parseAsShanghaiTime, parseDeliveryRangeSegments } from "@/lib/dateUtils";
 import { isRematchReturnReason } from "@/lib/outboundReturnMeta";
 import { readOrderCustomerRemark } from "@/lib/customerRemark";
 import { readPushedOrderItemImage } from "@/lib/orderProductImage";
@@ -1129,7 +1129,7 @@ export function formatDistanceKm(value: number | null | undefined) {
   return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(2)} km` : "-";
 }
 
-export function formatCompactDateTime(value: string | null | undefined) {
+export function formatCompactDateTime(value: string | null | undefined, includeSeconds = false) {
   const text = String(value || "").trim();
   if (!text) return "-";
 
@@ -1144,6 +1144,13 @@ export function formatCompactDateTime(value: string | null | undefined) {
     const datePart = rangeMatch[2] || "";
     const rangePart = rangeMatch[3];
     return `${datePart}${rangePart}`.trim();
+  }
+
+  if (includeSeconds) {
+    const clock = text.match(/^(?:\d{4}[-/])?((?:\d{2}[-/]\d{2}\s+)?\d{1,2}:\d{2}(?::\d{2})?)$/);
+    if (clock) return clock[1];
+    const timestamp = readOrderTimestamp(text);
+    if (timestamp) return formatLocalDateTime(timestamp, true).slice(5);
   }
 
   const date = new Date(text);
@@ -1210,27 +1217,8 @@ export function shiftTimeMinutes(timeStr: string, deltaMinutes: number): string 
   totalMinutes = (totalMinutes % 1440 + 1440) % 1440;
   const newHours = Math.floor(totalMinutes / 60);
   const newMinutes = totalMinutes % 60;
-  return `${String(newHours).padStart(2, "0")}:${String(newMinutes).padStart(2, "0")}`;
-}
-
-function parseDeliveryRangeSegments(text: string) {
-  const datedRangeMatch = text.match(/((?:\d{4}[-/])?\d{2}[-/]\d{2}\s+\d{1,2}:\d{2}(?::\d{2})?)\s*[-~至]\s*((?:\d{4}[-/])?\d{2}[-/]\d{2}\s+\d{1,2}:\d{2}(?::\d{2})?|\d{1,2}:\d{2}(?::\d{2})?)/);
-  if (datedRangeMatch) {
-    return {
-      start: datedRangeMatch[1].trim(),
-      end: datedRangeMatch[2].trim(),
-    };
-  }
-
-  const timeRangeMatch = text.match(/(\d{1,2}:\d{2}(?::\d{2})?)\s*[-~至]\s*(\d{1,2}:\d{2}(?::\d{2})?)/);
-  if (timeRangeMatch) {
-    return {
-      start: timeRangeMatch[1].trim(),
-      end: timeRangeMatch[2].trim(),
-    };
-  }
-
-  return null;
+  const seconds = match[3] ? `:${match[3]}` : "";
+  return `${String(newHours).padStart(2, "0")}:${String(newMinutes).padStart(2, "0")}${seconds}`;
 }
 
 function hasDatePrefix(text: string) {
@@ -1238,10 +1226,57 @@ function hasDatePrefix(text: string) {
     || /^\d{4}[-/]\d{2}[-/]\d{2}\s+\d{1,2}:\d{2}/.test(text);
 }
 
-export function getDeadlineDisplay(order: Pick<AutoPickOrder, "isPickup" | "isSubscribe" | "deliveryDeadline" | "deliveryTimeRange" | "orderTime" | "createdAt"> & { platform?: string | null; channelTag?: string | null }) {
+type DeliveryTimingOrder = Pick<AutoPickOrder, "isPickup" | "isSubscribe" | "deliveryDeadline" | "deliveryTimeRange" | "orderTime" | "createdAt" | "rawPayload" | "delivery">
+  & { platform?: string | null; channelTag?: string | null };
+
+function readOrderTimestamp(...values: unknown[]) {
+  for (const value of values) {
+    if (typeof value !== "number" && typeof value !== "string") continue;
+    const text = String(value).trim();
+    if (!/^(?:\d{10}|\d{13}|\d{4}[-/]\d{2}[-/]\d{2}[T ]\d{2}:\d{2}.*)$/.test(text)) continue;
+    const date = parseAsShanghaiTime(text);
+    if (Number.isFinite(date.getTime()) && date.getTime() > 0) return date;
+  }
+  return null;
+}
+
+function formatDeliveryWindow(start: string, end: string) {
+  return `${start}-${start.slice(0, 5) === end.slice(0, 5) ? end.slice(6) : end}`;
+}
+
+export function getDeadlineDisplay(order: DeliveryTimingOrder) {
   const deadlineText = String(order.deliveryDeadline || "").trim();
   const rangeText = String(order.deliveryTimeRange || "").trim();
-  const text = order.isPickup ? (rangeText || deadlineText) : (rangeText || deadlineText);
+  const isTaobao = isTaobaoOrder(order.platform, order.channelTag);
+  const useRangeEnd = isTaobao || isJdOrder(order.platform, order.channelTag);
+  const raw = order.rawPayload;
+  const rawStart = readOrderTimestamp(raw?.delivery_time, raw?.deliveryTime);
+  const rawEnd = readOrderTimestamp(raw?.delivery_end, raw?.deliveryEnd);
+  const isMeituan = isMeituanOrder(order.platform, order.channelTag);
+  const isSubscribe = Boolean(order.isSubscribe);
+  if (!order.isPickup && !order.isSubscribe) {
+    const deadline = useRangeEnd ? rawEnd : rawStart;
+    if (deadline) return formatLocalDateTime(deadline, true).slice(5);
+  }
+  if (!order.isPickup && isSubscribe && isMeituan && rawStart) {
+    // 美团预约单的送达窗口以麦芽田基准时间向前 10 分钟、向后 20 分钟计算。
+    const start = formatLocalDateTime(new Date(rawStart.getTime() - 10 * 60_000), true).slice(5);
+    const end = formatLocalDateTime(new Date(rawStart.getTime() + 20 * 60_000), true).slice(5);
+    return formatDeliveryWindow(start, end);
+  }
+  if (!order.isPickup && isSubscribe && rawStart && rawEnd) {
+    return formatDeliveryWindow(
+      formatLocalDateTime(rawStart, true).slice(5),
+      formatLocalDateTime(rawEnd, true).slice(5),
+    );
+  }
+  const text = rangeText || deadlineText;
+  if (!/\d{1,2}:\d{2}/.test(text) && !order.isPickup) {
+    const timestamp = rawEnd || rawStart;
+    if (timestamp && !(isSubscribe && isMeituan)) {
+      return formatLocalDateTime(timestamp, true).slice(5);
+    }
+  }
   if (!text) {
     return "-";
   }
@@ -1256,19 +1291,16 @@ export function getDeadlineDisplay(order: Pick<AutoPickOrder, "isPickup" | "isSu
 
   // 尝试提取规范的年-月-日日期前缀
   let datePrefix = "";
-  const dateSource = deadlineText || String(order.orderTime || "") || String(order.createdAt || "");
+  const dateSource = [deadlineText, String(order.orderTime || ""), String(order.createdAt || "")]
+    .find((value) => /^\d{2,4}[-/]\d{2}/.test(value)) || "";
   const dateMatch = dateSource.match(/^(\d{4}[-/]\d{2}[-/]\d{2}|\d{2}[-/]\d{2})/);
   if (dateMatch) {
     datePrefix = dateMatch[0] + " ";
   }
 
-  const isJd = isJdOrder(order.platform, order.channelTag);
-  const isMeituan = isMeituanOrder(order.platform, order.channelTag);
-  const isSubscribe = Boolean(order.isSubscribe);
-
   // 美团预约单：美团真实最晚送达时间 = 麦芽田基准时间 + 20分钟，真实时间区间为 30 分钟窗口
   if (isMeituan && isSubscribe) {
-    const baseMatch = text.match(/\d{1,2}:\d{2}/);
+    const baseMatch = text.match(/\d{1,2}:\d{2}(?::\d{2})?/);
     if (baseMatch) {
       const baseTime = baseMatch[0];
       const realStart = shiftTimeMinutes(baseTime, -10);
@@ -1278,17 +1310,19 @@ export function getDeadlineDisplay(order: Pick<AutoPickOrder, "isPickup" | "isSu
   }
 
   // 优先匹配标准时间段，支持跨天的 08-28 23:05-08-29 00:05。
-  const rangeMatch = parseDeliveryRangeSegments(text);
+  const rangeMatch = parseDeliveryRangeSegments(text)
+    || (isTaobao ? parseDeliveryRangeSegments(deadlineText) : null);
   if (rangeMatch) {
     if (isSubscribe) {
       return hasDatePrefix(rangeMatch.start)
         ? `${rangeMatch.start}-${rangeMatch.end}`
         : `${datePrefix}${rangeMatch.start}-${rangeMatch.end}`;
     }
-    const targetTime = isJd ? rangeMatch.end : rangeMatch.start;
+    const targetTime = useRangeEnd ? rangeMatch.end : rangeMatch.start;
+    const rangeDate = rangeMatch.start.match(/^\S+\s+(?=\d{1,2}:\d{2})/)?.[0];
     return hasDatePrefix(targetTime)
       ? targetTime
-      : `${datePrefix}${targetTime}`;
+      : `${rangeDate || datePrefix}${targetTime}`;
   }
 
   // 如果包含范围分隔符但不是日期短横线，再按普通文本兜底拆分。
@@ -1297,7 +1331,7 @@ export function getDeadlineDisplay(order: Pick<AutoPickOrder, "isPickup" | "isSu
     if (isSubscribe) {
       return text;
     }
-    const targetSegment = isJd ? parts[parts.length - 1].trim() : parts[0].trim();
+    const targetSegment = useRangeEnd ? parts[parts.length - 1].trim() : parts[0].trim();
     const timeMatch = targetSegment.match(/\d{1,2}:\d{2}(:\d{2})?/);
     if (timeMatch) {
       return `${datePrefix}${timeMatch[0]}`;
@@ -1306,13 +1340,57 @@ export function getDeadlineDisplay(order: Pick<AutoPickOrder, "isPickup" | "isSu
   }
 
   // 兜底：如果只是单一时间
-  const timeMatch = text.match(/\d{1,2}:\d{2}(:\d{2})?/);
+  const timeMatch = (isTaobao && !isSubscribe ? deadlineText : "").match(/\d{1,2}:\d{2}(:\d{2})?/)
+    || text.match(/\d{1,2}:\d{2}(:\d{2})?/);
   if (timeMatch) {
     return `${datePrefix}${timeMatch[0]}`;
   }
 
   const firstTimeMatch = text.match(/^(.*?\d{1,2}:\d{2})/);
   return firstTimeMatch?.[1] ? `${datePrefix}${firstTimeMatch[1].trim()}` : "-";
+}
+
+function parseDeliveryClock(text: string, reference: Date, rollToNextDay = false) {
+  const match = text.match(/^(?:(?:(\d{4})[-/])?(\d{2})[-/](\d{2})\s+)?(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second] = match;
+  const referenceDate = formatLocalDate(reference);
+  const referenceYear = Number(referenceDate.slice(0, 4));
+  const date = month ? `${year || referenceYear}-${month}-${day}` : referenceDate;
+  const clock = `${hour.padStart(2, "0")}:${minute}:${second || "00"}`;
+  let result = parseAsShanghaiTime(`${date} ${clock}`);
+  if (!Number.isFinite(result.getTime())) return null;
+
+  const dayMs = 86_400_000;
+  const difference = result.getTime() - reference.getTime();
+  if (month && !year && Math.abs(difference) > 183 * dayMs) {
+    const nearestYear = referenceYear + (difference < 0 ? 1 : -1);
+    result = parseAsShanghaiTime(`${nearestYear}${date.slice(4)} ${clock}`);
+  } else if (!month && rollToNextDay && difference < 0) {
+    result = new Date(result.getTime() + dayMs);
+  }
+  return { date: result, hasSeconds: Boolean(second) };
+}
+
+export function getDeliveryCompletion(order: DeliveryTimingOrder, deadlineDisplay: string) {
+  const raw = order.rawPayload;
+  const completedAt = readOrderTimestamp(
+    raw?.delivery?.finished_time, raw?.delivery?.finishedTime, order.delivery?.completedTime,
+    raw?.finished_time, raw?.finishedTime,
+  );
+  if (!completedAt || order.isPickup) return { completedAt, label: null };
+
+  const reference = readOrderTimestamp(order.orderTime, order.createdAt) || completedAt;
+  const range = parseDeliveryRangeSegments(deadlineDisplay);
+  const start = range && parseDeliveryClock(range.start, reference);
+  const deadline = range
+    ? parseDeliveryClock(range.end, start?.date || reference, true)
+    : parseDeliveryClock(deadlineDisplay, reference, true);
+  if (!deadline) return { completedAt, label: null };
+
+  const precisionMs = deadline.hasSeconds ? 1_000 : 60_000;
+  const late = Math.floor(completedAt.getTime() / precisionMs) > Math.floor(deadline.date.getTime() / precisionMs);
+  return { completedAt, label: late ? "超时送达" : "准时送达" };
 }
 
 export function MetricCard({
@@ -4214,10 +4292,16 @@ export const OrderCard = memo(function OrderCard({
       : (deliveryFee > 0 ? deliveryFee : 0));
   const sourceLabel = getOrderSourceLabel(order);
   const deadlineDisplay = getDeadlineDisplay(order);
+  const deliveryCompletion = completed && !pickup ? getDeliveryCompletion(order, deadlineDisplay) : null;
+  const completedAt = deliveryCompletion?.completedAt || readOrderTimestamp(order.completedAt);
+  const completedAtDisplay = completedAt ? formatLocalDateTime(completedAt, true) : null;
+  const completionLabel = pickup && !displayAsOfflineOrder ? "已取货" : deliveryCompletion?.label || "已完成";
+  const completionTone = deliveryCompletion?.label === "超时送达"
+    ? "text-rose-700 dark:text-rose-400"
+    : "text-emerald-600 dark:text-emerald-400";
   const autoCompleteFailed = hasAutoCompleteFailure(order);
   const autoOutboundFailed = hasAutoOutboundFailure(order);
-  const compactCompletedAt = formatCompactDateTime(order.completedAt);
-  const compactDeadlineDisplay = formatCompactDateTime(deadlineDisplay);
+  const compactDeadlineDisplay = formatCompactDateTime(deadlineDisplay, true);
 
   return (
     <>
@@ -4485,7 +4569,7 @@ export const OrderCard = memo(function OrderCard({
                 <div className="hidden sm:flex sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2 text-xs font-medium text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
                     <Clock3 size={13} />
-                    {formatLocalDateTime(order.orderTime)}
+                    {formatLocalDateTime(order.orderTime, true)}
                   </span>
                   <span className="inline-flex items-center gap-1.5 max-w-[280px] md:max-w-[420px] lg:max-w-[560px] min-w-0 leading-[18px]">
                     <button type="button" disabled={pickup} onClick={() => setRouteOpen(true)} title="查看配送地图" aria-label="查看配送地图" className="relative inline-flex shrink-0 items-center gap-1.5 rounded enabled:cursor-pointer enabled:hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
@@ -4510,7 +4594,7 @@ export const OrderCard = memo(function OrderCard({
                   <div className="mt-2.5 rounded-2xl border border-black/5 bg-black/2 p-2.5 dark:border-white/5 dark:bg-white/3 flex items-center justify-between text-xs font-medium sm:hidden">
                     <span className="flex items-center gap-1.5 text-muted-foreground">
                       <Clock3 size={12} className="shrink-0 text-slate-400 dark:text-zinc-500" />
-                      <span>{formatLocalDateTime(order.orderTime)}</span>
+                      <span>{formatLocalDateTime(order.orderTime, true)}</span>
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
                       自提单
@@ -4521,7 +4605,7 @@ export const OrderCard = memo(function OrderCard({
                     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-muted-foreground">
                       <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                         <Clock3 size={12} className="shrink-0 text-slate-400 dark:text-zinc-500" />
-                        <span>{formatLocalDateTime(order.orderTime)}</span>
+                        <span>{formatLocalDateTime(order.orderTime, true)}</span>
                       </span>
                       <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1">
                         <button type="button" onClick={() => setRouteOpen(true)} title="查看配送地图" aria-label="查看配送地图" className="relative flex max-w-full cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
@@ -4657,14 +4741,14 @@ export const OrderCard = memo(function OrderCard({
         <div className="mt-2.5 flex flex-col gap-2 border-t border-black/6 pt-2.5 dark:border-white/6 lg:flex-row lg:items-center lg:justify-between lg:pt-3.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {completed ? (
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 sm:text-xs">
+              <span className={`inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium sm:text-xs ${completionTone}`}>
                 <CheckCheck size={13} className="shrink-0" />
-                {order.completedAt ? (
+                {completedAtDisplay ? (
                   <>
-                    <span className="truncate sm:hidden">{`${compactCompletedAt} ${pickup && !displayAsOfflineOrder ? "自提" : "完成"}`}</span>
-                    <span className="hidden sm:inline">{`${formatLocalDateTime(order.completedAt)} ${pickup && !displayAsOfflineOrder ? "已取货" : "已完成"}`}</span>
+                    <span className="truncate sm:hidden">{`${completedAtDisplay.slice(5)} ${completionLabel}`}</span>
+                    <span className="hidden sm:inline">{`${completedAtDisplay} ${completionLabel}`}</span>
                   </>
-                ) : pickup && !displayAsOfflineOrder ? "已取货" : "订单已完成"}
+                ) : completionLabel}
               </span>
             ) : null}
             {cancelled ? (
@@ -5010,8 +5094,8 @@ export const OrderCard = memo(function OrderCard({
                     }
                     value={
                       isAutoPickOrderCompletedStatus(order.status)
-                        ? removeYear(order.delivery?.completedTime || order.completedAt)
-                        : removeYear(getDeadlineDisplay(order))
+                        ? removeYear(completedAtDisplay)
+                        : removeYear(deadlineDisplay)
                     }
                   />
                   <DetailStat

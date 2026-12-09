@@ -2,7 +2,7 @@ import prisma from "@/lib/prisma";
 import { buildCustomerMemoryFields } from "@/lib/customerMemoryStore";
 import { mergeOrderCustomerPayload, readRetainedCustomerAddress, retainCustomerAddress } from "@/lib/orderCustomerData";
 import { assertMaiyatianCookieResponse } from "@/lib/maiyatianCookieResponse";
-import { formatLocalDate, parseAsShanghaiTime } from "@/lib/dateUtils";
+import { formatLocalDate, parseAsShanghaiTime, parseDeliveryRangeSegments } from "@/lib/dateUtils";
 import { cleanCustomerRemark, readOrderCustomerRemark } from "@/lib/customerRemark";
 import { readPushedOrderItemImage } from "@/lib/orderProductImage";
 import { readConfirmedRefundAmountFromRawPayload, readEffectiveConfirmedRefunds } from "@/lib/orderFinancials";
@@ -413,6 +413,25 @@ function resolveAutoPickDeliveryDeadline(input: Record<string, unknown>) {
   const channelTag = String(input.channelTag || input.channel_tag || "").trim();
   const sourceTag = String(input.source_tag || "").trim().toLowerCase();
   const goodsChannelTag = String(input.goods_channel_tag || "").trim().toLowerCase();
+  if ([platform, input.platform_name, input.channel_tag_name, channelTag, sourceTag, goodsChannelTag]
+    .some((candidate) => isTaobaoPlatform(String(candidate || "")))) {
+    const end = parseDeliveryDeadlineFromTimestamp(endTimestamp);
+    if (end) return end;
+
+    const start = parseDeliveryDeadlineFromTimestamp(startTimestamp);
+    const range = parseDeliveryRangeSegments(resolveAutoPickDeliveryTimeRange(input) || "")
+      || parseDeliveryRangeSegments(directDeadline);
+    if (range) {
+      if (/\s/.test(range.end)) return range.end;
+      const date = range.start.match(/^\S+(?=\s)/)?.[0]
+        || start.slice(0, 5)
+        || directDeadline.match(/^((?:\d{4}[-/])?\d{2}[-/]\d{2})\s/)?.[1];
+      return date ? `${date} ${range.end}` : range.end;
+    }
+
+    return directDeadline || start || undefined;
+  }
+
   const isJD = platform === "京东"
     || channelTag === "daojia"
     || sourceTag === "daojia"
@@ -428,7 +447,7 @@ function resolveAutoPickDeliveryDeadline(input: Record<string, unknown>) {
     : null;
 
   if (isJD) {
-    // 只有京东订单是读时间段结束的时间
+    // 京东订单优先读取时间段结束时间
     if (startAt && endAt) {
       return formatDeadlineSegment(endAt);
     }
@@ -1812,7 +1831,15 @@ function parseDeliveryDeadlineFromTimestamp(rawValue: string | number | undefine
   return fullText.slice(5, 16);
 }
 
-function parseMaiyatianDeliveryDeadline(platform: string, deliveryTime: unknown, deliveryEnd: unknown) {
+function parseMaiyatianDeliveryDeadline(platform: string, deliveryTime: unknown, deliveryEnd: unknown, deliveryTimeFormat?: unknown) {
+  if (isTaobaoPlatform(platform)) {
+    return resolveAutoPickDeliveryDeadline({
+      platform,
+      delivery_time: deliveryTime,
+      delivery_end: deliveryEnd,
+      delivery_time_format: deliveryTimeFormat,
+    });
+  }
   const isJD = platform === "京东" || platform.includes("京东") || platform.toLowerCase().includes("jd");
   const chosenTimestamp = isJD
     ? pickFirstValidTimeValue(deliveryEnd, deliveryTime)
@@ -2054,7 +2081,7 @@ function buildListenedOrderFromRawOrder(rawOrder: MaiyatianRawOrder): AutoPickIn
     longitude: readMaiyatianUserCoordinate(rawOrder as Record<string, unknown>, "longitude"),
     latitude: readMaiyatianUserCoordinate(rawOrder as Record<string, unknown>, "latitude"),
     status: resolveMaiyatianOrderStatus(rawOrder as Record<string, unknown>),
-    deliveryDeadline: parseMaiyatianDeliveryDeadline(platform, rawOrder.delivery_time, rawOrder.delivery_end),
+    deliveryDeadline: parseMaiyatianDeliveryDeadline(platform, rawOrder.delivery_time, rawOrder.delivery_end, rawOrder.delivery_time_format),
     deliveryTimeRange: parseDeliveryTimeRange(rawOrder.delivery_time_format),
     distanceKm: Math.max(0, Number(rawOrder.delivery_distance || 0) / 1000),
     distanceIsLinear: false,
@@ -2102,7 +2129,7 @@ function buildListenedOrderFromQueryOrder(rawOrder: MaiyatianQueryOrder): AutoPi
     longitude: readMaiyatianUserCoordinate(rawOrder, "longitude"),
     latitude: readMaiyatianUserCoordinate(rawOrder, "latitude"),
     status: resolveMaiyatianOrderStatus(rawOrder),
-    deliveryDeadline: parseMaiyatianDeliveryDeadline(platform, rawOrder.delivery_time, rawOrder.delivery_end),
+    deliveryDeadline: parseMaiyatianDeliveryDeadline(platform, rawOrder.delivery_time, rawOrder.delivery_end, rawOrder.delivery_time_format),
     deliveryTimeRange: parseDeliveryTimeRange(rawOrder.delivery_time_format as string | undefined),
     distanceKm: Math.max(0, Number(rawOrder.delivery_distance || 0) / 1000),
     distanceIsLinear: false,
@@ -2638,7 +2665,15 @@ async function enrichMaiyatianOrderByCookie(cookie: string, order: AutoPickInbou
     order.distanceKm = detailDistanceKm;
   }
 
-  if (!order.deliveryDeadline) {
+  if (isTaobaoPlatform(order.platform) || isTaobaoPlatform(order.channelTag)) {
+    order.deliveryDeadline = resolveAutoPickDeliveryDeadline({
+      platform: "淘宝",
+      deliveryDeadline: order.deliveryDeadline,
+      delivery_time: detailData.delivery_time,
+      delivery_end: detailData.delivery_end,
+      delivery_time_format: detailData.delivery_time_format,
+    });
+  } else if (!order.deliveryDeadline) {
     order.deliveryDeadline = parseDeliveryDeadlineFromTimestamp(detailData.delivery_time);
   }
   if (!order.deliveryTimeRange) {

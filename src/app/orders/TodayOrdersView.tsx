@@ -45,6 +45,7 @@ import {
   getExpandedOrderItemDisplays,
   getDeliveryFee,
   getDeadlineDisplay,
+  getDeliveryCompletion,
   getOrderTypeLabel,
   getPlatformBadgeMeta,
   getProductCostStatusText,
@@ -181,12 +182,12 @@ export function isTodayBrushOrder(order: AutoPickOrder): boolean {
   return !pickup && !displayAsOfflineOrder && Boolean(order.isMainSystemSelfDelivery);
 }
 
-function formatCompactTime(value?: string | null) {
+function formatCompactTime(value?: Date | string | null) {
   if (!value) return "-";
-  const formatted = formatLocalDateTime(value);
+  const formatted = formatLocalDateTime(value, true);
   if (!formatted || formatted === "无效日期") return "-";
   const parts = formatted.split(" ");
-  return parts[1] || formatted.slice(-5);
+  return parts[1] || formatted.slice(-8);
 }
 
 function CompactTodayOrderCard({
@@ -256,6 +257,7 @@ function CompactTodayOrderCard({
   const syncing = actingId === `${order.id}:sync`;
   const shopName = order.matchedShopName || order.rawShopName || order.shopId || "未匹配店铺";
   const deadlineDisplay = getDeadlineDisplay(order);
+  const deliveryCompletion = completed && !pickup ? getDeliveryCompletion(order, deadlineDisplay) : null;
   const deliveryFee = getDeliveryFee(order.delivery, order);
   const customerPhoneTail = extractCustomerPhoneTail(order);
   const customerType = order.customerType || (getCustomerMemoryPlatform(order.platform) ? "new" : null);
@@ -438,6 +440,12 @@ function CompactTodayOrderCard({
           </span>
           <span className="ml-auto min-w-0 max-w-32 truncate text-right" title={order.userAddress || "地址待同步"}>{order.userAddress || "地址待同步"}</span>
         </div>
+        {deliveryCompletion?.label ? (
+          <div className={`flex items-center gap-1.5 pt-1 text-[11px] font-medium ${deliveryCompletion.label === "超时送达" ? "text-rose-700 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+            <CheckCheck size={12} className="shrink-0" />
+            {formatCompactTime(deliveryCompletion.completedAt)} {deliveryCompletion.label}
+          </div>
+        ) : null}
         </div>
 
         {!readOnly || canExpandDetails ? (
