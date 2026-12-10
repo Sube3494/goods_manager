@@ -4539,7 +4539,8 @@ export const OrderCard = memo(function OrderCard({
   const autoCompleteFailed = hasAutoCompleteFailure(order);
   const autoOutboundFailed = hasAutoOutboundFailure(order);
   const autoOutboundRecoveryMessage = getAutoOutboundRecoveryMessage(order.autoOutboundError, !readOnly && Boolean(onOpenItemPurchase));
-  const compactDeadlineDisplay = formatCompactDateTime(deadlineDisplay, true);
+  const footerDeadlineDisplay = deadlineDisplay.replace(/(?<!\d)\d{4}[-/](?=\d{2}[-/]\d{2}\s)/g, "");
+  const compactDeadlineDisplay = formatCompactDateTime(footerDeadlineDisplay, true);
 
   return (
     <>
@@ -4977,10 +4978,7 @@ export const OrderCard = memo(function OrderCard({
               <span className={`inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium sm:text-xs ${completionTone}`}>
                 <CheckCheck size={13} className="shrink-0" />
                 {completedAtDisplay ? (
-                  <>
-                    <span className="truncate sm:hidden">{`${completedAtDisplay.slice(5)} ${completionLabel}`}</span>
-                    <span className="hidden sm:inline">{`${completedAtDisplay} ${completionLabel}`}</span>
-                  </>
+                  <span className="truncate">{removeYear(completedAtDisplay)} {completionLabel}</span>
                 ) : completionLabel}
               </span>
             ) : null}
@@ -5011,10 +5009,10 @@ export const OrderCard = memo(function OrderCard({
                 </span>
                 <span className="hidden sm:inline">
                   {pickup
-                    ? `取货时间 ${deadlineDisplay}`
+                    ? `取货时间 ${footerDeadlineDisplay}`
                     : order.isSubscribe
-                      ? `预约时间 ${deadlineDisplay}`
-                      : `最晚送达 ${deadlineDisplay}`}
+                      ? `预约时间 ${footerDeadlineDisplay}`
+                      : `最晚送达 ${footerDeadlineDisplay}`}
                 </span>
               </span>
             ) : null}
