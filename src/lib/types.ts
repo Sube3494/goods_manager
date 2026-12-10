@@ -187,6 +187,9 @@ export interface AutoPickOrderItem {
   rawPayload?: unknown;
   displayItems?: Array<{
     name: string;
+    productId?: string | null;
+    shopProductId?: string | null;
+    shopName?: string | null;
     sku?: string | null;
     image?: string | null;
     quantity: number;

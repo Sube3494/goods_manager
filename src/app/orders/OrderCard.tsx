@@ -41,6 +41,7 @@ import { Popover } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import type { OrderPurchaseTarget } from "@/lib/orderShortagePurchase";
 import { ProductSelectionModal } from "@/components/Purchases/ProductSelectionModal";
 import { OrderExtraExpenseModal } from "@/components/Orders/OrderExtraExpenseModal";
 import { createPortal } from "react-dom";
@@ -826,6 +827,9 @@ export function getOrderItemDisplay(item: AutoPickOrderItem, platform?: string |
 
   return {
     name: realResolvedName || (isManualDeliveryPlaceholder ? "可添加发货货品" : item.productName) || "未命名商品",
+    productId: matchedProduct?.productId,
+    shopProductId: matchedProduct?.shopProductId,
+    shopName: matchedProduct?.shopName,
     sku: matchedProduct?.sku || (isManualDeliveryPlaceholder && !realResolvedName ? "不加则只记配送费" : item.productNo) || "-",
     image: (matchedProduct?.orderOnlyReplacement || /[+＋]/.test(String(item.productNo || "")) || /[+＋]/.test(String(matchedProduct?.sku || "")) || matchedProduct?.isCompositeMatch === true)
       ? (matchedProduct?.image || null)
@@ -855,6 +859,9 @@ export function getExpandedOrderItemDisplays(item: AutoPickOrderItem, platform?:
 
     return displayItems.map((displayItem, index) => ({
       name: displayItem.name || (item.productName !== MANUAL_DELIVERY_PLACEHOLDER_PRODUCT_NAME ? item.productName : "") || "未命名商品",
+      productId: displayItem.productId,
+      shopProductId: displayItem.shopProductId,
+      shopName: displayItem.shopName,
       sku: displayItem.sku || matchedProduct?.sku || item.productNo || "-",
       image: isCompositeOrMulti
         ? (displayItem.image || null)
@@ -2599,6 +2606,7 @@ export function ProductStripItem({
   onAddBundleItem,
   onRemoveComponent,
   onAdoptPlatformImage,
+  onPurchase,
 }: {
   display: { name: string; sku: string; image: string | null; quantity: number; costPrice?: number | null; costSource?: "outbound" | "current"; stock?: number | null; stockShopName?: string | null; sourceId?: string; optionalMatch?: boolean };
   platformImage?: { thumbnail: string; original: string; productName: string };
@@ -2608,6 +2616,7 @@ export function ProductStripItem({
   onAddBundleItem?: () => void;
   onRemoveComponent?: () => void;
   onAdoptPlatformImage?: () => void;
+  onPurchase?: () => void;
   showEditMatch?: boolean;
   compact?: boolean;
   matchedProduct?: AutoPickOrderItem['matchedProduct'];
@@ -2704,7 +2713,7 @@ export function ProductStripItem({
           <div
             title={display.name}
             className={cn(
-              "break-all wrap-break-word font-medium text-foreground line-clamp-1",
+              "flex min-w-0 items-center gap-1 font-medium text-foreground",
               compact ? "text-xs leading-4" : "text-[13px] leading-5 sm:text-sm"
             )}
           >
@@ -2713,7 +2722,7 @@ export function ProductStripItem({
                 type="button"
                 onClick={onToggleBundleExpand}
                 className={cn(
-                  "inline-flex mr-1.5 align-middle items-center rounded-full border border-black/8 bg-black/[0.04] hover:bg-black/[0.08] active:bg-black/[0.1] dark:border-white/10 dark:bg-white/8 dark:hover:bg-white/12 dark:active:bg-white/16 font-medium text-muted-foreground hover:text-foreground dark:text-zinc-300 transition-colors cursor-pointer",
+                  "inline-flex shrink-0 items-center rounded-full border border-black/8 bg-black/[0.04] hover:bg-black/[0.08] active:bg-black/[0.1] dark:border-white/10 dark:bg-white/8 dark:hover:bg-white/12 dark:active:bg-white/16 font-medium text-muted-foreground hover:text-foreground dark:text-zinc-300 transition-colors cursor-pointer",
                   compact
                     ? "gap-0.5 px-1.5 py-0.2 text-[9.5px]"
                     : "gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px]"
@@ -2728,7 +2737,21 @@ export function ProductStripItem({
                 {isBundleExpanded ? <ChevronUp size={10} className="sm:w-[11px] sm:h-[11px]" /> : <ChevronDown size={10} className="sm:w-[11px] sm:h-[11px]" />}
               </button>
             ) : null}
-            <span>{display.name}</span>
+            {onPurchase ? (
+              <button
+                type="button"
+                aria-label={`采购入库：${display.name}`}
+                title="采购入库"
+                className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-sky-600 first:-ml-0.5 hover:bg-sky-500/15 focus-visible:outline-2 focus-visible:outline-sky-500 dark:text-sky-400"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onPurchase();
+                }}
+              >
+                <ShoppingBag viewBox="1 1 22 22" className="size-[0.95em] -translate-y-px" aria-hidden="true" />
+              </button>
+            ) : null}
+            <span className="min-w-0 truncate">{display.name}</span>
           </div>
           {originalOrderedName ? <p className="truncate text-[10px] text-muted-foreground" title={originalOrderedName}>本单换货 · 原下单 {originalOrderedName}</p> : null}
           <div className={cn(
@@ -2945,6 +2968,8 @@ export function ProductStripItem({
   );
 }
 
+export type OpenOrderItemPurchase = (order: AutoPickOrder, target: OrderPurchaseTarget) => void;
+
 export function OrderItemBundleGroup({
   item,
   index,
@@ -2958,6 +2983,7 @@ export function OrderItemBundleGroup({
   isJdPlatformOrder,
   isMeituanPlatformOrder,
   onAdoptMeituanImage,
+  onOpenItemPurchase,
   compact = false,
 }: {
   item: AutoPickOrderItem;
@@ -2979,6 +3005,7 @@ export function OrderItemBundleGroup({
   isJdPlatformOrder?: boolean;
   isMeituanPlatformOrder?: boolean;
   onAdoptMeituanImage?: (order: AutoPickOrder, item: AutoPickOrderItem, display: { name: string; image: string | null }) => void;
+  onOpenItemPurchase?: OpenOrderItemPurchase;
   compact?: boolean;
 }) {
   const displays = getExpandedOrderItemDisplays(item, order.platform);
@@ -2986,6 +3013,16 @@ export function OrderItemBundleGroup({
   const isBundle = displays.length > 1 && (!isCompositeMatch || item.matchedProduct?.isBundle === true);
   const [isExpanded, setIsExpanded] = useState(false);
   const [componentToRemove, setComponentToRemove] = useState<{ cIdx: number; name: string } | null>(null);
+
+  const purchaseAction = (display: OrderPurchaseTarget, useMainMatch = false) => {
+    if (!onOpenItemPurchase || deleted || readOnly || isUnmatchedOrIgnoredItem(item)) return undefined;
+    const match = useMainMatch ? item.matchedProduct : undefined;
+    const shopProductId = display.shopProductId || match?.shopProductId;
+    const productId = display.productId || match?.productId || (match?.sourceType === "product" ? match.id : undefined);
+    if ((!shopProductId && !productId) || /[+＋]/.test(shopProductId || "")) return undefined;
+    const target = { ...display, shopProductId, productId, shopName: display.shopName || match?.shopName || order.matchedShopName };
+    return () => onOpenItemPurchase(order, target);
+  };
 
   const outboundReturnDetails = Array.isArray(order.outboundReturnDetails) ? order.outboundReturnDetails : [];
   const isOrderFullyReturned = Boolean(
@@ -3063,6 +3100,7 @@ export function OrderItemBundleGroup({
           <ProductStripItem
             key={`${item.productNo || item.productName}-${index}-${display.sku}-${compositeIndex}`}
             display={display}
+            onPurchase={purchaseAction(display)}
             platformImage={compositeIndex === 0 ? platformImage : undefined}
             compact={compact}
             showEditMatch={!deleted && !readOnly}
@@ -3095,6 +3133,7 @@ export function OrderItemBundleGroup({
               <ProductStripItem
                 key={`${item.productNo || item.productName}-${index}-accessory-${display.sku}-${accessoryIndex}`}
                 display={display}
+                onPurchase={purchaseAction(display)}
                 compact={true}
                 isBundleComponent={true}
                 showEditMatch={!deleted && !readOnly}
@@ -3146,6 +3185,7 @@ export function OrderItemBundleGroup({
       <ProductStripItem
         key={`${item.productNo || item.productName}-${index}-${display.sku}-0`}
         display={display}
+        onPurchase={purchaseAction(display, !isCompositeMatch)}
         platformImage={platformImage}
         onReplaceForOrder={onReplaceForOrder}
         originalOrderedName={originalOrderedName}
@@ -3177,6 +3217,7 @@ export function OrderItemBundleGroup({
       {/* 主商品（本体） */}
       <ProductStripItem
         display={mainDisplay}
+        onPurchase={purchaseAction(mainDisplay, true)}
         platformImage={platformImage}
         onReplaceForOrder={onReplaceForOrder}
         originalOrderedName={originalOrderedName}
@@ -3216,6 +3257,7 @@ export function OrderItemBundleGroup({
             <ProductStripItem
               key={`${item.productNo || item.productName}-${index}-${display.sku}-${cIdx + 1}`}
               display={display}
+              onPurchase={purchaseAction(display)}
               compact={true}
               isBundleComponent={true}
               showEditMatch={!deleted && !readOnly}
@@ -3831,6 +3873,7 @@ export const OrderCard = memo(function OrderCard({
   onRemoveBundleComponent,
   onRefresh,
   onProductImageUpdated,
+  onOpenItemPurchase,
 }: {
   order: AutoPickOrder;
   expanded: boolean;
@@ -3855,6 +3898,7 @@ export const OrderCard = memo(function OrderCard({
   onRemoveBundleComponent?: (order: AutoPickOrder, item: AutoPickOrderItem, componentIndex: number, componentName?: string, currentBundleItems?: any[]) => void;
   onRefresh?: () => void;
   onProductImageUpdated?: (shopProductId: string, image: string) => void;
+  onOpenItemPurchase?: OpenOrderItemPurchase;
 }) {
   const { showToast } = useToast();
   const [isUpdatingBrush, setIsUpdatingBrush] = useState(false);
@@ -4699,6 +4743,7 @@ export const OrderCard = memo(function OrderCard({
                   deleted={deleted}
                   readOnly={readOnly}
                   onOpenMatchEditor={onOpenMatchEditor}
+                  onOpenItemPurchase={onOpenItemPurchase}
                   onRemoveBundleComponent={onRemoveBundleComponent}
                   returnedItemQuantityMap={returnedItemQuantityMap}
                   returnedItemDetailsMap={returnedItemDetailsMap}

@@ -64,7 +64,10 @@ import { cn } from "@/lib/utils";
 import { formatLocalDate, formatLocalDateTime } from "@/lib/dateUtils";
 import { ORDER_SHORTAGE_PURCHASE_NOTE_KEYWORD } from "@/lib/purchaseOrderTypes";
 import { simplifyShopName } from "@/lib/shopIdentity";
-import { createOrderShortagePurchaseDraft, OrderPurchaseDraft, OrderShortageItem } from "@/lib/orderShortagePurchase";
+import { createOrderItemPurchaseDraft, createOrderShortagePurchaseDraft, OrderPurchaseDraft, OrderShortageItem } from "@/lib/orderShortagePurchase";
+import { useUser } from "@/hooks/useUser";
+import { hasPermission, type SessionUser } from "@/lib/permissions";
+import type { OpenOrderItemPurchase } from "./OrderCard";
 
 type OrderAction = "self-delivery" | "dispatch-delivery" | "complete-delivery" | "pickup-complete" | "sync" | "outbound";
 type OrdersTab = "today" | "appointments" | "all";
@@ -1844,6 +1847,8 @@ export default function OrdersPage() {
   const searchParams = useSearchParams();
   const tabParam = searchParams ? searchParams.get("tab") : null;
   const { showToast } = useToast();
+  const { user } = useUser();
+  const canPurchase = hasPermission(user as SessionUser | null, "purchase:manage");
   const [pageError, setPageError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -3016,10 +3021,15 @@ export default function OrdersPage() {
     ));
   }, []);
 
+  const openItemPurchase = useCallback<OpenOrderItemPurchase>((order, target) => {
+    const shopName = target.shopName || localShops.find((shop) => shop.id === order.matchedShopId)?.name;
+    setPurchaseDraft(createOrderItemPurchaseDraft({ ...target, shopName }, localShops));
+  }, [localShops]);
+
   const savePurchaseDraft = useCallback(async (data: PurchaseDraftPayload) => {
     const isExistingPurchase = data.isExistingPurchase === true;
     const existingNote = String(data.note || "").trim();
-    const taggedNote = isExistingPurchase || existingNote.includes(ORDER_SHORTAGE_PURCHASE_NOTE_KEYWORD)
+    const taggedNote = data.directReceive || isExistingPurchase || existingNote.includes(ORDER_SHORTAGE_PURCHASE_NOTE_KEYWORD)
       ? existingNote
       : [ORDER_SHORTAGE_PURCHASE_NOTE_KEYWORD, existingNote].filter(Boolean).join(" | ");
     const response = await fetch(isExistingPurchase ? `/api/purchases/${encodeURIComponent(data.id)}` : "/api/purchases", {
@@ -3771,6 +3781,7 @@ export default function OrdersPage() {
             onOpenMatchEditor={openMatchEditor}
             onRemoveBundleComponent={handleRemoveBundleComponent}
             onOpenPurchaseDraft={setPurchaseDraft}
+            onOpenItemPurchase={canPurchase ? openItemPurchase : undefined}
             profitUpdatingOrderIds={profitUpdatingOrderIds}
             onDataLoad={handleTodayDataLoad}
             localShops={localShops}
@@ -3790,6 +3801,7 @@ export default function OrdersPage() {
               onOpenMatchEditor={openMatchEditor}
               onRemoveBundleComponent={handleRemoveBundleComponent}
               onOpenPurchaseDraft={setPurchaseDraft}
+              onOpenItemPurchase={canPurchase ? openItemPurchase : undefined}
               profitUpdatingOrderIds={profitUpdatingOrderIds}
               onDataLoad={handleAppointmentDataLoad}
               localShops={localShops}
@@ -3809,6 +3821,7 @@ export default function OrdersPage() {
               onOpenMatchEditor={openMatchEditor}
               onRemoveBundleComponent={handleRemoveBundleComponent}
               onOpenPurchaseDraft={setPurchaseDraft}
+              onOpenItemPurchase={canPurchase ? openItemPurchase : undefined}
               profitUpdatingOrderIds={profitUpdatingOrderIds}
               onDataLoad={handleAllDataLoad}
               localShops={localShops}
@@ -4066,6 +4079,7 @@ export default function OrdersPage() {
         <PurchaseOrderModal
           isOpen={Boolean(purchaseDraft)}
           initialData={purchaseDraft}
+          directReceive={purchaseDraft.directReceive}
           onClose={() => setPurchaseDraft(null)}
           onCreateNew={purchaseDraft.isExistingPurchase && purchaseDraft.newPurchaseDraft
             ? () => setPurchaseDraft(purchaseDraft.newPurchaseDraft || null)
@@ -4371,6 +4385,11 @@ export default function OrdersPage() {
                   </div>
                 </div>
               </div>
+              {!matchEditorTarget.orderOnlyReplacement ? (
+                <p className="text-[11px] leading-relaxed text-muted-foreground sm:text-xs">
+                  首次匹配并绑定平台商品后，同一店铺的后续订单会自动匹配该商品，无需重复手动选择。
+                </p>
+              ) : null}
                 </>
               )}
             </div>

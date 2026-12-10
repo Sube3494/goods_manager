@@ -30,6 +30,7 @@ interface PurchaseOrderModalProps {
   costBackfillItemId?: string | null;
   defaultType?: "Purchase" | "Inbound";
   onCreateNew?: () => void;
+  directReceive?: boolean;
 }
 
 const PurchaseItemRow = memo(({ 
@@ -80,7 +81,7 @@ const PurchaseItemRow = memo(({
         return {
             imageUrl: item.shopProduct?.image || item.image || item.product?.image || p?.image,
             productName: item.shopProduct?.productName || item.shopProduct?.name || item.product?.name || p?.name || "加载中...",
-            productSku: item.shopProductId ? (item.shopProduct?.sku || "") : (item.product?.sku || p?.sku || ""),
+            productSku: item.shopProduct?.sku || item.product?.sku || p?.sku || "",
             supplierName: suppliers.find(s => s.id === supplierId)?.name,
             remark: item.shopProduct?.remark || item.product?.remark || p?.remark
         };
@@ -366,6 +367,7 @@ export function PurchaseOrderModal({
   readOnly = false,
   costBackfillItemId = null,
   defaultType = "Purchase",
+  directReceive = false,
 }: PurchaseOrderModalProps) {
   const { showToast } = useToast();
   const { user } = useUser();
@@ -1077,6 +1079,7 @@ export function PurchaseOrderModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (directReceive) return;
     if (effectiveReadOnly && !canBackfillReceivedCosts && formData.status !== "Confirmed" && formData.status !== "Shipped") return;
     handleAction(formData.status);
   };
@@ -1214,7 +1217,9 @@ export function PurchaseOrderModal({
                           : initialData
                             ? "编辑单据"
                             : "新增入库"
-                    : effectiveReadOnly
+                    : directReceive
+                      ? "采购入库"
+                      : effectiveReadOnly
                       ? "采购单详情"
                       : initialData && !initialData.isDraft
                         ? "编辑采购单"
@@ -1676,16 +1681,18 @@ export function PurchaseOrderModal({
                       ) : null}
                       {!canBackfillReceivedCosts && ((formData.status as string) === "Confirmed" || (formData.status as string) === "Ordered" || formData.status === "Shipped") ? (
                         <>
-                          <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-black/12 bg-transparent px-4 text-xs font-semibold text-foreground transition-colors hover:bg-black/[0.04] disabled:pointer-events-none disabled:opacity-50 dark:border-white/14 dark:hover:bg-white/[0.06]"
-                          >
-                            {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : null}
-                            <span>{isSubmitting ? "保存中..." : "保存采购单"}</span>
-                          </button>
+                          {!directReceive ? (
+                            <button
+                              type="submit"
+                              disabled={isSubmitting}
+                              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-black/12 bg-transparent px-4 text-xs font-semibold text-foreground transition-colors hover:bg-black/[0.04] disabled:pointer-events-none disabled:opacity-50 dark:border-white/14 dark:hover:bg-white/[0.06]"
+                            >
+                              {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : null}
+                              <span>{isSubmitting ? "保存中..." : "保存采购单"}</span>
+                            </button>
+                          ) : null}
 
-                          {isNewPurchase ? (
+                          {isNewPurchase && !directReceive ? (
                             <button
                               type="submit"
                               disabled={isSubmitting}

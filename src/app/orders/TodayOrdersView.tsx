@@ -68,6 +68,7 @@ import { OrderReturnPhotosButton } from "@/components/Orders/OrderReturnPhotosBu
 import { OrderActionButton as ActionButton } from "@/components/Orders/OrderActionButton";
 import { isMeituanReturnPhotoPlatform } from "@/lib/orderReturnPhotos";
 import { createOrderShortagePurchaseDraft, OrderPurchaseDraft, OrderShortageItem } from "@/lib/orderShortagePurchase";
+import type { OpenOrderItemPurchase } from "./OrderCard";
 
 const CompactOrderRouteModal = dynamic(() => import("@/components/Orders/OrderRouteModal").then((module) => module.OrderRouteModal), { ssr: false });
 const CompactCustomerHistoryModal = dynamic(() => import("@/components/Orders/CustomerHistoryModal").then((module) => module.CustomerHistoryModal), { ssr: false });
@@ -204,6 +205,7 @@ function CompactTodayOrderCard({
   onRemoveBundleComponent,
   onOpenCostBackfill,
   onEditExtraExpenses,
+  onOpenItemPurchase,
 }: {
   order: AutoPickOrder;
   actingId: string;
@@ -218,6 +220,7 @@ function CompactTodayOrderCard({
   onRemoveBundleComponent?: (order: AutoPickOrder, item: AutoPickOrderItem, componentIndex: number, componentName?: string, currentBundleItems?: any[]) => void;
   onOpenCostBackfill?: (order: AutoPickOrder) => void;
   onEditExtraExpenses?: (order: AutoPickOrder) => void;
+  onOpenItemPurchase?: OpenOrderItemPurchase;
 }) {
   const [routeOpen, setRouteOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -391,6 +394,7 @@ function CompactTodayOrderCard({
               deleted={deleted}
               readOnly={readOnly}
               onOpenMatchEditor={(_order, targetItem, options) => onOpenMatchEditor(targetItem, options)}
+              onOpenItemPurchase={onOpenItemPurchase}
               onRemoveBundleComponent={onRemoveBundleComponent}
             />
           )) : (
@@ -564,6 +568,7 @@ interface TodayOrdersViewProps {
   }) => void;
   onRemoveBundleComponent?: (order: AutoPickOrder, item: AutoPickOrderItem, componentIndex: number, componentName?: string, currentBundleItems?: any[]) => void;
   onOpenPurchaseDraft?: (draft: PurchaseDraftPayload) => void;
+  onOpenItemPurchase?: OpenOrderItemPurchase;
   profitUpdatingOrderIds?: string[];
     onDataLoad: (data: {
       summary: { receivedAmount: number; platformCommission: number; validOrderCount: number; itemCount: number; totalDeliveryFee: number; platformReceived?: Record<string, { amount: number; count: number }>; platformDelivery?: Record<string, number>; pureProfit: number; platformProfit?: Record<string, { amount: number; count: number }>; shopProfit?: Record<string, ShopProfitInfo> };
@@ -653,6 +658,7 @@ export function TodayOrdersView({
   onDataLoad,
   localShops,
   onOpenPurchaseDraft,
+  onOpenItemPurchase,
   profitUpdatingOrderIds = [],
   userId,
   shopFilterSignal,
@@ -1405,6 +1411,7 @@ export function TodayOrdersView({
                   onRemoveBundleComponent={onRemoveBundleComponent}
                   onOpenCostBackfill={onOpenCostBackfill}
                   onEditExtraExpenses={setExtraExpensesTarget}
+                  onOpenItemPurchase={onOpenItemPurchase}
                 />
               ) : (
                 <OrderCard
@@ -1418,6 +1425,7 @@ export function TodayOrdersView({
                   onRemoveBundleComponent={onRemoveBundleComponent}
                   onRefresh={handleRefreshOrder}
                   onProductImageUpdated={handleProductImageUpdated}
+                  onOpenItemPurchase={onOpenItemPurchase}
                   isProfitUpdating={profitUpdatingOrderIds.includes(order.id)}
                   readOnly={readOnly}
                   canExpandDetails={canExpandDetails}
@@ -1660,6 +1668,7 @@ export function TodayOrdersView({
                   onRemoveBundleComponent={onRemoveBundleComponent}
                   onRefresh={handleRefreshOrder}
                   onProductImageUpdated={handleProductImageUpdated}
+                  onOpenItemPurchase={onOpenItemPurchase}
                   isProfitUpdating={profitUpdatingOrderIds.includes(detailOrder.id)}
                   readOnly={readOnly}
                   canExpandDetails={canExpandDetails}

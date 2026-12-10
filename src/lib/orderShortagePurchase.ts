@@ -5,6 +5,7 @@ export type OrderShortageItem = {
   productId?: string;
   shopProductId?: string;
   name?: string;
+  sku?: string;
   image?: string | null;
   missingQuantity: number;
   uncoveredMissingQuantity?: number;
@@ -14,16 +15,55 @@ export type OrderShortageItem = {
 
 export type OrderPurchaseDraft = PurchaseOrder & {
   sourceOrderId?: string;
+  directReceive?: boolean;
   isExistingPurchase?: boolean;
   newPurchaseDraft?: PurchaseOrder & { sourceOrderId?: string };
 };
 
+export type OrderPurchaseTarget = {
+  productId?: string | null;
+  shopProductId?: string | null;
+  shopName?: string | null;
+  name: string;
+  sku: string;
+  image: string | null;
+  quantity: number;
+};
+
+type PurchaseShop = { id: string; name: string; address?: string | null };
+
+export function createOrderItemPurchaseDraft(
+  item: OrderPurchaseTarget,
+  localShops: PurchaseShop[],
+): OrderPurchaseDraft {
+  return {
+    ...createPurchaseDraft([{
+      productId: item.productId || undefined,
+      shopProductId: item.shopProductId || undefined,
+      name: item.name,
+      sku: item.sku,
+      image: item.image,
+      missingQuantity: item.quantity,
+      mappedShopName: item.shopName || undefined,
+    }], localShops, "missing"),
+    directReceive: true,
+  };
+}
+
 export function createOrderShortagePurchaseDraft(
   items: OrderShortageItem[],
   sourceOrderId: string,
-  localShops: Array<{ id: string; name: string; address?: string | null }>,
+  localShops: PurchaseShop[],
   quantityMode: "missing" | "uncovered" = "uncovered",
 ): PurchaseOrder & { sourceOrderId: string } {
+  return { ...createPurchaseDraft(items, localShops, quantityMode), sourceOrderId };
+}
+
+function createPurchaseDraft(
+  items: OrderShortageItem[],
+  localShops: PurchaseShop[],
+  quantityMode: "missing" | "uncovered",
+): PurchaseOrder {
   const today = new Date();
   const draftShopId = items[0]?.mappedShopId || "";
   const draftShopName = items[0]?.mappedShopName || "";
@@ -44,7 +84,7 @@ export function createOrderShortagePurchaseDraft(
       product: {
         id: item.shopProductId || item.productId || "",
         name: item.name || "未命名商品",
-        sku: "",
+        sku: item.sku || "",
         categoryId: "",
         stock: 0,
         image: item.image || undefined,
@@ -61,6 +101,5 @@ export function createOrderShortagePurchaseDraft(
     discountAmount: 0,
     shippingAddress: matchedShop?.address || "",
     shopName: draftShopName,
-    sourceOrderId,
   };
 }

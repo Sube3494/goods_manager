@@ -2723,6 +2723,9 @@ export async function GET(request: NextRequest) {
                 );
                 return {
                   name: bItem.name || "未命名配件",
+                  productId: foundBShopProduct?.productId,
+                  shopProductId: foundBShopProduct?.shopProductId,
+                  shopName: foundBShopProduct?.shopName,
                   sku: (
                     isJDPlatform(order.platform)
                       ? (bItem.jdSkuId || bItem.sku)
@@ -2758,6 +2761,9 @@ export async function GET(request: NextRequest) {
                   || getProductSourceIdByPlatform(compositeItem, order.platform, parentPlatformSkuId);
                 return {
                   name: compositeItem.name || foundCompositeProduct?.name || "未命名商品",
+                  productId: foundCompositeProduct?.productId,
+                  shopProductId: foundCompositeProduct?.shopProductId,
+                  shopName: foundCompositeProduct?.shopName,
                   sku: (
                     isJDPlatform(order.platform)
                       ? (compositeItem.jdSkuId || foundCompositeProduct?.jdSkuId || compositeItem.sku)
@@ -2800,6 +2806,9 @@ export async function GET(request: NextRequest) {
                   : resolveDisplayCost(bOutbound.shopProductId, bOutbound.productId, bOutbound);
                 return {
                   name: bOutbound.name || foundBShopProduct?.name || "未命名配件",
+                  productId: foundBShopProduct?.productId,
+                  shopProductId: foundBShopProduct?.shopProductId,
+                  shopName: foundBShopProduct?.shopName,
                   sku: (
                     isJDPlatform(order.platform)
                       ? (foundBShopProduct?.jdSkuId || foundBShopProduct?.sku)

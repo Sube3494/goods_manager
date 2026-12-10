@@ -12,6 +12,7 @@ import { AutoPickOrder, AutoPickOrderItem } from "@/lib/types";
 import { updateOrderProductImage } from "@/lib/orderProductImage";
 import { formatLocalDate } from "@/lib/dateUtils";
 import { createOrderShortagePurchaseDraft, OrderPurchaseDraft, OrderShortageItem } from "@/lib/orderShortagePurchase";
+import type { OpenOrderItemPurchase } from "./OrderCard";
 import {
   AUTO_PICK_EXTRA_STATUS_FILTERS,
   getAutoPickStatusFilterLabel,
@@ -122,6 +123,7 @@ export interface AllOrdersViewProps {
   }) => void;
   onRemoveBundleComponent?: (order: AutoPickOrder, item: AutoPickOrderItem, componentIndex: number, componentName?: string, currentBundleItems?: any[]) => void;
   onOpenPurchaseDraft?: (draft: PurchaseDraftPayload) => void;
+  onOpenItemPurchase?: OpenOrderItemPurchase;
   profitUpdatingOrderIds?: string[];
   onDataLoad: (data: {
     summary: {
@@ -176,6 +178,7 @@ export function AllOrdersView({
   localShops,
   userId,
   onOpenPurchaseDraft,
+  onOpenItemPurchase,
   profitUpdatingOrderIds = [],
   shopFilterSignal,
   onShopChange,
@@ -1046,6 +1049,7 @@ export function AllOrdersView({
                             onRemoveBundleComponent={onRemoveBundleComponent}
                             onRefresh={handleRefreshOrder}
                             onProductImageUpdated={handleProductImageUpdated}
+                            onOpenItemPurchase={onOpenItemPurchase}
                             isProfitUpdating={profitUpdatingOrderIds.includes(order.id)}
                             readOnly={readOnly}
                             canExpandDetails={canExpandDetails}
