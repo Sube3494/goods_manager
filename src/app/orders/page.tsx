@@ -16,13 +16,16 @@ import {
   Clock3,
   Eye,
   EyeOff,
+  Link,
   Loader2,
   MapPin,
   Package2,
   Layers,
   RefreshCw,
+  Repeat2,
   Search,
   Settings2,
+  ShoppingBag,
   Store,
   TimerReset,
   Truck,
@@ -73,6 +76,7 @@ type OrderAction = "self-delivery" | "dispatch-delivery" | "complete-delivery" |
 type OrdersTab = "today" | "appointments" | "all";
 type PurchaseDraftPayload = OrderPurchaseDraft;
 const SHOW_APPOINTMENT_TAB = false;
+const orderToolbarButtonClassName = "relative inline-flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-foreground/8 bg-background/80 px-2 text-xs font-semibold text-foreground transition-colors hover:bg-foreground/6 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none sm:px-3 dark:bg-white/4 dark:hover:bg-white/8";
 const SHOP_PROFIT_PLATFORMS = ["美团", "京东", "淘宝", "抖店", "线下交易"] as const;
 const UNMATCHED_SHOP_FILTER = "__unmatched__";
 const SHOP_PROFIT_PLATFORM_ICONS: Record<(typeof SHOP_PROFIT_PLATFORMS)[number], string> = {
@@ -2750,20 +2754,19 @@ export default function OrdersPage() {
   const saveManualMatch = useCallback(async (
     productId: string,
     items?: Array<{ id: string; quantity: number }>,
-    options?: { clear?: boolean; componentIndex?: number; currentBundleItems?: any[]; isAddingComponent?: boolean }
+    options?: { componentIndex?: number; currentBundleItems?: any[]; isAddingComponent?: boolean }
   ) => {
     if (isSavingMatch || !matchEditorTarget?.orderId || !matchEditorTarget.itemId) return;
 
     setIsSavingMatch(true);
     try {
-      const isClear = Boolean(options?.clear);
       const isAddingComponent = Boolean(options?.isAddingComponent || matchEditorTarget.isAddingBundleItem);
       const componentIndex = options?.componentIndex ?? matchEditorTarget.componentIndex;
       const currentBundleItems = options?.currentBundleItems ?? matchEditorTarget.currentBundleItems;
       const response = await fetch(`/api/orders/${matchEditorTarget.orderId}/items/${matchEditorTarget.itemId}/match`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isClear ? { clear: true } : {
+        body: JSON.stringify({
           productId,
           items,
           componentIndex,
@@ -2777,7 +2780,7 @@ export default function OrdersPage() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(data?.error || (isClear ? "解除商品匹配失败" : "更新商品匹配失败"));
+        throw new Error(data?.error || "更新商品匹配失败");
       }
 
       if (matchEditorTarget.orderOnlyReplacement) {
@@ -2837,7 +2840,7 @@ export default function OrdersPage() {
 
       // 仅在出库拦截联动（willAutoOutbound=true）且订单尚未出库时，才自动触发进入下一个环节：出库与采购草稿检查
       const shouldAutoOutbound = willAutoOutbound && targetOrder && !targetOrder.hasOutbound && targetOrder.status !== "已删除" && targetOrder.status !== "已取消";
-      if (shouldAutoOutbound && !isClear) {
+      if (shouldAutoOutbound) {
         try {
           const outboundRes = await fetch(`/api/orders/${matchEditorTarget.orderId}/outbound`, {
             method: "POST",
@@ -2894,7 +2897,7 @@ export default function OrdersPage() {
           showToast("商品匹配已更新", "success");
         }
       } else {
-        showToast(isClear ? "已标记为无需出库，解除商品绑定" : "商品匹配已更新", "success");
+        showToast("商品匹配已更新", "success");
       }
 
       triggerParentRefresh();
@@ -3167,65 +3170,66 @@ export default function OrdersPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 sm:flex-wrap sm:gap-2">
-                <button
-                  type="button"
-                  onClick={openBrushSyncPicker}
-                  disabled={isBulkBrushSyncing || isSubComponentLoading}
-                  className="relative inline-flex h-9.5 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/8 bg-white/80 px-3 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] disabled:opacity-50 sm:w-auto sm:flex-none sm:px-3.5 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
-                  title="同步刷单"
-                  aria-label="同步刷单"
-                >
-                  {isBulkBrushSyncing ? <Loader2 size={14} className="shrink-0 animate-spin" /> : <Paintbrush size={14} className="shrink-0 text-rose-500 dark:text-rose-400" />}
-                  <span className="hidden sm:inline">同步刷单</span>
-                </button>
+              <div className="flex min-w-0 items-center gap-2 sm:flex-wrap lg:justify-end">
+                <div role="group" aria-label="订单工具" className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={openBrushSyncPicker}
+                    disabled={isBulkBrushSyncing || isSubComponentLoading}
+                    className={orderToolbarButtonClassName}
+                    title="同步刷单"
+                    aria-label="同步刷单"
+                  >
+                    {isBulkBrushSyncing ? <Loader2 size={14} className="shrink-0 animate-spin" /> : <Paintbrush size={14} className="shrink-0 text-rose-500 dark:text-rose-400" />}
+                    <span className="hidden sm:inline">同步刷单</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setIsDistributionModalOpen(true)}
-                  className="relative inline-flex h-9.5 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/8 bg-white/80 px-3 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] sm:w-auto sm:flex-none sm:px-3.5 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
-                  title="订单分布"
-                  aria-label="订单分布"
-                >
-                  <MapPin size={14} className="shrink-0 text-sky-600 dark:text-sky-400" />
-                  <span className="hidden sm:inline">订单分布</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsDistributionModalOpen(true)}
+                    className={orderToolbarButtonClassName}
+                    title="订单分布"
+                    aria-label="订单分布"
+                  >
+                    <MapPin size={14} className="shrink-0 text-sky-600 dark:text-sky-400" />
+                    <span className="hidden sm:inline">订单分布</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setIsIntegrationOpen(true)}
-                  className="relative inline-flex h-9.5 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/8 bg-white/80 px-3 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] sm:w-auto sm:flex-none sm:px-3.5 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
-                  title="对接配置"
-                  aria-label="对接配置"
-                >
-                  <Settings2 size={14} className="shrink-0 text-muted-foreground" />
-                  <span className="hidden sm:inline">对接配置</span>
-                  {hasUnresolvedShops && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-background" />
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsIntegrationOpen(true)}
+                    className={orderToolbarButtonClassName}
+                    title="对接配置"
+                    aria-label="对接配置"
+                  >
+                    <Settings2 size={14} className="shrink-0 text-muted-foreground" />
+                    <span className="hidden sm:inline">对接配置</span>
+                    {hasUnresolvedShops && (
+                      <span className="absolute right-1 top-1 size-1.5 rounded-full bg-rose-500" />
+                    )}
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setIsCreateOfflineOpen(true)}
-                  className="relative inline-flex h-9.5 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/10 bg-white px-3 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] sm:w-auto sm:flex-none sm:px-3.5 dark:border-white/12 dark:bg-white/[0.06] dark:hover:bg-white/[0.1]"
-                  title="录入线下"
-                  aria-label="录入线下"
-                >
-                  <Plus size={14} className="shrink-0" />
-                  <span className="hidden sm:inline">录入线下</span>
-                </button>
-
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateOfflineOpen(true)}
+                    className={orderToolbarButtonClassName}
+                    title="录入线下"
+                    aria-label="录入线下"
+                  >
+                    <Plus size={14} className="shrink-0 text-muted-foreground" />
+                    <span className="hidden sm:inline">录入线下</span>
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={syncOrders}
                   disabled={isBulkSyncing || isSubComponentLoading}
-                  className="relative inline-flex h-9.5 flex-[1.3] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-black text-background transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-50 sm:w-auto sm:flex-none sm:px-4 dark:bg-white dark:text-black"
+                  className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-foreground px-3.5 text-xs font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
                   title="一键同步"
                   aria-label="一键同步"
                 >
                   {isBulkSyncing ? <Loader2 size={14} className="shrink-0 animate-spin" /> : <RefreshCw size={14} className="shrink-0" />}
-                  <span className="hidden sm:inline">一键同步</span>
+                  <span>一键同步</span>
                 </button>
               </div>
             </div>
@@ -4121,9 +4125,9 @@ export default function OrdersPage() {
         onClose={closeMatchEditor}
         showQuantityControls={true}
         defaultProductQuantity={matchEditorTarget?.orderOnlyReplacement ? matchEditorTarget.quantity || 1 : undefined}
-        closeOnSelect={!matchEditorTarget?.orderOnlyReplacement}
-        onClear={matchEditorTarget?.orderOnlyReplacement ? undefined : () => void saveManualMatch("", [], { clear: true })}
-        clearLabel={matchEditorTarget?.componentIndex !== undefined || matchEditorTarget?.isAddingBundleItem ? undefined : "无需出库 / 解除绑定"}
+        closeOnSelect={false}
+        orderSelectionMode={matchEditorTarget?.isAddingBundleItem || matchEditorTarget?.componentIndex !== undefined ? "accessory" : "match"}
+        isSubmitting={isSavingMatch}
         confirmLabel={
           matchEditorTarget?.orderOnlyReplacement
             ? "确认本单换货"
@@ -4141,15 +4145,7 @@ export default function OrdersPage() {
           }).filter((item) => Boolean(item.id));
 
           const resolvedIds = items.map((item) => item.id);
-          if (resolvedIds.length === 0) {
-            if (matchEditorTarget?.orderOnlyReplacement) return;
-            if (matchEditorTarget?.componentIndex !== undefined || matchEditorTarget?.isAddingBundleItem) {
-              closeMatchEditor();
-              return;
-            }
-            void saveManualMatch("", [], { clear: true });
-            return;
-          }
+          if (resolvedIds.length === 0) return;
           const shouldSendItemQuantities = matchEditorTarget?.orderOnlyReplacement || items.length > 1 || items.some((item) => item.quantity > 1);
           void saveManualMatch(
             resolvedIds.join("+"),
@@ -4178,11 +4174,16 @@ export default function OrdersPage() {
         }
         showPrice={false}
         allowLibrarySwitch={false}
+        titleIcon={matchEditorTarget?.orderOnlyReplacement
+          ? Repeat2
+          : matchEditorTarget?.isAddingBundleItem || matchEditorTarget?.componentIndex !== undefined
+            ? ShoppingBag
+            : Link}
         title={
           matchEditorTarget?.orderOnlyReplacement
             ? `仅本单换货 · ${matchEditorTarget.itemName}`
             : matchEditorTarget?.isAddingBundleItem
-            ? `添加配件 · 为【${matchEditorTarget.itemName}】配发配件（礼袋/赠品）`
+            ? "添加配件"
             : matchEditorTarget?.componentIndex !== undefined
             ? `更换配件 · ${matchEditorTarget.componentDisplay?.name || "当前配件"}`
             : matchEditorTarget?.shopName
@@ -4194,8 +4195,8 @@ export default function OrdersPage() {
             <div className="shrink-0 space-y-2 rounded-2xl border border-black/[0.07] bg-black/[0.02] p-2.5 text-left dark:border-white/[0.08] dark:bg-white/[0.03] sm:p-3">
               {matchEditorTarget.isAddingBundleItem ? (
                 /* 添加配件专用卡片：展示所属主商品信息及操作提示 */
-                <div className="flex items-center gap-3.5 sm:gap-4 h-16 shrink-0">
-                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-amber-500/25 bg-amber-500/10 dark:bg-white/5 flex items-center justify-center shadow-xs">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl sm:size-14">
                     {matchEditorTarget.thumb ? (
                       <Image
                         src={matchEditorTarget.thumb}
@@ -4209,20 +4210,15 @@ export default function OrdersPage() {
                       <Layers className="text-amber-600/70 dark:text-amber-400/70" size={24} />
                     )}
                   </div>
-                  <div className="min-w-0 flex-1 flex flex-col justify-center gap-1.5 h-full">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex shrink-0 items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">
-                        按需配发配件
-                      </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <h3
                         className="text-xs sm:text-[13.5px] font-bold text-foreground leading-snug truncate text-left"
                         title={matchEditorTarget.itemName}
                       >
                         {matchEditorTarget.itemName}
                       </h3>
-                    </div>
-                    <div className="text-[11.5px] text-muted-foreground/80 truncate">
-                      请选择要为该商品临时配发的礼袋、礼盒或赠品，出库将自动连同扣减库存与核算成本。
+                    <div className="text-xs text-muted-foreground">
+                      所选配件将随主商品出库，并计入订单成本。
                     </div>
                   </div>
                 </div>
@@ -4348,10 +4344,9 @@ export default function OrdersPage() {
                 );
               })()}
 
-              {/* 目标商品卡片：锁定恒定高度 h-16，杜绝任何纵向位移与闪烁 */}
-              <div className="flex items-center gap-3.5 sm:gap-4 h-16 shrink-0">
+              <div className="flex min-w-0 items-center gap-3">
                 {/* 左侧商品缩略图 */}
-                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-black/8 dark:border-white/12 bg-white dark:bg-white/5 flex items-center justify-center shadow-xs">
+                <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl sm:size-14">
                   {matchEditorTarget.thumb ? (
                     <Image
                       src={matchEditorTarget.thumb}
@@ -4364,9 +4359,6 @@ export default function OrdersPage() {
                   ) : (
                     <Package2 className="text-muted-foreground/35" size={24} />
                   )}
-                  <span className="absolute bottom-1 right-1 rounded-md bg-black/75 px-1.5 py-0.2 font-mono text-[10px] font-bold text-white/95">
-                    x{matchEditorTarget.quantity || 1}
-                  </span>
                 </div>
 
                 {/* 右侧商品详细信息：固定两行结构 */}
@@ -4379,16 +4371,17 @@ export default function OrdersPage() {
                     {matchEditorTarget.itemName}
                   </h3>
 
-                  {/* 编码信息：固定高度 h-5，无货号时保留占位防塌陷 */}
                   <div className="h-5 flex items-center gap-2 text-xs text-muted-foreground overflow-hidden">
                     {matchEditorTarget.sku && !/^\d{7,}$/.test(String(matchEditorTarget.sku).trim()) ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/4 dark:bg-white/6 border border-black/6 dark:border-white/8 px-2 py-0.5 font-mono text-[11px] shrink-0">
-                        <span className="text-[10px] text-muted-foreground font-sans">货号</span>
-                        <span className="font-bold text-foreground">{matchEditorTarget.sku}</span>
+                      <span className="truncate rounded-full bg-sky-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                        {matchEditorTarget.sku}
                       </span>
                     ) : (
-                      <span className="text-[11px] text-muted-foreground/45 font-mono">暂无编码/货号</span>
+                      null
                     )}
+                    <span className="shrink-0 rounded-full bg-violet-500/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-violet-700 dark:text-violet-300">
+                      x{matchEditorTarget.quantity || 1}
+                    </span>
                   </div>
                 </div>
               </div>

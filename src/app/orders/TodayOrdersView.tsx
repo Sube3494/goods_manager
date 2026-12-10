@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
-import { ArrowUp, Package2, Search, X, Loader2, LayoutGrid, List, RefreshCw, Clock3, MapPin, Truck, CheckCheck, TriangleAlert, Eye, FileText, Navigation } from "lucide-react";
+import { ArrowUp, Package2, Search, X, Loader2, LayoutGrid, List, RefreshCw, MapPin, Truck, Check, Eye, FileText, Navigation } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -47,6 +47,9 @@ import {
   getDeliveryFee,
   getDeadlineDisplay,
   getDeliveryCompletion,
+  formatCompactDateTime,
+  removeYear,
+  OrderTimingBadge,
   getOrderTypeLabel,
   getPlatformBadgeMeta,
   getProductCostStatusText,
@@ -263,8 +266,8 @@ function CompactTodayOrderCard({
               <QueuedSelfDeliveryNotice order={order} />
               {showAutoOutboundRecovery ? (
                 readOnly ? (
-                  <span title={autoOutboundRecoveryMessage} className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300">
-                    <TriangleAlert size={12} />出库
+                  <span title={autoOutboundRecoveryMessage} className="inline-flex h-6 items-center gap-1 rounded-full bg-rose-500/12 px-2 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                    出库待处理
                   </span>
                 ) : (
                   <button
@@ -272,10 +275,10 @@ function CompactTodayOrderCard({
                     onClick={handleAutoOutboundRecovery}
                     disabled={actingId === `${order.id}:outbound`}
                     title={autoOutboundRecoveryMessage}
-                    className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-700 transition hover:border-rose-500/40 hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-60 dark:text-rose-300 cursor-pointer"
+                    className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full bg-rose-500/12 px-2 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-500/22 focus-visible:outline-2 focus-visible:outline-rose-500 disabled:cursor-not-allowed disabled:opacity-60 dark:text-rose-300"
                   >
-                    {actingId === `${order.id}:outbound` ? <Loader2 size={12} className="animate-spin" /> : <TriangleAlert size={12} />}
-                    {actingId === `${order.id}:outbound` ? "处理中" : "出库"}
+                    {actingId === `${order.id}:outbound` ? <Loader2 size={12} className="shrink-0 animate-spin" aria-hidden="true" /> : null}
+                    {actingId === `${order.id}:outbound` ? "处理中…" : "出库待处理"}
                   </button>
                 )
               ) : canShowPureProfit || (canViewProductCosts && Boolean(getProductCostStatusText(order))) ? (
@@ -316,7 +319,7 @@ function CompactTodayOrderCard({
               {!pickup && <RiderDistance order={order} />}
             </button>
             {customerType === "new" ? (
-              <CustomerTypeBadge type="new" title={getCustomerMemoryPlatform(order.platform) ? "本店本平台暂无匹配的顾客历史记录，标记为新客（含刷单、取消及退款订单）" : "门店新客"} />
+              <CustomerTypeBadge type="new" iconOnly title={getCustomerMemoryPlatform(order.platform) ? "本店本平台暂无匹配的顾客历史记录，标记为新客（含刷单、取消及退款订单）" : "门店新客"} />
             ) : customerType === "returning" ? (
               <CustomerTypeBadge
                 type="returning"
@@ -324,6 +327,7 @@ function CompactTodayOrderCard({
                 onOpenHistory={customerPhoneTail ? () => setHistoryOpen(true) : undefined}
               />
             ) : null}
+            <span className="min-w-0 flex-1 truncate" title={order.userAddress || "地址待同步"}>{order.userAddress || "地址待同步"}</span>
             {pickup && !displayAsOfflineOrder ? <span className="shrink-0 whitespace-nowrap rounded-full border border-sky-500/20 bg-sky-500/10 px-1.5 py-0.5 text-[9.5px] font-medium leading-none text-sky-700 dark:text-sky-300">到店自取</span> : null}
           </div>
         </div>
@@ -364,37 +368,48 @@ function CompactTodayOrderCard({
           </div>
         ) : null}
 
-        <div className={`mt-3 grid items-center divide-x divide-black/6 rounded-xl border border-black/6 bg-black/[0.018] px-1 py-2.5 text-[11px] dark:divide-white/8 dark:border-white/8 dark:bg-white/[0.025] ${Number(order.refundAmount || 0) > 0 ? "grid-cols-4" : "grid-cols-3"}`}>
-          <div className="flex min-w-0 items-center gap-1.5 px-2"><span className="shrink-0 text-muted-foreground">实付</span><span className="truncate font-bold tabular-nums text-foreground">{toCurrency(order.actualPaid)}</span></div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-1 text-[11px]">
+          <div className="inline-flex items-baseline gap-1.5">
+            <span className="text-muted-foreground">实付</span>
+            <span className="font-semibold tabular-nums text-foreground">{toCurrency(order.actualPaid)}</span>
+          </div>
           {canEditExpectedIncome ? (
-            <button type="button" aria-label="修改商家到手" onClick={() => setIsAmountEditorOpen(true)} className="flex min-w-0 items-center justify-center gap-1.5 px-2 hover:text-primary">
-              <span className="shrink-0 text-muted-foreground">到手</span>
-              <span className="truncate font-bold tabular-nums">{toCurrency(order.expectedIncome)}</span>
+            <button type="button" aria-label="修改商家到手" onClick={() => setIsAmountEditorOpen(true)} className="inline-flex cursor-pointer items-baseline gap-1.5 rounded-md text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
+              <span className="text-muted-foreground">到手</span>
+              <span className="font-semibold tabular-nums">{toCurrency(order.expectedIncome)}</span>
             </button>
           ) : (
-            <div className="flex min-w-0 items-center justify-center gap-1.5 px-2"><span className="shrink-0 text-muted-foreground">到手</span><span className="truncate font-bold tabular-nums text-foreground">{toCurrency(order.expectedIncome)}</span></div>
+            <div className="inline-flex items-baseline gap-1.5">
+              <span className="text-muted-foreground">到手</span>
+              <span className="font-semibold tabular-nums text-foreground">{toCurrency(order.expectedIncome)}</span>
+            </div>
           )}
           {Number(order.refundAmount || 0) > 0 ? (
-            <div className="flex min-w-0 items-center justify-center gap-1.5 px-2"><span className="shrink-0 text-muted-foreground">退款</span><span className="truncate font-bold tabular-nums text-rose-600 dark:text-rose-400">{toCurrency(order.refundAmount)}</span></div>
+            <div className="inline-flex items-baseline gap-1.5">
+              <span className="text-muted-foreground">退款</span>
+              <span className="font-semibold tabular-nums text-rose-600 dark:text-rose-400">{toCurrency(order.refundAmount)}</span>
+            </div>
           ) : null}
-          <div className="flex min-w-0 items-center justify-end gap-1.5 px-2"><span className="shrink-0 text-muted-foreground">配送费</span><span className="truncate font-bold tabular-nums text-foreground">{Number.isFinite(deliveryFee) ? toCurrency(deliveryFee) : "-"}</span></div>
+          <div className="inline-flex items-baseline gap-1.5">
+            <span className="text-muted-foreground">配送费</span>
+            <span className="font-semibold tabular-nums text-foreground">{Number.isFinite(deliveryFee) ? toCurrency(deliveryFee) : "-"}</span>
+          </div>
         </div>
 
-        <div className="mt-auto flex min-w-0 items-center gap-3 pt-3 text-[11px] font-medium text-muted-foreground">
-          <span className={`flex items-center gap-1.5 ${order.isSubscribe ? "shrink-0" : "min-w-0"}`} title={deadlineDisplay !== "-" ? deadlineDisplay : undefined}>
-            <Clock3 size={12} className="shrink-0" />
-            <span className={order.isSubscribe ? "whitespace-nowrap" : "truncate"}>
-              {deadlineDisplay !== "-" ? `${pickup ? "取货" : order.isSubscribe ? "预约" : "最晚"} ${deadlineDisplay}` : "时效待同步"}
-            </span>
-          </span>
-          <span className="ml-auto min-w-0 max-w-32 truncate text-right" title={order.userAddress || "地址待同步"}>{order.userAddress || "地址待同步"}</span>
+        <div className="mt-auto flex min-w-0 flex-wrap items-center justify-between gap-1.5 pt-2.5">
+            {deliveryCompletion?.label ? (
+              <OrderTimingBadge
+                label={deliveryCompletion.label}
+                time={deliveryCompletion.completedAt ? removeYear(formatLocalDateTime(deliveryCompletion.completedAt, true)) : undefined}
+                tone={deliveryCompletion.label === "超时送达" ? "late" : "complete"}
+              />
+            ) : null}
+            <div className="ml-auto min-w-0">
+              {deadlineDisplay !== "-" ? (
+                <OrderTimingBadge label={pickup ? "取货时间" : order.isSubscribe ? "预约时间" : "最晚送达"} time={formatCompactDateTime(deadlineDisplay, true)} title={deadlineDisplay} />
+              ) : <OrderTimingBadge label="时效待同步" />}
+            </div>
         </div>
-        {deliveryCompletion?.label ? (
-          <div className={`flex items-center gap-1.5 pt-1 text-[11px] font-medium ${deliveryCompletion.label === "超时送达" ? "text-rose-700 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
-            <CheckCheck size={12} className="shrink-0" />
-            {formatCompactTime(deliveryCompletion.completedAt)} {deliveryCompletion.label}
-          </div>
-        ) : null}
         </div>
 
         {!readOnly || canExpandDetails ? (
@@ -438,7 +453,7 @@ function CompactTodayOrderCard({
               <ActionButton
                 label={pickup ? "完成取货" : "完成配送"}
                 variant="primary"
-                icon={actingId === `${order.id}:${pickup ? "pickup-complete" : "complete-delivery"}` ? <Loader2 size={12} className="animate-spin" /> : <CheckCheck size={12} />}
+                icon={actingId === `${order.id}:${pickup ? "pickup-complete" : "complete-delivery"}` ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
                 onClick={() => onRunAction(pickup ? "pickup-complete" : "complete-delivery")}
                 disabled={Boolean(actingId) || terminal || (!pickup && (!delivering || !selfDeliveryActive))}
                 title={terminal ? "订单已结束，不能重复完成" : !pickup && !selfDeliveryActive ? "当前没有生效的自配送任务，不能手动完成配送" : !pickup && !delivering ? "订单还未进入配送中，不能直接完成配送" : undefined}

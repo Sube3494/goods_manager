@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { X, Loader2, Plus, Trash2, Pencil, Check, ReceiptText, Sparkles, TrendingDown, TrendingUp, ArrowDownRight, ArrowUpRight, Coins } from "lucide-react";
+import { X, Loader2, Plus, Trash2, Pencil, Check, ReceiptText, TrendingDown, TrendingUp, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 
 export interface OrderExtraExpenseItem {
@@ -40,17 +40,27 @@ const INCOME_TAGS = [
   "线下补款",
 ];
 
-export function OrderExtraExpenseModal({
-  isOpen,
+export function OrderExtraExpenseModal({ isOpen, ...props }: OrderExtraExpenseModalProps) {
+  return isOpen ? <OrderExtraExpenseEditor key={props.orderId} {...props} /> : null;
+}
+
+function OrderExtraExpenseEditor({
   onClose,
   orderId,
   orderNo,
   initialExpenses = [],
   onSaved,
-}: OrderExtraExpenseModalProps) {
+}: Omit<OrderExtraExpenseModalProps, "isOpen">) {
   const { showToast } = useToast();
   const [mounted, setMounted] = useState(false);
-  const [expenses, setExpenses] = useState<OrderExtraExpenseItem[]>([]);
+  const [expenses, setExpenses] = useState<OrderExtraExpenseItem[]>(() =>
+    Array.isArray(initialExpenses)
+      ? initialExpenses.map((item) => ({
+          ...item,
+          type: item.type === "income" ? "income" : "expense",
+        }))
+      : [],
+  );
   const [itemType, setItemType] = useState<"expense" | "income">("expense");
   const [nameInput, setNameInput] = useState("");
   const [amountInput, setAmountInput] = useState("");
@@ -63,32 +73,16 @@ export function OrderExtraExpenseModal({
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      setExpenses(
-        Array.isArray(initialExpenses)
-          ? initialExpenses.map((item) => ({
-              ...item,
-              type: item.type === "income" ? "income" : "expense",
-            }))
-          : []
-      );
-      setItemType("expense");
-      setNameInput("");
-      setAmountInput("");
-      setEditingId(null);
-    }
-  }, [isOpen, initialExpenses]);
-
-  useEffect(() => {
-    if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !isSaving) onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isSaving, onClose]);
 
-  if (!isOpen || !mounted) return null;
+  if (!mounted) return null;
+
+  const hasPendingInput = Boolean(editingId || nameInput.trim() || amountInput.trim());
 
   const totalExpenseCents = expenses
     .filter((item) => item.type !== "income")
@@ -100,8 +94,7 @@ export function OrderExtraExpenseModal({
 
   const netDifferenceCents = totalIncomeCents - totalExpenseCents;
 
-  const handleSelectTag = (tag: string, type: "expense" | "income") => {
-    setItemType(type);
+  const handleSelectTag = (tag: string) => {
     setNameInput(tag);
     if (amountInputRef.current) {
       amountInputRef.current.focus();
@@ -171,6 +164,10 @@ export function OrderExtraExpenseModal({
   };
 
   const handleSave = async () => {
+    if (hasPendingInput) {
+      showToast(editingId ? "请先更新或取消正在编辑的明细" : "请先加入明细或清空当前录入", "error");
+      return;
+    }
     setIsSaving(true);
     try {
       const res = await fetch(`/api/orders/${orderId}/extra-expenses`, {
@@ -197,17 +194,17 @@ export function OrderExtraExpenseModal({
   const modalContent = (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 sm:p-4 animate-modal-overlay"
-      onClick={onClose}
+      onClick={() => { if (!isSaving) onClose(); }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="管理额外收支与意外花费"
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content"
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-[20px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content sm:rounded-[24px]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] px-3.5 py-3 dark:border-white/[0.07] sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400">
               <ReceiptText size={17} />
@@ -231,6 +228,7 @@ export function OrderExtraExpenseModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={isSaving}
             className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
             aria-label="关闭"
           >
@@ -239,89 +237,21 @@ export function OrderExtraExpenseModal({
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
-          {/* 快捷标签区 */}
-          <div className="space-y-2.5 rounded-2xl border border-black/[0.06] bg-black/[0.02] p-3.5 dark:border-white/[0.07] dark:bg-white/[0.025]">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="flex items-center gap-1.5 font-bold text-foreground/85">
-                <Sparkles size={12} className="text-amber-500" />
-                <span>常用场景快捷填入</span>
-              </span>
-              <span className="text-[10.5px] text-muted-foreground">点击标签快速填充</span>
-            </div>
-
-            {/* 支出快捷标签 */}
-            <div className="flex items-start gap-2">
-              <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-400">
-                <TrendingDown size={10} />
-                <span>支出</span>
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {EXPENSE_TAGS.map((tag) => {
-                  const isSelected = nameInput === tag && itemType === "expense";
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => handleSelectTag(tag, "expense")}
-                      className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                        isSelected
-                          ? "border-rose-500/60 bg-rose-500/14 text-rose-700 dark:text-rose-300"
-                          : "border-black/8 bg-white text-foreground/80 hover:border-rose-500/40 hover:text-rose-600 dark:border-white/10 dark:bg-white/[0.04] dark:hover:text-rose-300"
-                      }`}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 收入快捷标签 */}
-            <div className="flex items-start gap-2">
-              <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                <TrendingUp size={10} />
-                <span>收入</span>
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {INCOME_TAGS.map((tag) => {
-                  const isSelected = nameInput === tag && itemType === "income";
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => handleSelectTag(tag, "income")}
-                      className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                        isSelected
-                          ? "border-emerald-500/60 bg-emerald-500/14 text-emerald-700 dark:text-emerald-300"
-                          : "border-black/8 bg-white text-foreground/80 hover:border-emerald-500/40 hover:text-emerald-600 dark:border-white/10 dark:bg-white/[0.04] dark:hover:text-emerald-300"
-                      }`}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
+        <fieldset disabled={isSaving} className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto px-3.5 py-3.5 sm:px-6 sm:py-4">
           {/* 录入表单 */}
           <form
             onSubmit={handleAddOrUpdateItem}
-            className={`space-y-3 rounded-2xl border p-3.5 transition-colors ${
-              itemType === "income"
-                ? "border-emerald-500/25 bg-emerald-500/[0.04]"
-                : "border-rose-500/25 bg-rose-500/[0.04]"
-            }`}
+            className="space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex rounded-full border border-black/8 bg-black/[0.03] p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+              <div className="inline-flex shrink-0 rounded-xl bg-foreground/5 p-1" role="group" aria-label="收支类型">
                 <button
                   type="button"
+                  aria-pressed={itemType === "expense"}
                   onClick={() => setItemType("expense")}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-bold transition-colors ${
+                  className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                     itemType === "expense"
-                      ? "bg-rose-500 text-white"
+                      ? "bg-rose-500/12 text-rose-700 dark:text-rose-300"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -330,10 +260,11 @@ export function OrderExtraExpenseModal({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={itemType === "income"}
                   onClick={() => setItemType("income")}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-bold transition-colors ${
+                  className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                     itemType === "income"
-                      ? "bg-emerald-500 text-white"
+                      ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -342,27 +273,48 @@ export function OrderExtraExpenseModal({
                 </button>
               </div>
 
-              {editingId ? (
+              {hasPendingInput ? (
                 <div className="flex items-center gap-2">
-                  <span className="flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                  {editingId ? <span className="hidden items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400 sm:flex">
                     <Pencil size={11} />
                     <span>编辑中</span>
-                  </span>
+                  </span> : null}
                   <button
                     type="button"
                     onClick={handleCancelEdit}
                     className="cursor-pointer text-[11px] font-semibold text-muted-foreground underline hover:text-foreground"
                   >
-                    取消
+                    {editingId ? "取消编辑" : "清空"}
                   </button>
                 </div>
               ) : null}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="常用原因">
+              {(itemType === "income" ? INCOME_TAGS : EXPENSE_TAGS).map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  aria-pressed={nameInput === tag}
+                  onClick={() => handleSelectTag(tag)}
+                  className={`min-h-8 cursor-pointer rounded-full px-2.5 text-xs font-medium transition-colors ${
+                    nameInput !== tag
+                      ? "bg-foreground/5 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+                      : itemType === "income"
+                        ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                        : "bg-rose-500/12 text-rose-700 dark:text-rose-300"
+                  }`}
+                >
+                  {tag}
+                </button>
+              ))}
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
               <div className="sm:col-span-6">
                 <input
                   type="text"
+                  aria-label="收支原因"
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
                   placeholder={itemType === "income" ? "原因（如：客户补差、平台赔偿）" : "原因（如：骑手加价、破损赔付）"}
@@ -370,7 +322,7 @@ export function OrderExtraExpenseModal({
                 />
               </div>
               <div className="flex items-center gap-2 sm:col-span-6">
-                <div className="relative flex-1">
+                <div className="relative min-w-0 flex-1">
                   <span className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold ${
                     itemType === "income" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                   }`}>
@@ -379,6 +331,7 @@ export function OrderExtraExpenseModal({
                   <input
                     ref={amountInputRef}
                     type="number"
+                    aria-label="金额（元）"
                     inputMode="decimal"
                     step="0.01"
                     min="0.01"
@@ -420,7 +373,7 @@ export function OrderExtraExpenseModal({
 
           {/* 已记录明细列表 */}
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground/8 pt-3 text-xs">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-foreground">已记录明细</span>
                 <span className="rounded-full bg-black/[0.05] px-2 py-px font-mono text-[10.5px] font-bold tabular-nums text-muted-foreground dark:bg-white/[0.08]">
@@ -442,14 +395,12 @@ export function OrderExtraExpenseModal({
             </div>
 
             {expenses.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-black/12 bg-black/[0.015] py-7 text-center dark:border-white/12 dark:bg-white/[0.02]">
-                <Coins size={20} className="text-muted-foreground/45" />
-                <div className="text-xs font-bold text-foreground/75">暂无额外收支记录</div>
-                <p className="text-[11px] text-muted-foreground">可在上方点击快捷标签或手动录入</p>
+              <div className="rounded-xl bg-foreground/3 px-3 py-3 text-xs text-muted-foreground">
+                暂无额外收支记录
               </div>
             ) : (
               <div className="max-h-48 divide-y divide-black/[0.05] overflow-y-auto rounded-2xl border border-black/[0.07] bg-black/[0.015] dark:divide-white/[0.06] dark:border-white/[0.08] dark:bg-white/[0.025]">
-                {expenses.map((item, index) => {
+                {expenses.map((item) => {
                   const isIncome = item.type === "income";
                   const isEditing = editingId === item.id;
                   return (
@@ -460,9 +411,6 @@ export function OrderExtraExpenseModal({
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="font-mono text-[10.5px] font-bold tabular-nums text-muted-foreground/70">
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
                         <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                           isIncome
                             ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
@@ -505,10 +453,10 @@ export function OrderExtraExpenseModal({
               </div>
             )}
           </div>
-        </div>
+        </fieldset>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] bg-black/[0.015] px-3.5 py-3 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
           <div className="min-w-0 text-xs text-muted-foreground">
             {expenses.length > 0 ? (
               <span className="truncate font-mono tabular-nums">
@@ -517,9 +465,7 @@ export function OrderExtraExpenseModal({
                   {netDifferenceCents > 0 ? `+¥${(netDifferenceCents / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : netDifferenceCents < 0 ? `-¥${(Math.abs(netDifferenceCents) / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "¥0.00"}
                 </strong>
               </span>
-            ) : (
-              <span>暂无收支改动</span>
-            )}
+            ) : null}
           </div>
 
           <div className="flex shrink-0 items-center gap-2">

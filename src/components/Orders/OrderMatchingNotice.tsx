@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, Info } from "lucide-react";
 
 const MATCHING_NOTICE = "首次匹配并绑定平台商品后，同一店铺再收到该商品的订单时，无需手动选择。";
 const WORKFLOW_NOTICES = [MATCHING_NOTICE, "自动出库请使用系统的采购流程。"];
 
 export function OrderMatchingNotice() {
   return (
-    <div className="flex min-w-0 items-start gap-2.5 rounded-xl border border-amber-600/30 bg-amber-50 px-3 py-2.5 text-yellow-800 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-yellow-300">
-      <CircleAlert size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-300" aria-hidden="true" />
-      <p className="min-w-0 text-xs font-semibold leading-relaxed">{MATCHING_NOTICE}</p>
+    <div className="flex min-w-0 items-start gap-2 border-t border-foreground/8 pt-2 text-muted-foreground">
+      <Info size={14} className="mt-0.5 shrink-0 text-sky-700 dark:text-sky-300" aria-hidden="true" />
+      <p className="min-w-0 text-xs leading-relaxed">{MATCHING_NOTICE}</p>
     </div>
   );
 }

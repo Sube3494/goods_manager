@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { ProductSelectionIndicator, ProductSelectionThumbnail } from "@/components/Goods/ProductSelectionVisuals";
 import { Category, Product } from "@/lib/types";
@@ -176,6 +177,9 @@ interface ProductSelectionModalProps {
   showCategory?: boolean;
   fetchPath?: string;
   title?: string;
+  titleIcon?: LucideIcon;
+  orderSelectionMode?: "accessory" | "match";
+  isSubmitting?: boolean;
   showPlatformSelector?: boolean;
   imageOnly?: boolean;
   allowMultipleToggle?: boolean; // 是否允许切换多选开关
@@ -245,6 +249,9 @@ export function ProductSelectionModal({
   showCategory = true,
   fetchPath = "/api/products",
   title = "选择商品",
+  titleIcon: TitleIcon = Package,
+  orderSelectionMode,
+  isSubmitting = false,
   showPlatformSelector = true,
   imageOnly = false,
   minimalView = false,
@@ -461,6 +468,7 @@ export function ProductSelectionModal({
         setTempSelectedIds([]);
       }
       setSelectedProducts([]);
+      setProductQuantities({});
       setProducts([]);
       setSearchQuery("");
       setSelectedCategoryName("all");
@@ -560,6 +568,7 @@ export function ProductSelectionModal({
       lastExternalSignatureRef.current = externalSignature;
       if (!disableAlreadySelected && Array.isArray(selectedIds)) {
         setTempSelectedIds(selectedIds);
+        setProductQuantities({});
         if (selectedIds.length === 0) {
           setSelectedProducts([]);
         } else {
@@ -930,8 +939,16 @@ export function ProductSelectionModal({
     setSelectedProducts([]);
   };
 
+  const confirmedSelection = useMemo(() => {
+    const selectedKeys = new Set(tempSelectedIds);
+    return selectedProducts.filter((product) => selectedKeys.has(getSelectionKey(product)));
+  }, [getSelectionKey, selectedProducts, tempSelectedIds]);
+  const canConfirm = !isSubmitting && confirmedSelection.length > 0
+    && confirmedSelection.length === tempSelectedIds.length;
+
   const handleConfirm = () => {
-    const productsWithQty = selectedProducts.map(p => {
+    if (!canConfirm) return;
+    const productsWithQty = confirmedSelection.map(p => {
       const key = getSelectionKey(p);
       const qty = productQuantities[key] || defaultProductQuantity;
       return {
@@ -995,7 +1012,7 @@ export function ProductSelectionModal({
         <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-4 py-3.5 sm:px-6 sm:py-4 shrink-0 dark:border-white/[0.07]">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
-              <Package size={17} />
+              <TitleIcon size={17} aria-hidden="true" />
             </span>
             <div className="flex min-w-0 items-center gap-2">
               <h2 className="truncate text-base font-black tracking-tight text-foreground sm:text-lg">
@@ -1202,13 +1219,16 @@ export function ProductSelectionModal({
                       key={product.id}
                       type="button"
                       onClick={() => toggleProduct(product)}
-                      disabled={isAlreadySelected}
+                      disabled={isAlreadySelected || isSubmitting}
+                      aria-pressed={isSelected || isAlreadySelected}
                       className={cn(
                         isGridView
                           ? "group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white text-left transition-colors dark:bg-[#171d2b]"
                           : "group relative flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-2xl border bg-white px-3 py-2 text-left transition-colors dark:bg-[#171d2b]",
                         isSelected
-                          ? "border-foreground ring-1 ring-inset ring-foreground/20 bg-black/[0.025] dark:border-white/85 dark:bg-[#1d2538] dark:ring-white/25"
+                          ? orderSelectionMode
+                            ? "border-sky-500/50 bg-sky-50 dark:border-sky-400/50 dark:bg-sky-950/35"
+                            : "border-foreground ring-1 ring-inset ring-foreground/20 bg-black/[0.025] dark:border-white/85 dark:bg-[#1d2538] dark:ring-white/25"
                           : isAlreadySelected
                             ? "cursor-not-allowed border-emerald-500/25 bg-emerald-500/[0.04] opacity-70"
                             : "border-black/[0.07] hover:border-black/22 dark:border-white/[0.08] dark:hover:border-white/22"
@@ -1219,6 +1239,7 @@ export function ProductSelectionModal({
                         alreadySelected={isAlreadySelected}
                         className={cn(
                           isGridView ? "absolute right-2 top-2 z-10" : "order-last ml-1",
+                          orderSelectionMode && isSelected && "border-sky-700 bg-sky-700 text-white dark:border-sky-300 dark:bg-sky-300 dark:text-sky-950",
                           !isSelected &&
                             !isAlreadySelected &&
                             isGridView &&
@@ -1460,23 +1481,28 @@ export function ProductSelectionModal({
           ) : null}
 
           {/* 数量与配比控制区 */}
-          {showQuantityControls && selectedProducts.length > 0 ? (
-            <div className="mb-3 shrink-0 rounded-2xl border border-amber-500/20 bg-amber-500/[0.07] p-2.5 dark:bg-amber-500/[0.08]">
+          {showQuantityControls && confirmedSelection.length > 0 ? (
+            <div className={cn(
+              "mb-3 shrink-0 p-2.5",
+              orderSelectionMode ? "rounded-xl bg-foreground/4" : "rounded-2xl border border-amber-500/20 bg-amber-500/[0.07] dark:bg-amber-500/[0.08]",
+            )}>
               <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-amber-800 dark:text-amber-300 sm:text-xs">
                 <span className="flex items-center gap-1.5">
-                  <span>已选配比数量</span>
-                  <span className="hidden font-normal text-muted-foreground sm:inline">
-                    （调整每件商品匹配数量）
+                  <span className={orderSelectionMode ? "text-foreground" : undefined}>
+                    {orderSelectionMode === "accessory" ? "配件数量" : orderSelectionMode === "match" ? "匹配数量" : "已选配比数量"}
                   </span>
+                  {!orderSelectionMode ? <span className="hidden font-normal text-muted-foreground sm:inline">
+                    （调整每件商品匹配数量）
+                  </span> : null}
                 </span>
-                {selectedProducts.length > 1 ? (
+                {confirmedSelection.length > 1 ? (
                   <span className="font-mono text-[10.5px] font-bold tabular-nums text-amber-700 dark:text-amber-400">
-                    共 {selectedProducts.length} 种
+                    共 {confirmedSelection.length} 种
                   </span>
                 ) : null}
               </div>
               <div className="flex max-h-24 flex-wrap items-center gap-1.5 overflow-y-auto pr-0.5 sm:max-h-28 sm:gap-2">
-                {selectedProducts.map((product) => {
+                {confirmedSelection.map((product) => {
                   const key = getSelectionKey(product);
                   const currentQty = productQuantities[key] || defaultProductQuantity;
                   return (
@@ -1600,15 +1626,15 @@ export function ProductSelectionModal({
               <button
                 type="button"
                 onClick={handleConfirm}
-                disabled={tempSelectedIds.length === 0}
+                disabled={!canConfirm}
                 className={cn(
                   "inline-flex h-10 flex-[1.5] items-center justify-center whitespace-nowrap rounded-full px-6 text-xs font-black transition-opacity active:scale-[0.98] sm:flex-initial sm:px-7",
-                  tempSelectedIds.length > 0
+                  canConfirm
                     ? "cursor-pointer bg-foreground text-background shadow-sm hover:opacity-90 dark:bg-white dark:text-black"
                     : "cursor-not-allowed bg-black/[0.06] text-muted-foreground/45 dark:bg-white/[0.08]"
                 )}
               >
-                {confirmLabel || "确认添加"}
+                {isSubmitting ? "保存中…" : (confirmLabel || "确认添加")}
               </button>
             </div>
           </div>
