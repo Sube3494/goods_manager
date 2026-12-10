@@ -426,8 +426,8 @@ function CompactTodayOrderCard({
             {showPlatformActions && !deleted && !completed && !order.isSubscribe && !isLockedSubscribe ? (
               <ActionButton
                 label={selfDeliveryLabel}
-                variant={selfDeliveryQueued ? "primary" : "default"}
-                icon={actingId === `${order.id}:${selfDeliveryAction}` ? <Loader2 size={12} className="animate-spin" /> : <Truck size={12} />}
+                variant="accent"
+                icon={actingId === `${order.id}:${selfDeliveryAction}` || selfDeliveryRunning ? <Loader2 size={12} className="animate-spin" /> : selfDeliveryQueued ? <X size={12} /> : <Truck size={12} />}
                 onClick={() => onRunAction(selfDeliveryAction)}
                 disabled={selfDeliveryDisabled}
                 title={selfDeliveryQueued || !readyForSelfDelivery ? queuedSelfDeliveryTitle : isLockedSubscribe ? "预约单尚未到达配送时间，不能发起自配" : terminal ? "订单已结束，不能发起自配" : delivering || selfDeliveryActive ? "订单已有配送任务，不能重复发起自配" : riderAssigned ? "骑手已接单，不能发起自配" : undefined}
