@@ -1258,7 +1258,7 @@ export function TodayOrdersView({
       const key = getOrderGroup(order, isTodayBrushOrder(order));
       groups.find((group) => group.key === key)!.orders.push(order);
     }
-    return groups;
+    return [...groups, { key: "all" as const, label: "全部", orders: filteredOrders }];
   }, [filteredOrders]);
   const activeGroupIndex = Math.max(0, orderGroups.findIndex((group) => group.key === activeOrderGroup));
   const activeGroup = orderGroups[activeGroupIndex];
