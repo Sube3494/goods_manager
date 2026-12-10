@@ -560,7 +560,7 @@ export default function ShelfLifeDashboard() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-black/[0.06] bg-black/[0.015] text-[11px] font-bold text-muted-foreground dark:border-white/[0.07] dark:bg-white/[0.02]">
-                    <th className="w-12 px-4 py-3 text-center">序号</th>
+                    <th className="w-16 min-w-16 whitespace-nowrap px-4 py-3 text-center">序号</th>
                     <th className="px-4 py-3">商品信息</th>
                     <th className="px-4 py-3 text-center">所属店铺</th>
                     <th className="px-4 py-3 text-center whitespace-nowrap">生产日期</th>
