@@ -2654,7 +2654,7 @@ function MatchedProductDetails({ products = [], ignored = false }: { products?: 
                 ×{product.quantity}
               </span>
               {product.sku && !/^[-—]+$/.test(product.sku.trim()) ? (
-                <span className="ml-1.5 text-[11px] text-muted-foreground">货号 <span className="font-mono">{product.sku}</span></span>
+                <span className="ml-1.5 whitespace-nowrap rounded-md bg-black/[0.06] px-1.5 py-0.5 text-[11px] text-foreground dark:bg-white/10">货号 <span className="font-mono font-bold">{product.sku}</span></span>
               ) : null}
             </p>
           </div>
