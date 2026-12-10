@@ -33,6 +33,7 @@ import {
 } from "@/lib/autoPickOrderStatus";
 import {
   OrderCard,
+  CustomerTypeBadge,
   OrderCardErrorBoundary,
   OrderItemBundleGroup,
   AutoCompleteStatusBadge,
@@ -308,22 +309,20 @@ function CompactTodayOrderCard({
               onClick={() => setRouteOpen(true)}
               title="查看配送地图"
               aria-label="查看配送地图"
-              className="relative inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-1 gap-y-0.5 rounded transition enabled:cursor-pointer enabled:hover:text-primary disabled:cursor-default focus-visible:outline-2 focus-visible:outline-primary"
+              className="relative inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-1 gap-y-0.5 rounded-full transition-colors enabled:cursor-pointer enabled:bg-foreground/5 enabled:px-2 enabled:py-0.5 enabled:hover:bg-foreground/10 enabled:hover:text-primary disabled:cursor-default focus-visible:outline-2 focus-visible:outline-primary"
             >
               <MapPin size={11} className="shrink-0" />
               <span className="whitespace-nowrap">{pickup ? "-" : (order.distanceKm != null ? `${order.distanceKm.toFixed(2)} km` : "距离待同步")}</span>
               {!pickup && <RiderDistance order={order} />}
             </button>
             {customerType === "new" ? (
-              <span title={getCustomerMemoryPlatform(order.platform) ? "本店本平台暂无匹配的顾客历史记录，标记为新客（含刷单、取消及退款订单）" : "门店新客"} className="shrink-0 whitespace-nowrap rounded-full border border-orange-500/25 bg-orange-500/10 px-1.5 py-0.5 text-[9.5px] font-medium leading-none text-orange-600 dark:text-orange-400">新客</span>
+              <CustomerTypeBadge type="new" title={getCustomerMemoryPlatform(order.platform) ? "本店本平台暂无匹配的顾客历史记录，标记为新客（含刷单、取消及退款订单）" : "门店新客"} />
             ) : customerType === "returning" ? (
-              <button
-                type="button"
-                onClick={() => customerPhoneTail && setHistoryOpen(true)}
-                disabled={!customerPhoneTail}
-                title={customerPhoneTail ? `查看此老客历史订单（尾号 ${customerPhoneTail}）` : "老客"}
-                className="shrink-0 whitespace-nowrap rounded-full border border-slate-400/20 bg-slate-500/8 px-1.5 py-0.5 text-[9.5px] font-medium leading-none text-slate-500 transition hover:bg-slate-500/15 disabled:cursor-default dark:text-slate-300"
-              >老客</button>
+              <CustomerTypeBadge
+                type="returning"
+                title={customerPhoneTail ? `查看老客历史订单（尾号 ${customerPhoneTail}）` : undefined}
+                onOpenHistory={customerPhoneTail ? () => setHistoryOpen(true) : undefined}
+              />
             ) : null}
             {pickup && !displayAsOfflineOrder ? <span className="shrink-0 whitespace-nowrap rounded-full border border-sky-500/20 bg-sky-500/10 px-1.5 py-0.5 text-[9.5px] font-medium leading-none text-sky-700 dark:text-sky-300">到店自取</span> : null}
           </div>

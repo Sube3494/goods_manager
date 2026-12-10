@@ -10,6 +10,7 @@ import {
   Check,
   CheckCheck,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Clock3,
   Coins,
@@ -35,11 +36,14 @@ import {
   TimerReset,
   Truck,
   Unlink,
+  UserRoundCheck,
+  UserRoundPlus,
   Wallet,
   X,
 } from "lucide-react";
 import { HoverCard, HoverCardTrigger, HoverCardContent, HoverCardArrow } from "@/components/ui/hover-card";
-import { Popover } from "radix-ui";
+import { Dialog, Popover } from "radix-ui";
+import { DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
@@ -203,6 +207,46 @@ export function formatTimingNumber(value: number) {
 
 export function formatSelfDeliveryTimingLabel(timing: ReturnType<typeof createDefaultSelfDeliveryTiming>) {
   return `${formatTimingNumber(timing.pickupMinutes)} + 距离 × ${formatTimingNumber(timing.minutesPerKm)} + ${formatTimingNumber(timing.riderUpstairsMinutes)}`;
+}
+
+export function CustomerTypeBadge({
+  type,
+  title,
+  onOpenHistory,
+  className,
+}: {
+  type: NonNullable<AutoPickOrder["customerType"]>;
+  title?: string;
+  onOpenHistory?: () => void;
+  className?: string;
+}) {
+  const isNew = type === "new";
+  const Icon = isNew ? UserRoundPlus : UserRoundCheck;
+  const badgeClassName = cn(
+    "inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-semibold leading-none",
+    isNew
+      ? "bg-amber-500/15 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300"
+      : "bg-teal-500/12 text-teal-800 dark:bg-teal-400/15 dark:text-teal-300",
+    className,
+  );
+  const label = <><Icon size={12} aria-hidden="true" />{isNew ? "新客" : "老客"}</>;
+  if (!onOpenHistory) return <span className={badgeClassName} title={title}>{label}</span>;
+
+  return (
+    <button
+      type="button"
+      className={cn(badgeClassName, "cursor-pointer transition-colors hover:bg-teal-500/22 focus-visible:outline-2 focus-visible:outline-teal-500 dark:hover:bg-teal-400/25")}
+      title={title}
+      aria-label="查看老客历史订单"
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpenHistory();
+      }}
+    >
+      {label}
+      <ChevronRight size={11} aria-hidden="true" />
+    </button>
+  );
 }
 
 export function removeYear(timeStr?: string | null) {
@@ -1779,6 +1823,29 @@ export function QueuedSelfDeliveryNotice({ order }: { order: AutoPickOrder }) {
   );
 }
 
+const orderHeaderBadgeClassName = "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[11px] font-semibold leading-none sm:h-8 sm:px-2.5 sm:text-xs";
+
+function OrderAmountPill({ label, value, onEdit }: { label: string; value: string; onEdit?: () => void }) {
+  const className = cn(orderHeaderBadgeClassName, "bg-foreground/5 text-foreground");
+  const content = (
+    <>
+      <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+      <span className="font-bold tabular-nums">{value}</span>
+    </>
+  );
+  return onEdit ? (
+    <button
+      type="button"
+      aria-label={`修改${label}，当前 ${value}`}
+      onClick={onEdit}
+      className={cn(className, "cursor-pointer transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-primary")}
+    >
+      {content}
+      <Pencil size={11} className="text-muted-foreground" aria-hidden="true" />
+    </button>
+  ) : <span className={className}>{content}</span>;
+}
+
 export function StatusBadge({ order, isProfitUpdating = false, canViewProductCosts = true }: { order: AutoPickOrder; isProfitUpdating?: boolean; canViewProductCosts?: boolean }) {
   const display = getDisplayStatus(order);
   const tone = getStatusTone(display);
@@ -1787,8 +1854,12 @@ export function StatusBadge({ order, isProfitUpdating = false, canViewProductCos
   const cancelReason = isCancelled ? (getCancelReason(order) || (order.retainedRefundIncome ? "已退货，部分退款" : fullyRefunded ? "全单退款" : "")) : "";
   return (
     <OrderStatusProfitPreview order={order} isProfitUpdating={isProfitUpdating} canViewProductCosts={canViewProductCosts} profitBadgeVisible={shouldShowOrderProfitBadge(order, canViewProductCosts, isProfitUpdating)} cancelReason={cancelReason}>
-      <span className={cn("inline-flex h-7 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium leading-none sm:h-8 sm:gap-1.5 sm:px-2.5 sm:text-[13px]", tone.badge)}>
-        <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", tone.dot)} />
+      <span className={cn(orderHeaderBadgeClassName, tone.soft)}>
+        {display === "已完成" || display === "已取货" ? (
+          <Check size={13} className="shrink-0" aria-hidden="true" />
+        ) : (
+          <span className={cn("size-1.5 shrink-0 rounded-full", tone.dot)} aria-hidden="true" />
+        )}
         {display}
       </span>
     </OrderStatusProfitPreview>
@@ -3034,12 +3105,12 @@ export function ProductStripItem({
             title={isBundleComponent ? "改配件" : "改匹配"}
             aria-label={isBundleComponent ? "改配件" : "改匹配"}
             className={cn(
-              "order-2 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full font-medium transition-all",
+              "order-2 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full font-semibold leading-none transition-colors focus-visible:outline-2 focus-visible:outline-primary",
               isBundleComponent
-                ? "order-1 h-6 w-6 sm:h-7 sm:w-auto p-0 sm:px-2.5 sm:gap-1 text-[10.5px] sm:text-xs border border-amber-500/25 bg-amber-500/10 text-amber-700 hover:bg-amber-500/18 dark:border-amber-400/25 dark:text-amber-300 dark:hover:bg-amber-500/20"
+                ? "order-1 size-6 bg-amber-500/12 p-0 text-amber-800 hover:bg-amber-500/22 dark:text-amber-300 sm:h-7 sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-xs"
                 : compact
-                  ? "h-6 w-6 border border-transparent bg-black/[0.025] p-0 text-muted-foreground hover:bg-black/[0.06] hover:text-foreground dark:bg-white/[0.035] dark:hover:bg-white/[0.08]"
-                  : "h-6.5 w-6.5 sm:h-8 sm:w-auto p-0 sm:px-2.5 sm:gap-1 text-[11px] sm:text-[13px] border border-black/8 bg-white/85 text-foreground hover:border-black/12 hover:bg-zinc-100 dark:border-white/10 dark:bg-white/6 dark:text-white dark:hover:border-white/20 dark:hover:bg-white/14"
+                  ? "size-6 bg-foreground/6 p-0 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+                  : "size-6.5 bg-sky-500/10 p-0 text-sky-800 hover:bg-sky-500/20 dark:text-sky-300 sm:h-8 sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-xs"
             )}
           >
             {isBundleComponent ? (
@@ -3065,10 +3136,8 @@ export function ProductStripItem({
             title="添加配件（如按需配发礼袋、赠品等）"
             aria-label="配礼袋"
             className={cn(
-              "order-1 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full font-medium transition-all",
-              compact
-                ? "h-6 w-6 p-0 border border-amber-500/25 bg-amber-500/8 text-amber-700 hover:bg-amber-500/18 dark:border-amber-400/25 dark:text-amber-300 dark:hover:bg-amber-500/20"
-                : "h-6.5 w-6.5 sm:h-8 sm:w-auto p-0 sm:px-2.5 sm:gap-1 text-[11px] sm:text-[13px] border border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:border-amber-400/30 dark:text-amber-300 dark:hover:bg-amber-500/20"
+              "order-1 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-amber-500/12 p-0 font-semibold leading-none text-amber-800 transition-colors hover:bg-amber-500/22 focus-visible:outline-2 focus-visible:outline-amber-500 dark:text-amber-300",
+              compact ? "size-6" : "size-6.5 sm:h-8 sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-xs"
             )}
           >
             <Plus size={compact ? 11 : 12} className="shrink-0 sm:w-3 sm:h-3" />
@@ -4421,47 +4490,22 @@ export const OrderCard = memo(function OrderCard({
     ? order.customerType || "new"
     : isUnsupportedPlatform ? null
     : (order.customerType || readCustomerTypeFromOrderPayload(order.rawPayload));
-  const customerTypeText = resolvedCustomerType === "new"
-    ? "新客"
-    : resolvedCustomerType === "returning"
-      ? "老客"
-      : "-";
-  const showCustomerTypeBadge = customerTypeText !== "-";
   const customerPhoneTail = extractCustomerPhoneTail(order);
   const renderCustomerTypeBadge = (extraClassName?: string) => {
-    if (!showCustomerTypeBadge) return null;
-    const isReturning = allowCustomerHistory && resolvedCustomerType === "returning" && Boolean(customerPhoneTail);
-    if (isReturning) {
-      return (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setHistoryModalOpen(true);
-          }}
-          title={`点击查看此老客历史订单（真实尾号: ${customerPhoneTail}）`}
-          className={cn(
-            "inline-flex h-[15px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-400/20 bg-slate-500/8 px-1 text-[9.5px] font-medium leading-none text-slate-500 hover:bg-slate-500/15 hover:border-slate-400/30 dark:text-slate-300 dark:hover:bg-slate-500/20",
-            extraClassName
-          )}
-        >
-          老客
-        </button>
-      );
-    }
+    if (!resolvedCustomerType) return null;
+    const canOpenHistory = allowCustomerHistory && resolvedCustomerType === "returning" && Boolean(customerPhoneTail);
+    const title = canOpenHistory
+      ? `查看老客历史订单（尾号 ${customerPhoneTail}）`
+      : usesCustomerMemory && resolvedCustomerType === "new"
+        ? "本店本平台暂无匹配的顾客历史记录，标记为新客（含刷单、取消及退款订单）"
+        : undefined;
     return (
-      <span
-        title={usesCustomerMemory && resolvedCustomerType === "new" ? "本店本平台暂无匹配的顾客历史记录，标记为新客（含刷单、取消及退款订单）" : undefined}
-        className={cn(
-          "inline-flex h-[15px] shrink-0 items-center justify-center rounded-full border px-1 text-[9.5px] font-medium leading-none",
-          resolvedCustomerType === "new"
-            ? "border-orange-500/25 bg-orange-500/10 text-orange-600 dark:text-orange-400"
-            : "border-slate-400/20 bg-slate-500/8 text-slate-500 dark:text-slate-300",
-          extraClassName
-        )}
-      >
-        {customerTypeText}
-      </span>
+      <CustomerTypeBadge
+        type={resolvedCustomerType}
+        title={title}
+        className={extraClassName}
+        onOpenHistory={canOpenHistory ? () => setHistoryModalOpen(true) : undefined}
+      />
     );
   };
   const logisticPlatform = getDisplayText(order.delivery?.logisticName || "第三方平台");
@@ -4563,22 +4607,22 @@ export const OrderCard = memo(function OrderCard({
           <div className="min-w-0 flex-1">
             <div className="flex flex-col gap-2.5 sm:gap-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
-                  <span className="inline-flex h-7 items-center gap-1 rounded-full border border-black/8 bg-black/3 px-1.5 text-foreground dark:border-white/10 dark:bg-white/4 sm:h-8 sm:gap-1.5 sm:px-2.5">
-                    <span className="inline-flex h-4 w-4 items-center justify-center sm:h-5 sm:w-5">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+                  <span className={cn(orderHeaderBadgeClassName, "max-w-full bg-foreground/8 pl-1 text-foreground sm:pl-1.5")}>
+                    <span className="inline-flex size-5 shrink-0 items-center justify-center sm:size-6">
                       <Image
                         src={platformMeta.iconSrc}
                         alt={platformMeta.iconAlt}
                         width={16}
                         height={16}
-                        className="h-4 w-4 object-cover"
+                        className="size-3.5 object-contain sm:size-4"
                         unoptimized
                       />
                     </span>
                     <span
                       className={cn(
-                        "pr-0.5 text-[12px] font-bold leading-none tracking-tight sm:text-[13px]",
-                        showFullOrderNo && "max-w-52 truncate font-mono text-[11px] sm:text-[12px]"
+                        "min-w-0 font-extrabold tabular-nums tracking-tight sm:text-sm",
+                        showFullOrderNo && "max-w-52 truncate font-mono sm:text-xs"
                       )}
                       title={showFullOrderNo ? `平台订单号：${order.orderNo}` : `当日流水号：${order.dailyPlatformSequence || 0}`}
                     >
@@ -4587,8 +4631,9 @@ export const OrderCard = memo(function OrderCard({
                   </span>
                   {readOnly ? (
                     <span
-                      className="inline-flex h-7 min-w-0 max-w-[calc(100vw-10rem)] items-center rounded-full border border-black/8 bg-black/3 px-2 text-[11px] font-medium leading-none text-muted-foreground dark:border-white/10 dark:bg-white/4 sm:h-8 sm:max-w-55 sm:px-2.5 sm:text-[13px]"
+                      className={cn(orderHeaderBadgeClassName, "min-w-0 max-w-[calc(100vw-10rem)] bg-foreground/5 text-muted-foreground sm:max-w-55")}
                     >
+                      <Store size={13} className="shrink-0" aria-hidden="true" />
                       <span className="truncate">{sourceLabel || "未绑定门店"}</span>
                     </span>
                   ) : (
@@ -4599,8 +4644,10 @@ export const OrderCard = memo(function OrderCard({
                         setIsShopEditorOpen(true);
                       }}
                       title="点击修改订单归属门店"
-                      className="inline-flex h-7 min-w-0 max-w-[calc(100vw-10rem)] items-center rounded-full border border-black/8 bg-black/3 px-2 text-[11px] font-medium leading-none text-muted-foreground transition-colors hover:border-sky-500/30 hover:bg-sky-500/10 hover:text-sky-600 dark:border-white/10 dark:bg-white/4 dark:hover:border-sky-400/30 dark:hover:bg-sky-500/15 dark:hover:text-sky-300 sm:h-8 sm:max-w-55 sm:px-2.5 sm:text-[13px]"
+                      aria-haspopup="dialog"
+                      className={cn(orderHeaderBadgeClassName, "min-w-0 max-w-[calc(100vw-10rem)] cursor-pointer bg-foreground/5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:max-w-55")}
                     >
+                      <Store size={13} className="shrink-0" aria-hidden="true" />
                       <span className="truncate">{sourceLabel || "+ 绑定门店"}</span>
                     </button>
                   )}
@@ -4623,9 +4670,9 @@ export const OrderCard = memo(function OrderCard({
                     readOnly ? (
                       <span
                         title={autoOutboundRecoveryMessage}
-                        className="inline-flex h-7 items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2 text-[11px] font-medium leading-none text-rose-700 dark:text-rose-400 sm:h-8 sm:gap-1.5 sm:px-2.5 sm:text-[13px]"
+                        className={cn(orderHeaderBadgeClassName, "bg-rose-500/12 text-rose-700 dark:text-rose-300")}
                       >
-                        <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
+                        <TriangleAlert size={13} className="shrink-0" aria-hidden="true" />
                         <span>出库待处理</span>
                       </span>
                     ) : (
@@ -4648,15 +4695,14 @@ export const OrderCard = memo(function OrderCard({
                           }}
                           disabled={actingId === `${order.id}:outbound`}
                           className={cn(
-                            "group/outbound-btn inline-flex h-7 items-center gap-1 rounded-full border px-2 text-[11px] font-medium leading-none cursor-pointer transition-all duration-150 active:opacity-80 sm:h-8 sm:gap-1.5 sm:px-2.5 sm:text-[13px]",
-                            "border-rose-500/25 bg-rose-500/10 text-rose-700 hover:border-rose-500/40 hover:bg-rose-500/15 dark:text-rose-400",
-                            "disabled:cursor-not-allowed disabled:opacity-60"
+                            orderHeaderBadgeClassName,
+                            "cursor-pointer bg-rose-500/12 text-rose-700 transition-colors hover:bg-rose-500/22 focus-visible:outline-2 focus-visible:outline-rose-500 disabled:cursor-not-allowed disabled:opacity-60 dark:text-rose-300"
                           )}
                         >
                           {actingId === `${order.id}:outbound` ? (
-                            <Loader2 className="h-2.5 w-2.5 sm:h-3 sm:w-3 animate-spin text-rose-500 shrink-0" />
+                            <Loader2 size={13} className="shrink-0 animate-spin" aria-hidden="true" />
                           ) : (
-                            <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
+                            <TriangleAlert size={13} className="shrink-0" aria-hidden="true" />
                           )}
                           <span>{actingId === `${order.id}:outbound` ? "处理中..." : "出库待处理"}</span>
                         </button>
@@ -4746,53 +4792,12 @@ export const OrderCard = memo(function OrderCard({
                   </div>
                 </div>
 
-                {/* PC 端：与左侧门店胶囊严格保持等高 (sm:h-8) 统一视觉规范 */}
                 <div className="hidden sm:flex sm:flex-wrap sm:justify-end sm:gap-2">
-                  <div className="flex min-w-0 items-center justify-between gap-1.5 rounded-2xl border border-black/8 bg-black/2 px-3 py-2 dark:border-white/10 dark:bg-white/3 sm:inline-flex sm:h-8 sm:justify-start sm:rounded-full sm:px-2.5 sm:py-0">
-                    <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground sm:text-[11px]">实付</span>
-                    <span className="truncate text-xs font-semibold text-foreground sm:text-[13px]">{actualPaidDisplay}</span>
-                  </div>
-                  {canEditExpectedIncome ? (
-                    <button
-                      type="button"
-                      onClick={() => setIsAmountEditorOpen(true)}
-                      aria-label="修改商家到手"
-                      className="flex min-w-0 items-center justify-between gap-1.5 rounded-2xl border border-black/8 bg-black/2 px-3 py-2 text-left transition hover:border-black/12 hover:bg-black/3 dark:border-white/10 dark:bg-white/3 dark:hover:bg-white/4 disabled:cursor-not-allowed cursor-pointer sm:inline-flex sm:h-8 sm:justify-start sm:rounded-full sm:px-2.5 sm:py-0"
-                    >
-                      <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground sm:text-[11px]">
-                        到手
-                      </span>
-                      <span className="truncate text-xs font-semibold text-foreground sm:text-[13px]">
-                        {expectedIncomeDisplay}
-                      </span>
-                    </button>
-                  ) : (
-                    <div className="flex min-w-0 items-center justify-between gap-1.5 rounded-2xl border border-black/8 bg-black/2 px-3 py-2 dark:border-white/10 dark:bg-white/3 sm:inline-flex sm:h-8 sm:justify-start sm:rounded-full sm:px-2.5 sm:py-0">
-                      <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground sm:text-[11px]">到手</span>
-                      <span className="truncate text-xs font-semibold text-foreground sm:text-[13px]">{expectedIncomeDisplay}</span>
-                    </div>
-                  )}
-                  <div className="col-span-2 flex min-w-0 items-center justify-between gap-1.5 rounded-2xl border border-black/8 bg-black/2 px-3 py-2 dark:border-white/10 dark:bg-white/3 sm:col-span-1 sm:inline-flex sm:h-8 sm:justify-start sm:rounded-full sm:px-2.5 sm:py-0">
-                    <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground sm:text-[11px]">{commissionDisplay.label}</span>
-                    <span className="truncate text-xs font-semibold text-foreground sm:text-[13px]">{commissionDisplay.value}</span>
-                  </div>
+                  <OrderAmountPill label="实付" value={actualPaidDisplay} />
+                  <OrderAmountPill label="到手" value={expectedIncomeDisplay} onEdit={canEditExpectedIncome ? () => setIsAmountEditorOpen(true) : undefined} />
+                  <OrderAmountPill label={commissionDisplay.label} value={commissionDisplay.value} />
                   {effectiveSendFee != null || canEditDeliveryFee ? (
-                    canEditDeliveryFee ? (
-                      <button
-                        type="button"
-                        onClick={() => setIsDeliveryFeeEditorOpen(true)}
-                        title="点击修改配送费"
-                        className="flex min-w-0 items-center justify-between gap-1.5 rounded-2xl border border-black/8 bg-black/2 px-3 py-2 text-left transition hover:border-black/12 hover:bg-black/3 dark:border-white/10 dark:bg-white/3 dark:hover:bg-white/4 cursor-pointer sm:inline-flex sm:h-8 sm:justify-start sm:rounded-full sm:px-2.5 sm:py-0"
-                      >
-                        <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground sm:text-[11px]">{deliveryFeeLabel}</span>
-                        <span className="truncate text-xs font-semibold text-foreground sm:text-[13px]">{toCurrency(displayDeliveryFee)}</span>
-                      </button>
-                    ) : (
-                      <div className="flex min-w-0 items-center justify-between gap-1.5 rounded-2xl border border-black/8 bg-black/2 px-3 py-2 dark:border-white/10 dark:bg-white/3 sm:inline-flex sm:h-8 sm:justify-start sm:rounded-full sm:px-2.5 sm:py-0">
-                        <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground sm:text-[11px]">{deliveryFeeLabel}</span>
-                        <span className="truncate text-xs font-semibold text-foreground sm:text-[13px]">{toCurrency(displayDeliveryFee)}</span>
-                      </div>
-                    )
+                    <OrderAmountPill label={deliveryFeeLabel} value={toCurrency(displayDeliveryFee)} onEdit={canEditDeliveryFee ? () => setIsDeliveryFeeEditorOpen(true) : undefined} />
                   ) : null}
                 </div>
               </div>
@@ -4805,7 +4810,7 @@ export const OrderCard = memo(function OrderCard({
                     {formatLocalDateTime(order.orderTime, true)}
                   </span>
                   <span className="inline-flex items-center gap-1.5 max-w-[280px] md:max-w-[420px] lg:max-w-[560px] min-w-0 leading-[18px]">
-                    <button type="button" disabled={pickup} onClick={() => setRouteOpen(true)} title="查看配送地图" aria-label="查看配送地图" className="relative inline-flex shrink-0 items-center gap-1.5 rounded enabled:cursor-pointer enabled:hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
+                    <button type="button" disabled={pickup} onClick={() => setRouteOpen(true)} title="查看配送地图" aria-label="查看配送地图" className="relative inline-flex shrink-0 items-center gap-1.5 rounded-full transition-colors enabled:cursor-pointer enabled:bg-foreground/5 enabled:px-2 enabled:py-0.5 enabled:hover:bg-foreground/10 enabled:hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
                       <MapPin size={13} className="shrink-0 text-slate-400 dark:text-zinc-500" />
                       <span className="truncate shrink-0">{pickup ? "-" : (order.distanceKm != null ? formatDistanceKm(order.distanceKm) : "距离待同步")}</span>
                       {!pickup && <RiderDistance order={order} />}
@@ -4841,7 +4846,7 @@ export const OrderCard = memo(function OrderCard({
                         <span>{formatLocalDateTime(order.orderTime, true)}</span>
                       </span>
                       <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1">
-                        <button type="button" onClick={() => setRouteOpen(true)} title="查看配送地图" aria-label="查看配送地图" className="relative flex max-w-full cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
+                        <button type="button" onClick={() => setRouteOpen(true)} title="查看配送地图" aria-label="查看配送地图" className="relative flex max-w-full cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-full bg-foreground/5 px-2 py-0.5 transition-colors hover:bg-foreground/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
                           <MapPin size={12} className="shrink-0 text-slate-400 dark:text-zinc-500" />
                           <span className="whitespace-nowrap">{order.distanceKm != null ? formatDistanceKm(order.distanceKm) : "距离待同步"}</span>
                           <RiderDistance order={order} />
@@ -5028,6 +5033,7 @@ export const OrderCard = memo(function OrderCard({
               label={expanded ? "收起详情" : "展开详情"}
               icon={expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               onClick={() => onToggleExpanded(order.id)}
+              aria-expanded={expanded}
               mobileIconOnly={!displayAsOfflineOrder}
               title={expanded ? "收起详情" : "展开详情"}
             /> : null}
@@ -5068,6 +5074,7 @@ export const OrderCard = memo(function OrderCard({
                 </div>
                 <ActionButton
                   label="同步"
+                  variant="accent"
                   title={deleted ? "订单已删除，不能同步" : "从平台重新同步最新订单状态"}
                   icon={actingId === `${order.id}:sync` ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
                   onClick={() => onRunAction(order.id, "sync")}
@@ -5714,16 +5721,10 @@ function OrderShopEditModal({
   const [selectedShopId, setSelectedShopId] = useState<string>(order.shopId || "");
   const [isSaving, setIsSaving] = useState(false);
   const { showToast } = useToast();
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isSaving) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isSaving, onClose]);
+  const optionClassName = "flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-sky-500 disabled:cursor-default";
+  const selectedClassName = "border-sky-500/35 bg-sky-500/10";
+  const unselectedClassName = "border-foreground/8 bg-foreground/3 hover:bg-foreground/6";
+  const isUnassigned = !selectedShopName && !selectedShopId;
 
   useEffect(() => {
     let isMounted = true;
@@ -5785,25 +5786,26 @@ function OrderShopEditModal({
     }
   };
 
-  if (typeof document === "undefined") return null;
-
-  return createPortal(
-    <div className="fixed inset-0 z-100000 flex items-center justify-center px-4">
-      <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={() => { if (!isSaving) onClose(); }} />
-      <div className="relative flex max-h-[86dvh] w-full max-w-md flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] animate-modal-content">
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+  return (
+    <Dialog.Root open onOpenChange={(open) => { if (!open && !isSaving) onClose(); }}>
+      <DialogContent
+        showCloseButton={false}
+        overlayClassName="z-100000 bg-black/55"
+        className="z-100001 flex max-h-[86dvh] flex-col gap-0 overflow-hidden rounded-[28px] bg-white p-0 shadow-2xl dark:bg-[#111622] sm:max-w-lg"
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-foreground/8 px-5 py-5 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:text-sky-400">
-              <Store size={17} />
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-sky-500/12 text-sky-700 dark:text-sky-300">
+              <Store size={20} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="text-[16px] font-bold tracking-tight text-foreground">修改归属门店</h3>
+                <DialogTitle className="text-lg font-bold tracking-tight text-foreground">修改归属门店</DialogTitle>
                 <span className="rounded-full border border-black/8 bg-black/[0.03] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground dark:border-white/10 dark:bg-white/[0.06]">
                   #{order.dailyPlatformSequence || 0}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">从麦芽田门店列表中选择该订单归属门店</p>
+              <DialogDescription className="mt-1 text-xs text-muted-foreground">从麦芽田门店中选择，再保存修改。</DialogDescription>
             </div>
           </div>
           <button
@@ -5824,38 +5826,24 @@ function OrderShopEditModal({
               <span className="text-xs font-medium">正在读取麦芽田门店列表...</span>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="grid gap-2 sm:grid-cols-2">
               <button
                 type="button"
+                aria-pressed={isUnassigned}
+                disabled={isSaving}
                 onClick={() => {
                   setSelectedShopName("");
                   setSelectedShopId("");
                 }}
-                className={cn(
-                  "flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors cursor-pointer",
-                  selectedShopName === "" && selectedShopId === ""
-                    ? "border-foreground bg-black/[0.03] dark:border-white/80 dark:bg-[#1b2234]"
-                    : "border-black/[0.07] bg-white hover:border-black/20 dark:border-white/[0.08] dark:bg-[#161c2a] dark:hover:border-white/20"
-                )}
+                className={cn(optionClassName, "sm:col-span-2", isUnassigned ? selectedClassName : unselectedClassName)}
               >
-                <span className={cn(
-                  "text-xs font-semibold",
-                  selectedShopName === "" && selectedShopId === "" ? "text-foreground" : "text-muted-foreground"
-                )}>
-                  未指定（不绑定门店）
-                </span>
-                <span className={cn(
-                  "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
-                  selectedShopName === "" && selectedShopId === ""
-                    ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
-                    : "border-black/20 bg-white dark:border-white/25 dark:bg-white/[0.04]"
-                )}>
-                  {selectedShopName === "" && selectedShopId === "" ? <Check size={11} strokeWidth={3.5} /> : null}
-                </span>
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-foreground/6 text-muted-foreground"><Unlink size={15} aria-hidden="true" /></span>
+                <span className="flex-1 text-sm font-semibold">不绑定门店</span>
+                {isUnassigned ? <Check size={16} className="shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" /> : null}
               </button>
 
               {shops.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-black/10 px-4 py-6 text-center text-xs leading-relaxed text-muted-foreground dark:border-white/10">
+                <div className="rounded-2xl border border-dashed border-foreground/10 px-4 py-6 text-center text-xs leading-relaxed text-muted-foreground sm:col-span-2">
                   暂未读取到麦芽田门店，请先在对接配置中检查麦芽田连接状态。
                 </div>
               ) : (
@@ -5866,44 +5854,27 @@ function OrderShopEditModal({
                       String(m.maiyatianShopName || "").trim() === shop.name
                   );
                   const displayLocalName = matchedMapping?.localShopName || shop.name;
+                  const shopDetails = [displayLocalName !== shop.name ? shop.name : "", shop.cityName].filter(Boolean).join(" · ");
                   const isSelected = Boolean(selectedShopName === shop.name || (selectedShopId && selectedShopId === shop.id));
 
                   return (
                     <button
                       type="button"
                       key={shop.id || shop.name}
+                      aria-pressed={isSelected}
+                      disabled={isSaving}
                       onClick={() => {
                         setSelectedShopName(shop.name);
                         setSelectedShopId(shop.id);
                       }}
-                      className={cn(
-                        "flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors cursor-pointer",
-                        isSelected
-                          ? "border-foreground bg-black/[0.03] dark:border-white/80 dark:bg-[#1b2234]"
-                          : "border-black/[0.07] bg-white hover:border-black/20 dark:border-white/[0.08] dark:bg-[#161c2a] dark:hover:border-white/20"
-                      )}
+                      className={cn(optionClassName, isSelected ? selectedClassName : unselectedClassName)}
                     >
-                      <div className="flex min-w-0 flex-col">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="truncate text-[13px] font-bold text-foreground">{displayLocalName}</span>
-                          {matchedMapping?.localShopName ? (
-                            <span className="shrink-0 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                              已映射
-                            </span>
-                          ) : null}
-                        </div>
-                        <span className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                          {shop.name}{shop.cityName ? ` · ${shop.cityName}` : ""}
-                        </span>
+                      <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-foreground/6 text-muted-foreground"><Store size={15} aria-hidden="true" /></span>
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-sm font-semibold" title={displayLocalName}>{displayLocalName}</span>
+                        {shopDetails ? <span className="mt-0.5 truncate text-[11px] text-muted-foreground" title={shopDetails}>{shopDetails}</span> : null}
                       </div>
-                      <span className={cn(
-                        "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
-                        isSelected
-                          ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
-                          : "border-black/20 bg-white dark:border-white/25 dark:bg-white/[0.04]"
-                      )}>
-                        {isSelected ? <Check size={11} strokeWidth={3.5} /> : null}
-                      </span>
+                      {isSelected ? <Check size={16} className="shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" /> : null}
                     </button>
                   );
                 })
@@ -5928,11 +5899,10 @@ function OrderShopEditModal({
             className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer"
           >
             {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-            保存修改
+            {isSaving ? "保存中…" : "保存修改"}
           </button>
         </div>
-      </div>
-    </div>,
-    document.body
+      </DialogContent>
+    </Dialog.Root>
   );
 }
