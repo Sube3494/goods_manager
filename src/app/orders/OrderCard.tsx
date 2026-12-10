@@ -2921,16 +2921,16 @@ export function ProductStripItem({
           </div>
           {originalOrderedName && !platformProduct ? <p className="truncate text-[10px] text-muted-foreground" title={originalOrderedName}>本单换货 · 原下单 {originalOrderedName}</p> : null}
           <div className={cn(
-            "mt-0.5 flex flex-wrap items-center font-medium text-muted-foreground",
-            compact ? "gap-x-1.5 gap-y-0.5 text-[10px]" : "gap-x-1.5 sm:gap-x-2.5 gap-y-0.5 text-[11px] sm:mt-1"
+            "mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium text-muted-foreground",
+            compact ? "text-[10px]" : "text-[11px] sm:mt-1"
           )}>
             {shouldShowItemSku ? (
-              <span className="min-w-0 max-w-full truncate rounded-md bg-black/[0.06] px-1.5 py-0.5 font-mono font-bold text-foreground dark:bg-white/10" title={row.sku}>{row.sku}</span>
+              <span className="h-6 min-w-0 max-w-full truncate rounded-full bg-black/[0.06] px-2 font-mono font-bold leading-6 text-foreground dark:bg-white/10" title={row.sku}>{row.sku}</span>
             ) : null}
-            <span className="shrink-0 rounded-md bg-black/[0.06] px-1.5 py-0.5 font-bold tabular-nums text-foreground dark:bg-white/10">x{row.quantity}</span>
+            <span className="h-6 shrink-0 rounded-full bg-black/[0.06] px-2 font-bold leading-6 tabular-nums text-foreground dark:bg-white/10">x{row.quantity}</span>
             {originalOrderedName && platformProduct ? <span className="shrink-0 text-sky-700 dark:text-sky-300">本单换货</span> : null}
             {onReplaceForOrder || platformProduct ? (
-              <div className="inline-flex shrink-0 items-center gap-1">
+              <div className="inline-flex shrink-0 items-center gap-x-1.5">
                 {onReplaceForOrder ? (
                   <button
                     type="button"
@@ -2951,7 +2951,7 @@ export function ProductStripItem({
                 <HoverCardTrigger asChild>
                   <button
                     type="button"
-                    className="shrink-0 cursor-help rounded-sm text-emerald-700 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 dark:text-emerald-400"
+                    className="h-6 shrink-0 cursor-help whitespace-nowrap rounded-full bg-emerald-500/10 px-2 leading-6 text-emerald-700 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 dark:text-emerald-400"
                     aria-label="查看当前库存"
                     aria-expanded={inventoryOpen}
                     onFocus={() => setInventoryOpen(true)}
