@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useId, useMemo, useRef } from "react";
 import Image from "next/image";
+import md5 from "blueimp-md5";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   X,
   ShoppingBag,
@@ -13,25 +14,17 @@ import {
   Shield,
   Store,
   TrendingUp,
-  TrendingDown,
   Calendar,
   Loader2,
-  Package,
   Layers,
   ArrowUpRight,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { format } from "date-fns";
 import { formatLocalDate } from "@/lib/dateUtils";
-import { cn, getPlatformMeta } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { BusinessOverviewPanel, BusinessTrendPanel, OrderScopeToggle } from "@/components/Dashboard/DataOverview";
+import { PlatformProfitOverview } from "@/components/Dashboard/DashboardProfitPanels";
+import { dashboardRangeDayCount } from "@/lib/dashboardDateRange";
 import { simplifyShopName } from "@/lib/shopIdentity";
 import { toCurrency, getPlatformBadgeMeta } from "@/app/orders/OrderCard";
 import { TodayOrdersView } from "@/app/orders/TodayOrdersView";
@@ -57,12 +50,11 @@ interface UserOrdersModalProps {
   canManageOrders?: boolean;
 }
 
-const money = (val: number | undefined | null) => {
-  const num = Number(val || 0);
-  return `¥${num.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-};
-
-const int = (val: number | undefined | null) => Number(val || 0).toLocaleString("zh-CN");
+const USER_ORDER_TABS = [
+  { value: "today-orders", label: "今日看板", icon: ShoppingBag },
+  { value: "all-orders", label: "全部订单", icon: Layers },
+  { value: "profit-trend", label: "利润曲线", icon: TrendingUp },
+] as const;
 
 const SHOP_PROFIT_PLATFORMS = ["美团", "京东", "淘宝", "抖店", "线下交易"] as const;
 
@@ -73,254 +65,6 @@ const SHOP_PROFIT_PLATFORM_ICONS: Record<(typeof SHOP_PROFIT_PLATFORMS)[number],
   抖店: "/platform/doudian.svg",
   线下交易: "/platform/wechat.svg",
 };
-
-const CustomizedDot = (props: any) => {
-  const { cx, cy, payload } = props;
-  if (!payload || payload.netProfit === undefined) return null;
-  const isPositive = payload.netProfit >= 0;
-  return (
-    <circle
-      cx={cx}
-      cy={cy}
-      r={3}
-      fill={isPositive ? "#22c55e" : "#ef4444"}
-      stroke="#ffffff"
-      strokeWidth={1.5}
-    />
-  );
-};
-
-const CustomizedActiveDot = (props: any) => {
-  const { cx, cy, payload } = props;
-  if (!payload || payload.netProfit === undefined) return null;
-  const isPositive = payload.netProfit >= 0;
-  return (
-    <circle
-      cx={cx}
-      cy={cy}
-      r={5}
-      fill={isPositive ? "#22c55e" : "#ef4444"}
-      stroke="#ffffff"
-      strokeWidth={2}
-    />
-  );
-};
-
-function ChartTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{
-    value?: number | string;
-    name?: string;
-    color?: string;
-    payload?: {
-      pureProfit?: number;
-      platformPureProfit?: Record<string, number>;
-      shopPureProfit?: Record<string, number>;
-      shopPlatformPureProfit?: Record<string, Record<string, number>>;
-      promotionExpense?: number;
-      brushExpense?: number;
-      operatingExpense?: number;
-      netProfit?: number;
-    };
-  }>;
-  label?: string;
-}) {
-  if (!active || !payload?.length) return null;
-
-  const dataPoint = payload[0]?.payload;
-  const platformProfits = dataPoint?.platformPureProfit || {};
-  const platformEntries = Object.entries(platformProfits)
-    .filter(([, val]) => val !== 0 || Object.keys(platformProfits).length <= 1)
-    .sort(([, a], [, b]) => (b as number) - (a as number));
-  const shopProfits = dataPoint?.shopPureProfit || {};
-  const shopPlatformProfits = dataPoint?.shopPlatformPureProfit || {};
-  const shopEntries = Object.entries(shopProfits)
-    .filter(([, val]) => val !== 0 || Object.keys(shopProfits).length <= 1)
-    .sort(([, a], [, b]) => (b as number) - (a as number));
-  const totalPureProfit = Number(dataPoint?.pureProfit ?? 0);
-  const promotionExpense = Number(dataPoint?.promotionExpense ?? 0);
-  const brushExpense = Number(dataPoint?.brushExpense ?? 0);
-  const operatingExpense = Number(dataPoint?.operatingExpense ?? 0);
-  const netProfit = Number(dataPoint?.netProfit ?? (totalPureProfit - promotionExpense - brushExpense - operatingExpense));
-
-  const expectedNetProfit = totalPureProfit - promotionExpense - brushExpense - operatingExpense;
-  const otherExpense = Number((expectedNetProfit - netProfit).toFixed(2));
-
-  return (
-    <div className="relative z-[9999] -translate-y-1/2 pointer-events-none min-w-[200px] max-w-[calc(100vw-32px)] max-h-[70vh] overflow-y-auto rounded-[22px] border border-black/8 bg-white p-3 shadow-[0_18px_50px_rgba(15,23,42,0.22)] dark:border-white/10 dark:bg-slate-900 font-normal sm:min-w-[210px] sm:p-3.5">
-      <div className="flex items-center justify-between gap-2 border-b border-black/5 dark:border-white/5 pb-2">
-        <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{label} 盈亏明细</span>
-        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">数据拆分</span>
-      </div>
-
-      <div className="mt-2.5 space-y-2">
-        {platformEntries.length > 0 ? (
-          platformEntries.map(([platform, amount]) => {
-            const meta = getPlatformMeta(platform);
-            return (
-              <div key={platform} className="flex items-center justify-between gap-4 text-xs font-normal">
-                <span className="text-slate-700 dark:text-slate-300 font-normal">
-                  {meta?.name || platform}订单纯利:
-                </span>
-                <span className={cn("font-normal tabular-nums", (amount as number) < 0 ? "text-rose-500" : "text-emerald-600 dark:text-emerald-400")}>
-                  {money(amount as number)}
-                </span>
-              </div>
-            );
-          })
-        ) : (
-          <div className="text-xs text-muted-foreground py-1 text-center font-normal">暂无订单纯利润明细</div>
-        )}
-
-        {shopEntries.length > 0 ? (
-          <div className="space-y-1.5 rounded-2xl bg-slate-100/70 p-2 dark:bg-white/5">
-            <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">店铺利润</div>
-            {shopEntries.map(([shop, amount]) => (
-              <div key={shop} className="rounded-xl bg-white/60 px-2 py-1.5 dark:bg-slate-950/30">
-                <div className="flex items-center justify-between gap-4 text-xs font-normal">
-                  <span className="max-w-[130px] truncate text-slate-700 dark:text-slate-300 font-normal">{shop}</span>
-                  <span className={cn("font-normal tabular-nums", (amount as number) < 0 ? "text-rose-500" : "text-emerald-600 dark:text-emerald-400")}>
-                    {money(amount as number)}
-                  </span>
-                </div>
-                <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-                  {["美团", "京东", "淘宝", "抖店", "线下交易"].map((platform) => {
-                    const platformAmount = shopPlatformProfits[shop]?.[platform] || 0;
-                    return (
-                      <span key={platform} className="flex items-center justify-between gap-1">
-                        <span>{platform}</span>
-                        <span className={cn("tabular-nums", platformAmount < 0 ? "text-rose-500" : "text-slate-600 dark:text-slate-300")}>
-                          {money(platformAmount)}
-                        </span>
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="flex items-center justify-between gap-4 text-xs border-t border-dashed border-black/10 dark:border-white/10 pt-2.5 mt-2 font-normal">
-          <span className="text-slate-600 dark:text-slate-400 font-normal">订单纯利润小计:</span>
-          <span className={cn("tabular-nums font-semibold", totalPureProfit < 0 ? "text-rose-500" : "text-emerald-600 dark:text-emerald-400")}>
-            {money(totalPureProfit)}
-          </span>
-        </div>
-
-        {promotionExpense > 0 && (
-          <div className="flex items-center justify-between gap-4 text-xs font-normal text-amber-600 dark:text-amber-400">
-            <span>扣除推广费:</span>
-            <span className="tabular-nums font-semibold">-{money(promotionExpense)}</span>
-          </div>
-        )}
-
-        {brushExpense > 0 && (
-          <div className="flex items-center justify-between gap-4 text-xs font-normal text-rose-500">
-            <span>扣除刷单支出:</span>
-            <span className="tabular-nums font-semibold">-{money(brushExpense)}</span>
-          </div>
-        )}
-
-        {operatingExpense > 0 && (
-          <div className="flex items-center justify-between gap-4 text-xs font-normal text-rose-500">
-            <span>扣除经营成本:</span>
-            <span className="tabular-nums font-semibold">-{money(operatingExpense)}</span>
-          </div>
-        )}
-
-        {otherExpense > 0.009 && (
-          <div className="flex items-center justify-between gap-4 text-xs font-normal text-rose-500">
-            <span>扣除其他支出:</span>
-            <span className="tabular-nums font-semibold">-{money(otherExpense)}</span>
-          </div>
-        )}
-
-        {otherExpense < -0.009 && (
-          <div className="flex items-center justify-between gap-4 text-xs font-normal text-emerald-600 dark:text-emerald-400">
-            <span>其他收益补贴:</span>
-            <span className="tabular-nums font-semibold">+{money(Math.abs(otherExpense))}</span>
-          </div>
-        )}
-
-        <div className="flex items-center justify-between gap-4 text-xs border-t border-solid border-black/10 dark:border-white/10 pt-2 mt-2 font-bold">
-          <span className="text-foreground">当日最终净利润:</span>
-          <span className={cn("text-sm tabular-nums font-extrabold", netProfit < 0 ? "text-rose-500" : "text-emerald-600 dark:text-emerald-400")}>
-            {money(netProfit)}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function OrderTooltip({
-  active,
-  payload,
-  label,
-  orderScope = "all",
-}: {
-  active?: boolean;
-  payload?: Array<{ payload?: { platformOrderCount?: Record<string, number>; orderCount?: number; trueOrderCount?: number; brushOrderCount?: number; otherOrderCount?: number } }>;
-  label?: string;
-  orderScope?: "all" | "true";
-}) {
-  if (!active || !payload?.length) return null;
-  const dataPoint = payload[0]?.payload;
-  const platformCounts = dataPoint?.platformOrderCount || {};
-  const entries = Object.entries(platformCounts)
-    .filter(([, v]) => (v as number) > 0)
-    .sort(([, a], [, b]) => (b as number) - (a as number));
-
-  const isTrueScope = orderScope === "true";
-  const total = isTrueScope
-    ? (dataPoint?.trueOrderCount ?? 0)
-    : (dataPoint?.orderCount ?? 0);
-
-  const brushCount = dataPoint?.brushOrderCount ?? 0;
-  const otherCount = dataPoint?.otherOrderCount ?? 0;
-
-  return (
-    <div className="relative z-[9999] -translate-y-1/2 pointer-events-none min-w-[180px] max-w-[calc(100vw-32px)] max-h-[70vh] overflow-y-auto rounded-[22px] border border-black/8 bg-white p-3.5 shadow-[0_18px_50px_rgba(15,23,42,0.16)] dark:border-white/10 dark:bg-slate-900 font-normal">
-      <div className="flex items-center justify-between gap-2 border-b border-black/5 dark:border-white/5 pb-2">
-        <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{label} 单量明细</span>
-        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400">
-          {isTrueScope ? "去除刷单" : "全部订单"}
-        </span>
-      </div>
-      <div className="mt-2.5 space-y-2">
-        {entries.length > 0 ? (
-          entries.map(([platform, count]) => (
-            <div key={platform} className="flex items-center justify-between gap-4 text-xs font-normal">
-              <span className="text-slate-700 dark:text-slate-300 font-normal">{platform}:</span>
-              <span className="font-normal tabular-nums text-sky-600 dark:text-sky-400">{count as number} 单</span>
-            </div>
-          ))
-        ) : (
-          <div className="text-xs text-muted-foreground py-1 text-center font-normal">暂无真单数据</div>
-        )}
-        <div className="flex items-center justify-between gap-4 text-xs border-t border-dashed border-black/10 dark:border-white/10 pt-2.5 mt-2 font-normal">
-          <span className="text-slate-600 dark:text-slate-400 font-normal">
-            {isTrueScope ? "真单总量:" : "订单总量:"}
-          </span>
-          <span className="font-bold tabular-nums text-sky-600 dark:text-sky-400">
-            {total} 单
-          </span>
-        </div>
-        {!isTrueScope && (brushCount > 0 || otherCount > 0) && (
-          <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
-            <span>含刷单 {brushCount} 单</span>
-            {otherCount > 0 && <span>取消 {otherCount} 单</span>}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 function UserProfitTrendView({
   userId,
@@ -343,7 +87,7 @@ function UserProfitTrendView({
   const [statsData, setStatsData] = useState<StatsData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchStats = useCallback(async () => {
+  const fetchStats = useCallback(async (signal: AbortSignal) => {
     if (!userId) return;
     setIsLoading(true);
     try {
@@ -356,43 +100,42 @@ function UserProfitTrendView({
         if (endDate) query.set("endDate", endDate);
       }
       if (selectedShopName) query.set("shopName", selectedShopName);
+      if (selectedPlatform !== "all") query.set("platform", selectedPlatform);
 
-      const res = await fetch(`/api/stats?${query.toString()}`, { cache: "no-store" });
+      const res = await fetch(`/api/stats?${query.toString()}`, { cache: "no-store", signal });
       if (res.ok) {
         const data = await res.json();
-        setStatsData(data);
+        if (!signal.aborted) setStatsData(data);
       }
     } catch (err) {
-      console.error("Failed to load user profit trend:", err);
+      if (!signal.aborted) console.error("Failed to load user profit trend:", err);
     } finally {
-      setIsLoading(false);
+      if (!signal.aborted) setIsLoading(false);
     }
-  }, [userId, startDate, endDate, selectedShopName]);
+  }, [userId, startDate, endDate, selectedShopName, selectedPlatform]);
 
   useEffect(() => {
-    void fetchStats();
-  }, [fetchStats]);
-
-  useEffect(() => {
-    if (refreshTrigger > 0) {
-      void fetchStats();
-    }
+    const controller = new AbortController();
+    void fetchStats(controller.signal);
+    return () => controller.abort();
   }, [refreshTrigger, fetchStats]);
 
-  const businessTrend = statsData?.businessTrend || [];
-  const platformBusinessTrend = statsData?.platformBusinessTrend || {};
-  const profitTrend = selectedPlatform === "all" ? businessTrend : (platformBusinessTrend[selectedPlatform] || []);
-  const orderTrend = selectedPlatform === "all" ? businessTrend : (platformBusinessTrend[selectedPlatform] || []);
-
-  const profitGradientOffset = useMemo(() => {
-    if (!profitTrend || profitTrend.length === 0) return 0;
-    const values = profitTrend.map((i) => Number(i.netProfit || 0));
-    const dataMax = Math.max(...values, 0);
-    const dataMin = Math.min(...values, 0);
-    if (dataMax <= 0) return 0;
-    if (dataMin >= 0) return 1;
-    return dataMax / (dataMax - dataMin);
-  }, [profitTrend]);
+  const businessTrend = selectedPlatform === "all"
+    ? statsData?.businessTrend || []
+    : statsData?.platformBusinessTrend?.[selectedPlatform] || [];
+  const platformBrushByDate = useMemo(() => {
+    const byDate = new Map<string, Record<string, number>>();
+    for (const [platform, points] of Object.entries(statsData?.platformBusinessTrend || {})) {
+      if (selectedPlatform !== "all" && platform !== selectedPlatform) continue;
+      for (const { date, brushOrderCount } of points) {
+        if (!date || !brushOrderCount) continue;
+        const breakdown = byDate.get(date) || {};
+        breakdown[platform] = (breakdown[platform] || 0) + brushOrderCount;
+        byDate.set(date, breakdown);
+      }
+    }
+    return byDate;
+  }, [selectedPlatform, statsData?.platformBusinessTrend]);
 
   const platformOptions = [
     { value: "all", label: "全部平台" },
@@ -408,52 +151,50 @@ function UserProfitTrendView({
     ...localShops.map((s) => ({ value: s.name, label: s.name })),
   ], [localShops]);
 
-  const totalNetProfit = Number(statsData?.netProfit || 0);
-  const totalUserPaid = Number(statsData?.userPaid || 0);
-  const totalTrueOrders = Number(statsData?.platformMatrix?.trueOrderTotal || 0);
-  const totalOrders = Number(statsData?.platformMatrix?.grandTotal || 0);
-  const totalBrushOrders = Number(statsData?.platformMatrix?.brushOrderTotal || 0);
+  const rangeDays = dashboardRangeDayCount(
+    { rangePreset: !startDate && !endDate ? "all" : "custom", startDate, endDate },
+    statsData?.rangeDays,
+    isLoading,
+  );
 
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* 顶部控制栏与筛选器：店铺、平台、以及与订单页面完全一致的 DateRangePicker 组件 */}
-      <div className="rounded-2xl border border-black/8 bg-white/70 p-2 sm:p-2.5 shadow-xs backdrop-blur-sm dark:border-white/10 dark:bg-white/4">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
-          {/* 店铺与平台筛选 */}
-          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 sm:flex sm:items-center shrink-0 flex-1">
-            <CustomSelect
-              value={selectedShopName}
-              onChange={setSelectedShopName}
-              options={shopSelectOptions}
-              className="h-8.5 sm:h-9 w-full sm:w-[130px]"
-              triggerClassName="h-full rounded-xl text-xs sm:text-sm border border-black/8 bg-white px-2 sm:px-3 text-center justify-center dark:border-white/10 dark:bg-white/5 font-medium whitespace-nowrap"
-            />
+      <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+        {/* 店铺与平台筛选 */}
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 sm:flex sm:items-center shrink-0 flex-1">
+          <CustomSelect
+            value={selectedShopName}
+            onChange={setSelectedShopName}
+            options={shopSelectOptions}
+            className="h-8.5 sm:h-9 w-full sm:w-[130px]"
+            triggerClassName="h-full rounded-full text-xs sm:text-sm border border-black/8 bg-white px-2 sm:px-3 text-center justify-center dark:border-white/10 dark:bg-white/5 font-medium whitespace-nowrap"
+          />
 
-            <CustomSelect
-              value={selectedPlatform}
-              onChange={setSelectedPlatform}
-              options={platformOptions}
-              className="h-8.5 sm:h-9 w-full sm:w-[110px]"
-              triggerClassName="h-full rounded-xl text-xs sm:text-sm border border-black/8 bg-white px-2 sm:px-3 text-center justify-center dark:border-white/10 dark:bg-white/5 font-medium whitespace-nowrap"
-            />
-          </div>
-
-          {/* 统一日期范围选择组件：预设与日历选区一体化 */}
-          <div className="w-full sm:w-auto shrink-0">
-            <DateRangePicker
-              startDate={startDate}
-              endDate={endDate}
-              onChange={({ startDate: nextStart, endDate: nextEnd }) => {
-                setStartDate(nextStart);
-                setEndDate(nextEnd);
-              }}
-              hasAllPreset={true}
-              placeholder="选择日期范围"
-              className="h-8.5 sm:h-9 w-full sm:w-auto"
-              triggerClassName="h-full rounded-xl text-xs sm:text-sm border border-black/8 bg-white px-2.5 sm:px-3 text-center justify-center dark:border-white/10 dark:bg-white/5 font-medium whitespace-nowrap shadow-none"
-            />
-          </div>
+          <CustomSelect
+            value={selectedPlatform}
+            onChange={setSelectedPlatform}
+            options={platformOptions}
+            className="h-8.5 sm:h-9 w-full sm:w-[110px]"
+            triggerClassName="h-full rounded-full text-xs sm:text-sm border border-black/8 bg-white px-2 sm:px-3 text-center justify-center dark:border-white/10 dark:bg-white/5 font-medium whitespace-nowrap"
+          />
         </div>
+
+        {/* 统一日期范围选择组件：预设与日历选区一体化 */}
+        <div className="w-full sm:w-auto shrink-0">
+          <DateRangePicker
+            startDate={startDate}
+            endDate={endDate}
+            onChange={({ startDate: nextStart, endDate: nextEnd }) => {
+              setStartDate(nextStart);
+              setEndDate(nextEnd);
+            }}
+            hasAllPreset={true}
+            placeholder="选择日期范围"
+            className="h-8.5 sm:h-9 w-full sm:w-auto"
+            triggerClassName="h-full rounded-full text-xs sm:text-sm border border-black/8 bg-white px-2.5 sm:px-3 text-center justify-center dark:border-white/10 dark:bg-white/5 font-medium whitespace-nowrap shadow-none"
+          />
+          </div>
       </div>
 
       {isLoading && !statsData ? (
@@ -463,202 +204,32 @@ function UserProfitTrendView({
         </div>
       ) : (
         <>
-          {/* 四项核心统计指标 */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-            <div className="rounded-2xl border border-black/8 bg-white/76 p-3.5 shadow-xs dark:border-white/10 dark:bg-white/5">
-              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                <span>区间纯利润</span>
-                <TrendingUp size={13} className={totalNetProfit >= 0 ? "text-emerald-500" : "text-rose-500"} />
-              </div>
-              <div className={cn(
-                "mt-1.5 text-xl sm:text-2xl font-black tabular-nums tracking-tight",
-                totalNetProfit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
-              )}>
-                {money(totalNetProfit)}
-              </div>
-              <div className="mt-1 text-[10px] sm:text-[11px] text-muted-foreground truncate">
-                {totalNetProfit >= 0 ? "麦芽田订单净收益为正" : "麦芽田订单净利润承压"}
-              </div>
-            </div>
+          <BusinessOverviewPanel
+            data={statsData}
+            rangeDays={rangeDays}
+            shopName={selectedShopName}
+            platform={selectedPlatform === "all" ? null : selectedPlatform}
+          />
 
-            <div className="rounded-2xl border border-black/8 bg-white/76 p-3.5 shadow-xs dark:border-white/10 dark:bg-white/5">
-              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                <span>实收营业额</span>
-                <span className="text-[10px] font-semibold text-sky-600 dark:text-sky-400">去刷单</span>
-              </div>
-              <div className="mt-1.5 text-xl sm:text-2xl font-black tabular-nums tracking-tight text-foreground">
-                {money(totalUserPaid)}
-              </div>
-              <div className="mt-1 text-[10px] sm:text-[11px] text-muted-foreground truncate">
-                真实到手收入汇总
-              </div>
-            </div>
+          <PlatformProfitOverview data={statsData} />
 
-            <div className="rounded-2xl border border-black/8 bg-white/76 p-3.5 shadow-xs dark:border-white/10 dark:bg-white/5">
-              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                <span>真单总量</span>
-                <Package size={13} className="text-sky-500" />
-              </div>
-              <div className="mt-1.5 text-xl sm:text-2xl font-black tabular-nums tracking-tight text-foreground">
-                {int(totalTrueOrders)} <span className="text-xs font-normal text-muted-foreground">单</span>
-              </div>
-              <div className="mt-1 text-[10px] sm:text-[11px] text-muted-foreground truncate">
-                总订单 {totalOrders} 单 {totalBrushOrders > 0 ? `(刷单 ${totalBrushOrders})` : ""}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-black/8 bg-white/76 p-3.5 shadow-xs dark:border-white/10 dark:bg-white/5">
-              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                <span>配送与支出</span>
-                <Layers size={13} className="text-amber-500" />
-              </div>
-              <div className="mt-1.5 text-xl sm:text-2xl font-black tabular-nums tracking-tight text-foreground">
-                {money(Number(statsData?.deliveryExpense || 0))}
-              </div>
-              <div className="mt-1 text-[10px] sm:text-[11px] text-muted-foreground truncate">
-                平台佣金 {money(Number(statsData?.platformCommission || 0))}
-              </div>
-            </div>
-          </div>
-
-          {/* 主图表 1：每日净利润走势（AreaChart 渐变曲线） */}
-          <div className="relative z-20 rounded-[22px] border border-black/8 bg-white/76 p-4 shadow-xs backdrop-blur-sm dark:border-white/10 dark:bg-white/4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-black/6 pb-3 dark:border-white/8">
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-1.5">
-                  <TrendingUp size={16} className="text-emerald-500" />
-                  <span>每日净利润走势曲线</span>
-                </h3>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  反映各日期真实纯收益（已扣除抽点、配送费、商品成本及支出）
-                </p>
-              </div>
-
-              <CustomSelect
-                value={selectedPlatform}
-                onChange={setSelectedPlatform}
-                options={platformOptions}
-                className="h-8 min-w-[110px]"
-                triggerClassName="h-full rounded-xl text-xs border border-black/8 bg-white px-2.5 dark:border-white/10 dark:bg-white/5"
-              />
-            </div>
-
-            <div className="h-[250px] sm:h-[280px] w-full [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:!z-[9999] [&_.recharts-tooltip-wrapper]:!pointer-events-none [&_*:focus]:outline-none [&_*:focus-visible]:outline-none [&_svg]:outline-none">
-              {profitTrend.length === 0 ? (
-                <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                  所选区间暂无利润数据
+          <BusinessTrendPanel
+            trend={businessTrend}
+            orderScope={orderScope}
+            platformBrushByDate={platformBrushByDate}
+            loading={isLoading}
+            header={(
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-base font-black tracking-tight text-foreground sm:text-lg">盈亏与单量趋势</h3>
+                  <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1 sm:text-sm">
+                    {orderScope === "true" ? "每日净利润与真单量对比" : "每日净利润与订单量对比"}
+                  </p>
                 </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart accessibilityLayer={false} data={profitTrend} margin={{ top: 12, right: 10, left: 0, bottom: 0 }} style={{ outline: "none" }}>
-                    <defs>
-                      <linearGradient id="userModalProfitStroke" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset={profitGradientOffset} stopColor="#22c55e" stopOpacity={1} />
-                        <stop offset={profitGradientOffset} stopColor="#ef4444" stopOpacity={1} />
-                      </linearGradient>
-                      <linearGradient id="userModalProfitFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#22c55e" stopOpacity={0.25} />
-                        <stop offset={profitGradientOffset} stopColor="#22c55e" stopOpacity={0.03} />
-                        <stop offset={profitGradientOffset} stopColor="#ef4444" stopOpacity={0.03} />
-                        <stop offset="100%" stopColor="#ef4444" stopOpacity={0.25} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
-                    <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
-                    <YAxis tickLine={false} axisLine={false} fontSize={11} width={45} tickFormatter={(val) => `¥${val}`} />
-                    <Tooltip
-                      isAnimationActive={false}
-                      allowEscapeViewBox={{ x: false, y: true }}
-                      wrapperStyle={{ zIndex: 9999, outline: "none", pointerEvents: "none" }}
-                      content={<ChartTooltip />}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="netProfit"
-                      name="净利润"
-                      stroke="url(#userModalProfitStroke)"
-                      fill="url(#userModalProfitFill)"
-                      strokeWidth={profitTrend.length > 31 ? 1.75 : 2.5}
-                      baseValue={0}
-                      dot={profitTrend.length > 31 ? false : <CustomizedDot />}
-                      activeDot={<CustomizedActiveDot />}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-          </div>
-
-          {/* 主图表 2：每日订单波动走势 */}
-          <div className="relative z-10 rounded-[22px] border border-black/8 bg-white/76 p-4 shadow-xs backdrop-blur-sm dark:border-white/10 dark:bg-white/4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-black/6 pb-3 dark:border-white/8">
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-1.5">
-                  <Package size={16} className="text-sky-500" />
-                  <span>每日订单波动走势</span>
-                </h3>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  按日期查看麦芽田订单单量起伏与平台分布
-                </p>
+                <OrderScopeToggle value={orderScope} onChange={setOrderScope} />
               </div>
-
-              <div className="flex items-center gap-2">
-                <CustomSelect
-                  value={orderScope}
-                  onChange={(val) => setOrderScope(val as "all" | "true")}
-                  options={[
-                    { value: "all", label: "全部订单" },
-                    { value: "true", label: "去除刷单" },
-                  ]}
-                  className="h-8 min-w-[95px]"
-                  triggerClassName="h-full rounded-xl text-xs border border-black/8 bg-white px-2.5 dark:border-white/10 dark:bg-white/5"
-                />
-                <CustomSelect
-                  value={selectedPlatform}
-                  onChange={setSelectedPlatform}
-                  options={platformOptions}
-                  className="h-8 min-w-[100px]"
-                  triggerClassName="h-full rounded-xl text-xs border border-black/8 bg-white px-2.5 dark:border-white/10 dark:bg-white/5"
-                />
-              </div>
-            </div>
-
-            <div className="h-[220px] sm:h-[250px] w-full [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:!z-[9999] [&_.recharts-tooltip-wrapper]:!pointer-events-none [&_*:focus]:outline-none [&_*:focus-visible]:outline-none [&_svg]:outline-none">
-              {orderTrend.length === 0 ? (
-                <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                  所选区间暂无订单波动数据
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart accessibilityLayer={false} data={orderTrend} margin={{ top: 12, right: 10, left: 0, bottom: 0 }} style={{ outline: "none" }}>
-                    <defs>
-                      <linearGradient id="userModalOrderFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#0ea5e9" stopOpacity={0.3} />
-                        <stop offset="100%" stopColor="#0ea5e9" stopOpacity={0.02} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" />
-                    <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
-                    <YAxis tickLine={false} axisLine={false} fontSize={11} width={35} />
-                    <Tooltip
-                      isAnimationActive={false}
-                      allowEscapeViewBox={{ x: false, y: true }}
-                      wrapperStyle={{ zIndex: 9999, outline: "none", pointerEvents: "none" }}
-                      content={<OrderTooltip orderScope={orderScope} />}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey={orderScope === "true" ? "trueOrderCount" : "orderCount"}
-                      name="单量"
-                      stroke="#0ea5e9"
-                      fill="url(#userModalOrderFill)"
-                      strokeWidth={2}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-          </div>
+            )}
+          />
         </>
       )}
     </div>
@@ -676,6 +247,9 @@ export function UserOrdersModal({
   canManageOrders = false,
 }: UserOrdersModalProps) {
   const { showToast } = useToast();
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState<string>();
+  const normalizedEmail = userEmail?.trim().toLowerCase();
+  const avatarSrc = normalizedEmail ? `https://cravatar.cn/avatar/${md5(normalizedEmail)}?d=404&s=88` : undefined;
   const [backfillTarget, setBackfillTarget] = useState<AutoPickOrder | null>(null);
   type OpenMatchEditor = ComponentProps<typeof TodayOrdersView>["onOpenMatchEditor"];
   const [matchTarget, setMatchTarget] = useState<Parameters<OpenMatchEditor> | null>(null);
@@ -743,6 +317,8 @@ export function UserOrdersModal({
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [isSpinning, setIsSpinning] = useState(false);
   const [activeTab, setActiveTab] = useState<"today-orders" | "all-orders" | "profit-trend">("today-orders");
+  const activeTabPillId = useId();
+  const reduceMotion = useReducedMotion();
   const [allOrdersMounted, setAllOrdersMounted] = useState(false);
 
   const todayDate = useMemo(() => format(new Date(), "yyyy-MM-dd"), []);
@@ -995,7 +571,7 @@ export function UserOrdersModal({
               {/* 顶部第一行：用户信息与移动端操作按钮 */}
               <div className="flex items-center justify-between gap-3 min-w-0 w-full sm:w-auto">
                 <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div className="h-8 w-8 sm:h-11 sm:w-11 rounded-xl sm:rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <div className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-primary sm:size-11">
                     {activeTab === "profit-trend" ? (
                       <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5" />
                     ) : activeTab === "all-orders" ? (
@@ -1003,6 +579,17 @@ export function UserOrdersModal({
                     ) : (
                       <ShoppingBag className="h-4 w-4 sm:h-5 sm:w-5" />
                     )}
+                    {avatarSrc && failedAvatarSrc !== avatarSrc ? (
+                      <Image
+                        src={avatarSrc}
+                        alt=""
+                        fill
+                        unoptimized
+                        sizes="(min-width: 640px) 44px, 32px"
+                        className="bg-muted object-cover"
+                        onError={() => setFailedAvatarSrc(avatarSrc)}
+                      />
+                    ) : null}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -1018,12 +605,12 @@ export function UserOrdersModal({
                         </span>
                       </h2>
                       {roleName && (
-                        <span className="inline-flex items-center gap-0.5 sm:gap-1 rounded-md border border-primary/15 bg-primary/5 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-primary shrink-0">
+                        <span className="inline-flex items-center gap-0.5 sm:gap-1 rounded-full border border-primary/15 bg-primary/5 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-primary shrink-0">
                           <Shield size={9} />
                           {roleName}
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
                         麦芽田已接入
                       </span>
                     </div>
@@ -1037,14 +624,14 @@ export function UserOrdersModal({
                 <div className="flex items-center gap-1.5 sm:hidden shrink-0">
                   <button
                     onClick={handleHeaderRefresh}
-                    className="h-8 w-8 rounded-xl border border-border/70 text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors flex items-center justify-center active:scale-95"
+                    className="h-8 w-8 rounded-full border border-border/70 text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors flex items-center justify-center active:scale-95"
                     title="刷新数据"
                   >
                     <RotateCcw size={14} className={cn(isSpinning && "animate-spin text-primary")} />
                   </button>
                   <button
                     onClick={onClose}
-                    className="h-8 w-8 rounded-xl bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors flex items-center justify-center active:scale-95"
+                    className="h-8 w-8 rounded-full bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors flex items-center justify-center active:scale-95"
                     title="关闭"
                   >
                     <X size={16} />
@@ -1055,55 +642,40 @@ export function UserOrdersModal({
               {/* 核心 Tab 切换与桌面端操作按钮组 */}
               <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 justify-between sm:justify-end">
                 {/* 视图 Tab 切换：移动端全宽等分三列，桌面端行内胶囊 */}
-                <div className="grid grid-cols-3 w-full sm:w-auto sm:flex sm:items-center rounded-xl border border-black/8 bg-black/3 p-1 dark:border-white/10 dark:bg-white/4 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("today-orders")}
-                    className={cn(
-                      "flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-3 py-1.5 text-xs transition-all active:scale-95",
-                      activeTab === "today-orders"
-                        ? "bg-foreground text-background dark:bg-white dark:text-black font-semibold shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <ShoppingBag size={13} className="shrink-0" />
-                    <span className="truncate">今日看板</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("all-orders")}
-                    className={cn(
-                      "flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-3 py-1.5 text-xs transition-all active:scale-95",
-                      activeTab === "all-orders"
-                        ? "bg-foreground text-background dark:bg-white dark:text-black font-semibold shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <Layers size={13} className="shrink-0" />
-                    <span className="truncate">全部订单</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("profit-trend")}
-                    className={cn(
-                      "flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-3 py-1.5 text-xs transition-all active:scale-95",
-                      activeTab === "profit-trend"
-                        ? "bg-foreground text-background dark:bg-white dark:text-black font-semibold shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <TrendingUp size={13} className="shrink-0" />
-                    <span className="truncate">利润曲线</span>
-                  </button>
+                <div className="grid grid-cols-3 w-full sm:w-auto sm:flex sm:items-center rounded-full border border-black/8 bg-black/3 p-1 dark:border-white/10 dark:bg-white/4 gap-1">
+                  {USER_ORDER_TABS.map(({ value, label, icon: Icon }) => {
+                    const active = activeTab === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setActiveTab(value)}
+                        aria-pressed={active}
+                        className={cn(
+                          "relative isolate flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring sm:gap-1.5 sm:px-3",
+                          active ? "text-background dark:text-black" : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {active ? (
+                          <motion.span
+                            aria-hidden="true"
+                            layoutId={reduceMotion ? undefined : activeTabPillId}
+                            transition={{ layout: { type: "spring", stiffness: 500, damping: 40 } }}
+                            className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-foreground shadow-xs dark:bg-white"
+                          />
+                        ) : null}
+                        <Icon size={13} className="shrink-0" aria-hidden="true" />
+                        <span className="truncate">{label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* 桌面端独立操作按钮（刷新 + 全屏 + 关闭） */}
                 <div className="hidden sm:flex items-center gap-2 shrink-0">
                   <button
                     onClick={handleHeaderRefresh}
-                    className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl border border-border/70 text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors flex items-center justify-center active:scale-95"
+                    className="h-8 w-8 sm:h-9 sm:w-9 rounded-full border border-border/70 text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors flex items-center justify-center active:scale-95"
                     title="刷新数据"
                   >
                     <RotateCcw size={14} className={cn(isSpinning && "animate-spin text-primary")} />
@@ -1111,7 +683,7 @@ export function UserOrdersModal({
 
                   <button
                     onClick={() => setIsFullscreen((prev) => !prev)}
-                    className="h-9 w-9 rounded-xl border border-border/70 text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors flex items-center justify-center active:scale-95"
+                    className="h-9 w-9 rounded-full border border-border/70 text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors flex items-center justify-center active:scale-95"
                     title={isFullscreen ? "退出全屏" : "全屏查看"}
                   >
                     {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
@@ -1119,7 +691,7 @@ export function UserOrdersModal({
 
                   <button
                     onClick={onClose}
-                    className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors flex items-center justify-center active:scale-95"
+                    className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors flex items-center justify-center active:scale-95"
                     title="关闭"
                   >
                     <X size={16} />

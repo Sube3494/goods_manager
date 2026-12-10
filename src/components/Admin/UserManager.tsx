@@ -4,10 +4,12 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import md5 from "blueimp-md5";
+import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   Ban,
   Check,
+  ChevronDown,
   Crown,
   Eye,
   EyeOff,
@@ -892,6 +894,7 @@ function LibraryAuthModal({
 }
 
 export function UserManager() {
+  const reducedMotion = useReducedMotion();
   const { showToast } = useToast();
   const { user } = useUser();
   const sessionUser = user as SessionUser | null;
@@ -915,6 +918,7 @@ export function UserManager() {
   const [roles, setRoles] = useState<RoleProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [expandedMemberActions, setExpandedMemberActions] = useState<Record<string, boolean>>({});
   const [selectedEmails, setSelectedEmails] = useState<string[]>([]);
   const [activeSection, setActiveSection] = useState<"members" | "leaderboard">("members");
   const showLeaderboard = canViewLeaderboard && activeSection === "leaderboard";
@@ -2029,6 +2033,7 @@ export function UserManager() {
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               {/* 状态分段胶囊（移动端 4 列等分绝不溢出） */}
+              <LayoutGroup>
               <div className="grid h-10 w-full grid-cols-4 items-center gap-0.5 rounded-full border border-black/10 bg-black/[0.03] p-[3px] dark:border-white/12 dark:bg-white/[0.04] sm:inline-flex sm:w-auto">
                 {statusTabs.map((tab) => {
                   const active = statusFilter === tab.id;
@@ -2036,14 +2041,23 @@ export function UserManager() {
                     <button
                       key={tab.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => setStatusFilter(tab.id)}
                       className={cn(
-                        "inline-flex h-full cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[11.5px] font-bold leading-none transition-colors sm:shrink-0 sm:gap-1.5 sm:px-3 sm:text-xs",
+                        "relative isolate inline-flex h-full cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[11.5px] font-bold leading-none transition-colors sm:shrink-0 sm:gap-1.5 sm:px-3 sm:text-xs",
                         active
-                          ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black"
+                          ? "text-background dark:text-black"
                           : "text-muted-foreground hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06] dark:hover:text-white"
                       )}
                     >
+                      {active ? (
+                        <motion.span
+                          layoutId="member-status-indicator"
+                          aria-hidden="true"
+                          className="absolute inset-0 -z-10 rounded-full bg-foreground shadow-xs dark:bg-white"
+                          transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }}
+                        />
+                      ) : null}
                       <span>{tab.label}</span>
                       <span
                         className={cn(
@@ -2059,6 +2073,7 @@ export function UserManager() {
                   );
                 })}
               </div>
+              </LayoutGroup>
 
               {/* 角色下拉筛选 */}
               {roleFilterOptions.length > 2 ? (
@@ -2398,6 +2413,7 @@ export function UserManager() {
                 const isSelected = selectedEmails.includes(entry.email);
                 const isOnline = Boolean(entry.user?.deviceSessions?.length);
                 const roleName = resolveRoleName(entry);
+                const actionsExpanded = Boolean(expandedMemberActions[entry.id]);
 
                 return (
                   <div
@@ -2493,8 +2509,17 @@ export function UserManager() {
                       </div>
                     ) : null}
 
-                    {/* 底部克制统一操作栏 */}
-                    <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                    {/* 移动端操作默认折叠，按成员单独展开 */}
+                    <button
+                      type="button"
+                      onClick={() => setExpandedMemberActions((expanded) => ({ ...expanded, [entry.id]: !expanded[entry.id] }))}
+                      aria-expanded={actionsExpanded}
+                      className="mt-2.5 flex h-8.5 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-black/8 bg-black/[0.02] text-xs font-bold text-muted-foreground transition-colors hover:bg-black/[0.05] dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.07]"
+                    >
+                      <span>{actionsExpanded ? "收起操作" : "操作"}</span>
+                      <ChevronDown size={14} className={cn("transition-transform", actionsExpanded && "rotate-180")} />
+                    </button>
+                    {actionsExpanded ? <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                       {renderDataVisibilityToggle(entry)}
 
                       {canManageWhitelist ? (
@@ -2598,7 +2623,7 @@ export function UserManager() {
                           <span>{isRegistered ? "移除成员" : "撤销邀请"}</span>
                         </button>
                       ) : null}
-                    </div>
+                    </div> : null}
                   </div>
                 );
               })
