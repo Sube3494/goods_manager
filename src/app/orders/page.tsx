@@ -3689,21 +3689,21 @@ export default function OrdersPage() {
                   </div>
                 </div>
                 {activeSummary.platformProfit && Object.entries(activeSummary.platformProfit).some(([, info]) => info.amount !== 0) ? (
-                  <div className="mt-auto grid grid-cols-2 gap-1.5 border-t border-black/[0.06] pt-3 dark:border-white/[0.07]">
+                  <div className="flex w-full flex-wrap items-start gap-1.5 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.07]">
                     {Object.entries(activeSummary.platformProfit)
                       .sort((a, b) => b[1].amount - a[1].amount)
                       .map(([platform, info]) => {
                       if (info.amount === 0) return null;
                       const meta = getPlatformBadgeMeta(platform);
                       return (
-                        <div key={platform} className="flex min-w-0 items-center justify-between rounded-xl border border-black/[0.04] bg-black/[0.02] px-2.5 py-1.5 text-[11px] text-foreground/85 dark:border-white/[0.05] dark:bg-white/[0.03]">
-                          <span className="flex min-w-0 shrink items-center gap-1.5">
+                        <div key={platform} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-black/[0.04] bg-black/[0.02] px-2 py-1.5 text-[11px] text-foreground/85 dark:border-white/[0.05] dark:bg-white/[0.03]">
+                          <span className="inline-flex min-w-0 items-center gap-1">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 shrink-0 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                             <span className="truncate font-medium">{platform}</span>
                           </span>
                           <span className={cn(
-                            "ml-1 shrink-0 font-mono font-bold tabular-nums",
+                            "shrink-0 font-mono font-bold tabular-nums",
                             info.amount < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
                           )}>
                             {toCurrency(info.amount)}
