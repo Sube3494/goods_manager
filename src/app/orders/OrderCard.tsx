@@ -911,6 +911,7 @@ export function getOrderItemDisplay(item: AutoPickOrderItem, platform?: string |
     shopProductId: matchedProduct?.shopProductId,
     shopName: matchedProduct?.shopName,
     sku: matchedProduct?.sku || (isManualDeliveryPlaceholder && !realResolvedName ? "不加则只记配送费" : item.productNo) || "-",
+    shopProductSku: matchedProduct?.sku,
     image: matchedProduct?.image || platformThumbnail || item.thumb || rawThumbCandidate,
     quantity: Math.max(1, Number((matchedProduct as any)?.quantity || item.quantity || 1) || 1),
     costPrice: matchedProduct?.costPrice ?? null,
@@ -928,6 +929,10 @@ export function getExpandedOrderItemDisplays(item: AutoPickOrderItem, platform?:
   const matchedProduct = item.matchedProduct;
   const sourceId = readDisplaySourceId(item, platform, channelTag);
   const platformThumbnail = isMeituanOrder(platform, channelTag) ? item.thumb : null;
+  const isPlatformOrder = isMeituanOrder(platform, channelTag)
+    || isJdOrder(platform)
+    || isTaobaoOrder(platform)
+    || isDoudianOrder(platform);
 
   if (Array.isArray(item.displayItems) && item.displayItems.length > 0) {
     const displayItems = item.displayItems;
@@ -940,7 +945,8 @@ export function getExpandedOrderItemDisplays(item: AutoPickOrderItem, platform?:
       productId: displayItem.productId,
       shopProductId: displayItem.shopProductId,
       shopName: displayItem.shopName,
-      sku: displayItem.sku || matchedProduct?.sku || item.productNo || "-",
+      sku: displayItem.sku || matchedProduct?.sku || (isPlatformOrder ? "-" : item.productNo) || "-",
+      shopProductSku: displayItem.shopProductSku,
       image: isCompositeOrMulti
         ? (displayItem.image || null)
         : (displayItem.image || (index === 0 ? platformThumbnail : null) || null),
@@ -2732,19 +2738,21 @@ function MatchedProductDetails({ products = [], ignored = false }: { products?: 
           <div className="min-w-0 flex-1">
             <p className="wrap-break-word text-xs font-medium leading-5">
               {product.name}&nbsp;
-              {product.sku && !/^[-—]+$/.test(product.sku.trim()) ? (
-                <span className="whitespace-nowrap text-[11px] font-normal text-muted-foreground"> · 货号 <span className="font-mono">{product.sku}</span></span>
+              <span aria-label={`数量 ${product.quantity}`} className="whitespace-nowrap rounded-md bg-slate-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-slate-700 dark:text-slate-300">×{product.quantity}</span>
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              {product.sku.trim() && !/^[-—]+$/.test(product.sku.trim()) ? (
+                <span className="max-w-full wrap-anywhere rounded-md bg-sky-500/10 px-1.5 py-0.5 font-mono text-[11px] font-medium leading-4 text-sky-700 dark:bg-sky-400/12 dark:text-sky-300">{product.sku}</span>
               ) : null}
-              <span aria-label={`数量 ${product.quantity}`} className="ml-1 whitespace-nowrap rounded-md bg-slate-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-slate-700 dark:text-slate-300">×{product.quantity}</span>
               {typeof product.costPrice === "number" && Number.isFinite(product.costPrice) && product.costPrice >= 0 ? (
-                <span className="ml-1 whitespace-nowrap rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-emerald-700 dark:text-emerald-400">
+                <span className="whitespace-nowrap rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-emerald-700 dark:text-emerald-400">
                   {product.costSource === "outbound" ? "出库成本" : "成本"} ¥{product.costPrice.toFixed(2)}
                 </span>
               ) : null}
               {typeof product.stock === "number" && Number.isFinite(product.stock) ? (
-                <span className="ml-1 whitespace-nowrap rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-sky-700 dark:text-sky-300">库存 {product.stock}</span>
+                <span className="whitespace-nowrap rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-sky-700 dark:text-sky-300">库存 {product.stock}</span>
               ) : null}
-            </p>
+            </div>
           </div>
           {product.onPurchase ? (
             <button
@@ -2820,7 +2828,7 @@ function MatchedProductDetails({ products = [], ignored = false }: { products?: 
           onPointerEnter={(event) => { if (event.pointerType === "mouse") clearTimeout(closeTimer.current); }}
           onPointerLeave={(event) => closeAfterHover(event.pointerType)}
           onClick={(event) => event.stopPropagation()}
-          className="z-[96000] w-[18.5rem] max-w-[calc(100vw-24px)] rounded-2xl border border-black/10 bg-white text-popover-foreground shadow-[0_12px_36px_-12px_rgba(15,23,42,0.32)] dark:border-white/12 dark:bg-[#171d2a] dark:shadow-black/45 sm:w-80"
+          className="z-[96000] w-[18.5rem] max-w-[calc(100vw-24px)] rounded-2xl border border-black/10 bg-white/78 text-popover-foreground shadow-[0_12px_36px_-12px_rgba(15,23,42,0.32)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/12 dark:bg-[#171d2a]/78 dark:shadow-black/45 sm:w-80"
         >
           <div className="flex items-center gap-2 border-b border-black/6 px-3 py-2.5 dark:border-white/8">
             <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", hasMatch ? "bg-green-500 dark:bg-green-400" : ignored ? "bg-muted-foreground" : "bg-amber-500 dark:bg-yellow-300")} />
@@ -3040,7 +3048,7 @@ export function ProductStripItem({
             compact ? "text-[10px]" : "text-[11px] sm:mt-1"
           )}>
             {shouldShowItemSku ? (
-              <span className="h-6 min-w-0 max-w-full truncate rounded-full bg-black/[0.06] px-2 font-mono font-bold leading-6 text-foreground dark:bg-white/10" title={row.sku}>{row.sku}</span>
+              <span className="h-6 min-w-0 max-w-full truncate rounded-full bg-sky-500/10 px-2 font-mono font-bold leading-6 text-sky-700 dark:bg-sky-400/12 dark:text-sky-300" title={row.sku}>{row.sku}</span>
             ) : null}
             <span className="h-6 shrink-0 rounded-full bg-black/[0.06] px-2 font-bold leading-6 tabular-nums text-foreground dark:bg-white/10">x{row.quantity}</span>
             {originalOrderedName && platformProduct ? <span className="shrink-0 text-sky-700 dark:text-sky-300">本单换货</span> : null}
@@ -3365,7 +3373,7 @@ export function OrderItemBundleGroup({
     const shownDisplays = platformProduct ? compositeDisplays.slice(0, 1) : compositeDisplays;
     const compositeDetails = platformProduct ? compositeDisplays.map((display) => ({
       name: display.name,
-      sku: display.sku,
+      sku: display.shopProductSku || "",
       image: display.image,
       quantity: display.quantity,
       costPrice: display.costPrice,
@@ -5797,7 +5805,7 @@ function OrderShopEditModal({
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      const targetShop = shops.find((s) => s.name === selectedShopName || s.id === selectedShopId);
+      const targetShop = isUnassigned ? undefined : shops.find((s) => s.name === selectedShopName || s.id === selectedShopId);
       const res = await fetch(`/api/orders/${order.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -5826,16 +5834,16 @@ function OrderShopEditModal({
       <DialogContent
         showCloseButton={false}
         overlayClassName="z-100000 bg-black/55"
-        className="z-100001 flex max-h-[86dvh] flex-col gap-0 overflow-hidden rounded-[28px] bg-white p-0 shadow-2xl dark:bg-[#111622] sm:max-w-lg"
+        className="z-100001 flex max-h-[86dvh] flex-col gap-0 overflow-hidden rounded-[20px] bg-white p-0 shadow-2xl dark:bg-[#111622] sm:max-w-lg sm:rounded-[28px]"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-foreground/8 px-5 py-5 sm:px-6">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-sky-500/12 text-sky-700 dark:text-sky-300">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-foreground/8 px-3 py-3 sm:gap-3 sm:px-6 sm:py-5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-700 dark:text-sky-300 sm:size-11 sm:rounded-2xl">
               <Store size={20} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <DialogTitle className="text-lg font-bold tracking-tight text-foreground">修改归属门店</DialogTitle>
+                <DialogTitle className="text-base font-bold tracking-tight text-foreground sm:text-lg">修改归属门店</DialogTitle>
                 <span className="rounded-full border border-black/8 bg-black/[0.03] px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground dark:border-white/10 dark:bg-white/[0.06]">
                   #{order.dailyPlatformSequence || 0}
                 </span>
@@ -5854,31 +5862,16 @@ function OrderShopEditModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 custom-scrollbar sm:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 custom-scrollbar sm:px-6 sm:py-4">
           {isLoading ? (
             <div className="flex h-36 items-center justify-center gap-2 text-muted-foreground">
               <Loader2 size={18} className="animate-spin text-sky-500" />
               <span className="text-xs font-medium">正在读取麦芽田门店列表...</span>
             </div>
           ) : (
-            <div className="grid gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                aria-pressed={isUnassigned}
-                disabled={isSaving}
-                onClick={() => {
-                  setSelectedShopName("");
-                  setSelectedShopId("");
-                }}
-                className={cn(optionClassName, "sm:col-span-2", isUnassigned ? selectedClassName : unselectedClassName)}
-              >
-                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-foreground/6 text-muted-foreground"><Unlink size={15} aria-hidden="true" /></span>
-                <span className="flex-1 text-sm font-semibold">不绑定门店</span>
-                {isUnassigned ? <Check size={16} className="shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" /> : null}
-              </button>
-
+            <div className={cn("grid gap-2", shops.length > 1 && "sm:grid-cols-2")}>
               {shops.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-foreground/10 px-4 py-6 text-center text-xs leading-relaxed text-muted-foreground sm:col-span-2">
+                <div className="col-span-full rounded-2xl border border-dashed border-foreground/10 px-4 py-6 text-center text-xs leading-relaxed text-muted-foreground">
                   暂未读取到麦芽田门店，请先在对接配置中检查麦芽田连接状态。
                 </div>
               ) : (
@@ -5918,12 +5911,28 @@ function OrderShopEditModal({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 border-t border-black/[0.06] bg-black/[0.015] px-3 py-2.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:gap-2.5 sm:px-6 sm:py-3.5">
+          <button
+            type="button"
+            aria-pressed={isUnassigned}
+            disabled={isSaving || isLoading}
+            onClick={() => {
+              setSelectedShopName("");
+              setSelectedShopId("");
+            }}
+            className={cn(
+              "mr-auto inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:px-3 sm:text-sm",
+              isUnassigned ? selectedClassName : unselectedClassName,
+            )}
+          >
+            <Unlink size={14} className="hidden sm:block" aria-hidden="true" />
+            不绑定门店
+          </button>
           <button
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="inline-flex h-10 items-center justify-center rounded-full border border-black/10 bg-transparent px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/12 dark:hover:bg-white/[0.06] cursor-pointer"
+            className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full border border-black/10 bg-transparent px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/12 dark:hover:bg-white/[0.06] cursor-pointer sm:h-10 sm:px-4 sm:text-sm"
           >
             取消
           </button>
@@ -5931,9 +5940,9 @@ function OrderShopEditModal({
             type="button"
             disabled={isSaving || isLoading}
             onClick={() => void handleSave()}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-sm font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer"
+            className="inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-foreground px-3 text-xs font-bold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black cursor-pointer sm:h-10 sm:px-5 sm:text-sm"
           >
-            {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+            {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} className="hidden sm:block" />}
             {isSaving ? "保存中…" : "保存修改"}
           </button>
         </div>

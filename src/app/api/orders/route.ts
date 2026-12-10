@@ -1960,6 +1960,13 @@ export async function GET(request: NextRequest) {
             if (b.shopProductId) ids.push(b.shopProductId);
           }
         }
+        if (Array.isArray(manual.compositeItems)) {
+          for (const product of manual.compositeItems) {
+            if (product.id) ids.push(product.id);
+            if (product.shopProductId) ids.push(product.shopProductId);
+            if (product.productId) ids.push(product.productId);
+          }
+        }
         return ids.flatMap((id) => id.split(/[+＋]/)).map((s) => s.trim()).filter(Boolean);
       }))
     ));
@@ -2087,15 +2094,29 @@ export async function GET(request: NextRequest) {
         shopProducts = [...shopProducts, ...subShopProducts];
       }
     }
+    const sourceImageProductIds = [...new Set(shopProducts.flatMap((item) =>
+      !item.productImage && !item.product?.image && item.sourceProductId ? [item.sourceProductId] : []
+    ))];
+    const sourceImages = new Map<string, string | null>();
+    if (sourceImageProductIds.length > 0) {
+      const sourceProducts = await prisma.product.findMany({
+        where: { id: { in: sourceImageProductIds } },
+        select: { id: true, image: true },
+      });
+      for (const product of sourceProducts) {
+        sourceImages.set(product.id, product.image);
+      }
+    }
     perf.lap("shop-product-lookup");
 
     const mappedShopProducts = shopProducts.map((item) => {
-      const rawImage = item.productImage || item.product?.image || null;
+      const rawImage = item.productImage || item.product?.image
+        || (item.sourceProductId ? sourceImages.get(item.sourceProductId) : null);
       return {
         id: item.id,
         name: item.productName || "未命名商品",
         deletedAt: item.deletedAt,
-        sku: item.sku,
+        sku: item.sku || null,
         jdSkuId: item.jdSkuId,
         meituanSkuId: item.meituanSkuId,
         taobaoSkuId: item.taobaoSkuId,
@@ -2590,7 +2611,11 @@ export async function GET(request: NextRequest) {
                 (matchedProduct.shopProductId && p.id === matchedProduct.shopProductId)
                 || (matchedProduct.id && p.id === matchedProduct.id)
                 || (matchedProduct.productId && p.productId === matchedProduct.productId)
-              );
+            ) || outboundMatchedProduct;
+            const skuShopProduct = matchedProduct.shopProductId
+              ? mappedShopProducts.find((product) => product.id === matchedProduct.shopProductId)
+              : foundShopProduct;
+            matchedProduct.sku = skuShopProduct?.sku || null;
             const fallbackImg = foundShopProduct?.image || null;
             matchedProduct.image = matchedProduct.image ? storage.resolveUrl(matchedProduct.image) : fallbackImg;
             Object.assign(matchedProduct, resolveDisplayCost(
@@ -2757,6 +2782,9 @@ export async function GET(request: NextRequest) {
                     || (compositeItem.sku && product.sku === compositeItem.sku)
                   );
                 const perOrderQuantity = Math.max(1, Number(compositeItem.quantity || 1) || 1);
+                const skuShopProduct = compositeItem.shopProductId
+                  ? mappedShopProducts.find((product) => product.id === compositeItem.shopProductId)
+                  : foundCompositeProduct;
                 const compositeSourceId = getProductSourceIdByPlatform(foundCompositeProduct, order.platform, parentPlatformSkuId)
                   || getProductSourceIdByPlatform(compositeItem, order.platform, parentPlatformSkuId);
                 return {
@@ -2764,6 +2792,7 @@ export async function GET(request: NextRequest) {
                   productId: foundCompositeProduct?.productId,
                   shopProductId: foundCompositeProduct?.shopProductId,
                   shopName: foundCompositeProduct?.shopName,
+                  shopProductSku: skuShopProduct?.sku ?? null,
                   sku: (
                     isJDPlatform(order.platform)
                       ? (compositeItem.jdSkuId || foundCompositeProduct?.jdSkuId || compositeItem.sku)

@@ -191,6 +191,7 @@ export interface AutoPickOrderItem {
     shopProductId?: string | null;
     shopName?: string | null;
     sku?: string | null;
+    shopProductSku?: string | null;
     image?: string | null;
     quantity: number;
     costPrice?: number | null;
