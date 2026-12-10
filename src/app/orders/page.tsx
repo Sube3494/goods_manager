@@ -24,7 +24,6 @@ import {
   Search,
   Settings2,
   Store,
-  TriangleAlert,
   TimerReset,
   Truck,
   X,
@@ -44,6 +43,7 @@ import { ProductSelectionModal } from "@/components/Purchases/ProductSelectionMo
 import { PurchaseOrderModal } from "@/components/Purchases/PurchaseOrderModal";
 import { CreateOfflineOrderModal } from "@/components/Orders/CreateOfflineOrderModal";
 import { OrderDistributionModal } from "@/components/Orders/OrderDistributionModal";
+import { OrderMatchingNotice } from "@/components/Orders/OrderMatchingNotice";
 import CostBackfillModal from "@/components/Orders/CostBackfillModal";
 import {
   getBaseAutoPickStatusDisplay,
@@ -2886,7 +2886,6 @@ export default function OrdersPage() {
               localShops,
             );
             setPurchaseDraft(draft);
-            showToast("商品匹配已更新；已扣除在途采购并按剩余缺口生成采购草稿", "warning");
           } else {
             const errMsg = outboundData.error || "";
             showToast(errMsg ? `商品匹配已更新，出库提示：${errMsg}` : "商品匹配已更新", "success");
@@ -3028,8 +3027,10 @@ export default function OrdersPage() {
 
   const savePurchaseDraft = useCallback(async (data: PurchaseDraftPayload) => {
     const isExistingPurchase = data.isExistingPurchase === true;
+    const sourceOrderId = String(data.sourceOrderId || "").trim();
+    const receiveShortagePurchase = isExistingPurchase || Boolean(sourceOrderId);
     const existingNote = String(data.note || "").trim();
-    const taggedNote = data.directReceive || isExistingPurchase || existingNote.includes(ORDER_SHORTAGE_PURCHASE_NOTE_KEYWORD)
+    const taggedNote = !receiveShortagePurchase || isExistingPurchase || existingNote.includes(ORDER_SHORTAGE_PURCHASE_NOTE_KEYWORD)
       ? existingNote
       : [ORDER_SHORTAGE_PURCHASE_NOTE_KEYWORD, existingNote].filter(Boolean).join(" | ");
     const response = await fetch(isExistingPurchase ? `/api/purchases/${encodeURIComponent(data.id)}` : "/api/purchases", {
@@ -3037,7 +3038,7 @@ export default function OrdersPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...data,
-        status: "Received",
+        status: receiveShortagePurchase ? "Received" : "Confirmed",
         note: taggedNote,
       }),
     });
@@ -3046,7 +3047,6 @@ export default function OrdersPage() {
       throw new Error(payload?.error || (isExistingPurchase ? "采购单入库失败" : "创建采购单失败"));
     }
 
-    const sourceOrderId = String(data.sourceOrderId || "").trim();
     if (sourceOrderId) {
       markProfitUpdating(sourceOrderId);
       try {
@@ -3082,7 +3082,7 @@ export default function OrdersPage() {
       }
     }
 
-    showToast(isExistingPurchase ? "现有采购单已确认入库" : "采购单已创建并入库", "success");
+    showToast(receiveShortagePurchase ? "现有采购单已确认入库" : "采购单已创建", "success");
     setPurchaseDraft(null);
     triggerParentRefresh();
   }, [clearProfitUpdating, markProfitUpdating, showToast, triggerParentRefresh, triggerSingleOrderRefresh]);
@@ -4079,7 +4079,10 @@ export default function OrdersPage() {
         <PurchaseOrderModal
           isOpen={Boolean(purchaseDraft)}
           initialData={purchaseDraft}
-          directReceive={purchaseDraft.directReceive}
+          lockShop={Boolean(purchaseDraft.isDraft && purchaseDraft.shopName && purchaseDraft.items.some((item) => item.shopProductId))}
+          notice={purchaseDraft.sourceOrderId && !purchaseDraft.isExistingPurchase
+            ? "库存不够。已经买了但还没入库的数量已算在内，这张采购单只列出还需要再买的数量。"
+            : undefined}
           onClose={() => setPurchaseDraft(null)}
           onCreateNew={purchaseDraft.isExistingPurchase && purchaseDraft.newPurchaseDraft
             ? () => setPurchaseDraft(purchaseDraft.newPurchaseDraft || null)
@@ -4158,9 +4161,12 @@ export default function OrdersPage() {
           );
         }}
         selectedIds={matchEditorTarget?.isAddingBundleItem || matchEditorTarget?.orderOnlyReplacement ? [] : (matchEditorTarget?.currentMatchedProductId ? matchEditorTarget.currentMatchedProductId.split("+").filter(Boolean) : [])}
+        pinSelected={false}
         singleSelect={true}
         disableAlreadySelected={false}
-        allowMultipleToggle={matchEditorTarget?.componentIndex === undefined && !matchEditorTarget?.isAddingBundleItem && !matchEditorTarget?.orderOnlyReplacement}
+        allowMultipleToggle={matchEditorTarget?.componentIndex === undefined && !matchEditorTarget?.isAddingBundleItem}
+        multipleToggleLabel={matchEditorTarget?.orderOnlyReplacement ? "组合换货" : undefined}
+        multipleToggleDescription={matchEditorTarget?.orderOnlyReplacement ? "可选择多款替代商品并分别设置数量" : undefined}
         loadAllOnOpen
         showPlatformSelector={false}
         showCategoryFilter={true}
@@ -4385,11 +4391,7 @@ export default function OrdersPage() {
                   </div>
                 </div>
               </div>
-              {!matchEditorTarget.orderOnlyReplacement ? (
-                <p className="text-[11px] leading-relaxed text-muted-foreground sm:text-xs">
-                  首次匹配并绑定平台商品后，同一店铺的后续订单会自动匹配该商品，无需重复手动选择。
-                </p>
-              ) : null}
+              {!matchEditorTarget.orderOnlyReplacement ? <OrderMatchingNotice /> : null}
                 </>
               )}
             </div>

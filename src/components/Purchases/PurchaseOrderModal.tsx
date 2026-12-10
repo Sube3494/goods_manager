@@ -30,7 +30,8 @@ interface PurchaseOrderModalProps {
   costBackfillItemId?: string | null;
   defaultType?: "Purchase" | "Inbound";
   onCreateNew?: () => void;
-  directReceive?: boolean;
+  lockShop?: boolean;
+  notice?: string;
 }
 
 const PurchaseItemRow = memo(({ 
@@ -367,7 +368,8 @@ export function PurchaseOrderModal({
   readOnly = false,
   costBackfillItemId = null,
   defaultType = "Purchase",
-  directReceive = false,
+  lockShop = false,
+  notice,
 }: PurchaseOrderModalProps) {
   const { showToast } = useToast();
   const { user } = useUser();
@@ -408,7 +410,7 @@ export function PurchaseOrderModal({
   // Only 'Received' status or system-generated records are truly read-only for core product/price info
   const effectiveReadOnly = readOnly || formData.status === "Received" || (initialData?.status === "Received");
   const isNewPurchase = (!initialData || Boolean(initialData.isDraft)) && formData.type === "Purchase";
-  const isPurchaseShopLocked = formData.type === "Purchase" && !isNewPurchase;
+  const isPurchaseShopLocked = formData.type === "Purchase" && (lockShop || !isNewPurchase);
   const [purchaseDate, purchaseTime] = formData.type === "Purchase" && formData.date
     ? formatLocalDateTime(parseAsShanghaiTime(formData.date), true).split(" ")
     : [];
@@ -658,7 +660,7 @@ export function PurchaseOrderModal({
                 (item) => item.product?.name
             );
             const defaultAddress = activeShippingAddresses.find((address) => address.isDefault) || activeShippingAddresses[0];
-            const canUseDefaultAddress = initialData.type !== "Purchase" || Boolean(initialData.isDraft);
+            const canUseDefaultAddress = initialData.type !== "Purchase" || Boolean(initialData.isDraft && !lockShop);
             setFormData({
               ...initialData,
               items: sortedItems,
@@ -697,7 +699,7 @@ export function PurchaseOrderModal({
     }, 0);
 
     return () => clearTimeout(timeoutId);
-  }, [defaultType, isOpen, initialData, activeShippingAddresses]);
+  }, [defaultType, isOpen, initialData, activeShippingAddresses, lockShop]);
 
   // Auto-select default address if empty and list is available
   useEffect(() => {
@@ -1079,7 +1081,6 @@ export function PurchaseOrderModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (directReceive) return;
     if (effectiveReadOnly && !canBackfillReceivedCosts && formData.status !== "Confirmed" && formData.status !== "Shipped") return;
     handleAction(formData.status);
   };
@@ -1217,9 +1218,7 @@ export function PurchaseOrderModal({
                           : initialData
                             ? "编辑单据"
                             : "新增入库"
-                    : directReceive
-                      ? "采购入库"
-                      : effectiveReadOnly
+                    : effectiveReadOnly
                       ? "采购单详情"
                       : initialData && !initialData.isDraft
                         ? "编辑采购单"
@@ -1293,11 +1292,17 @@ export function PurchaseOrderModal({
 
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 custom-scrollbar sm:space-y-5 sm:p-6">
+              {notice ? (
+                <p className="flex items-start gap-2 text-xs font-semibold leading-5 text-yellow-800 dark:text-yellow-300 sm:text-sm">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  {notice}
+                </p>
+              ) : null}
               {/* 基础信息区 */}
               <div className="rounded-2xl border border-black/[0.07] bg-black/[0.015] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.02] sm:p-4">
                 {formData.type === "Purchase" ? (
                   <div className="grid grid-cols-[minmax(7.25rem,1fr)_minmax(0,1fr)] gap-x-2.5 gap-y-3 sm:gap-x-3.5 lg:grid-cols-3">
-                    <div className="col-span-2 min-w-0 space-y-1.5 lg:col-span-1">
+                    <div className="min-w-0 space-y-1.5">
                       <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                         <FileText size={12.5} className="text-sky-600 dark:text-sky-400" />
                         <span>单据编号</span>
@@ -1313,9 +1318,9 @@ export function PurchaseOrderModal({
                         <span>下单时间</span>
                       </label>
                       {effectiveReadOnly ? (
-                        <div className="flex min-h-10.5 flex-col items-center justify-center rounded-2xl border border-black/8 bg-white px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-foreground dark:border-white/10 dark:bg-[#151c2b] sm:px-3.5 sm:text-sm">
-                          <span>{purchaseDate || "未设置时间"}</span>
-                          {purchaseTime ? <span className="text-[11px] leading-tight text-muted-foreground">{purchaseTime}</span> : null}
+                        <div className="flex min-h-10.5 flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-2xl border border-black/8 bg-white px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-foreground dark:border-white/10 dark:bg-[#151c2b] sm:px-3.5 sm:text-sm">
+                          <span className="whitespace-nowrap">{purchaseDate || "未设置时间"}</span>
+                          {purchaseTime ? <span className="whitespace-nowrap text-muted-foreground">{purchaseTime}</span> : null}
                         </div>
                       ) : (
                         <DatePicker
@@ -1337,7 +1342,7 @@ export function PurchaseOrderModal({
                       )}
                     </div>
 
-                    <div className="min-w-0 space-y-1.5">
+                    <div className="col-span-2 min-w-0 space-y-1.5 lg:col-span-1">
                       <label className="flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-muted-foreground">
                         <MapPin size={12.5} className="shrink-0 text-sky-600 dark:text-sky-400" />
                         <span>收货店铺</span>
@@ -1681,18 +1686,16 @@ export function PurchaseOrderModal({
                       ) : null}
                       {!canBackfillReceivedCosts && ((formData.status as string) === "Confirmed" || (formData.status as string) === "Ordered" || formData.status === "Shipped") ? (
                         <>
-                          {!directReceive ? (
-                            <button
-                              type="submit"
-                              disabled={isSubmitting}
-                              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-black/12 bg-transparent px-4 text-xs font-semibold text-foreground transition-colors hover:bg-black/[0.04] disabled:pointer-events-none disabled:opacity-50 dark:border-white/14 dark:hover:bg-white/[0.06]"
-                            >
-                              {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : null}
-                              <span>{isSubmitting ? "保存中..." : "保存采购单"}</span>
-                            </button>
-                          ) : null}
+                          <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-black/12 bg-transparent px-4 text-xs font-semibold text-foreground transition-colors hover:bg-black/[0.04] disabled:pointer-events-none disabled:opacity-50 dark:border-white/14 dark:hover:bg-white/[0.06]"
+                          >
+                            {isSubmitting ? <Loader2 size={13} className="animate-spin" /> : null}
+                            <span>{isSubmitting ? "保存中..." : "保存采购单"}</span>
+                          </button>
 
-                          {isNewPurchase && !directReceive ? (
+                          {isNewPurchase ? (
                             <button
                               type="submit"
                               disabled={isSubmitting}

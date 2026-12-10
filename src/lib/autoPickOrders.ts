@@ -6913,6 +6913,7 @@ async function resolveOutboundItemsForAutoPickOrder(
         meituanSkuId: true,
         taobaoSkuId: true,
         doudianSkuId: true,
+        isDiscontinued: true,
         isBundle: true,
         bundleItems: true,
         product: {
@@ -7110,7 +7111,7 @@ async function resolveOutboundItemsForAutoPickOrder(
         const entryPrice = FinanceMath.divide(priceShare, Math.max(1, outboundEntries.length));
         const orderItemQuantity = Math.max(1, Number(item.quantity || 1) || 1);
 
-        const pushCompositeOrAccessory = (entry: any, quantity: number) => {
+        const pushCompositeOrAccessory = (entry: any, quantity: number, orderOnlyReplacement = false) => {
           const entryShopProductId = String(entry?.shopProductId || entry?.id || "").trim();
           const candidates = shopProducts.filter((product) =>
             (!internalShop?.id && !mappedShopNameText)
@@ -7123,7 +7124,9 @@ async function resolveOutboundItemsForAutoPickOrder(
           const sourceCandidates = sourceId
             ? candidates.filter((product) => product.productId === sourceId || product.sourceProductId === sourceId)
             : [];
-          const matchedEntry = exactEntry || (sourceCandidates.length === 1 ? sourceCandidates[0] : null);
+          const matchedEntry = orderOnlyReplacement
+            ? (exactEntry && !exactEntry.isDiscontinued ? exactEntry : null)
+            : exactEntry || (sourceCandidates.length === 1 ? sourceCandidates[0] : null);
           if (!matchedEntry) {
             throw new Error(`商品【${entry?.name || entry?.sku || entryShopProductId || "未命名商品"}】无法唯一关联当前店铺商品，请重新匹配`);
           }
@@ -7133,7 +7136,7 @@ async function resolveOutboundItemsForAutoPickOrder(
         // 组合匹配选择的是最终实际数量，不再乘订单项数量。
         for (const entry of compositeItems) {
           if (Number(entry?.quantity) === 0) continue;
-          pushCompositeOrAccessory(entry, Math.max(1, Number(entry?.quantity || 1) || 1));
+          pushCompositeOrAccessory(entry, Math.max(1, Number(entry?.quantity || 1) || 1), manualMatchedProduct.orderOnlyReplacement);
         }
         // 配件数量仍是每份商品的配置，保持按订单项数量展开。
         for (const entry of accessoryItems) {

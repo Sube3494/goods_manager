@@ -17,6 +17,7 @@ import {
   FileText,
   ImageUp,
   Layers,
+  Link,
   Loader2,
   MapPin,
   Megaphone,
@@ -33,6 +34,7 @@ import {
   TriangleAlert,
   TimerReset,
   Truck,
+  Unlink,
   Wallet,
   X,
 } from "lucide-react";
@@ -653,6 +655,24 @@ export function getAutoOutboundRecoveryTargetItem(order: Pick<AutoPickOrder, "it
   )) || unmatchedItems[0] || null;
 }
 
+export function getAutoOutboundRecoveryMessage(error?: string | null, hasPurchaseShortcut = false) {
+  if (/库存不足|insufficient-stock/i.test(error || "")) {
+    return hasPurchaseShortcut
+      ? "库存不足。请点击商品名前的采购图标创建采购单，确认入库后再重试出库。"
+      : "库存不足。请通过系统采购流程完成入库后，再重试出库。";
+  }
+  if (/成本缺失|缺少成本/.test(error || "")) {
+    return "商品成本缺失。请补录采购成本后，再重试出库。";
+  }
+  if (/匹配冲突|无法唯一关联/.test(error || "")) {
+    return "店铺商品匹配冲突。请核对并重新匹配后，再重试出库。";
+  }
+  if (/匹配失败|未匹配|无法关联|商品.*已不可用/.test(error || "")) {
+    return "店铺商品匹配失败。请重新匹配正确的店铺商品后，再重试出库。";
+  }
+  return "自动出库异常。请点击「出库待处理」重试。";
+}
+
 export function isPureManualOfflineOrder(order: { platform?: string | null; orderNo?: string | null; sourceId?: string | null; rawPayload?: unknown }) {
   const rawPayload = order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload)
     ? order.rawPayload as Record<string, unknown>
@@ -795,6 +815,34 @@ function readDisplaySourceId(item: AutoPickOrderItem, platform?: string | null, 
   ).trim();
 }
 
+function getPushedOrderItemName(raw: Record<string, unknown>) {
+  return String(raw.goods_name || raw.product_name || raw.productName || raw.title || raw.name
+    || raw.food_name || raw.item_name || raw.sku_name || raw.skuName || raw.wareName
+    || raw.item_title || raw.auction_title || "").trim();
+}
+
+function getPlatformOrderItemDisplay(item: AutoPickOrderItem, platform: string) {
+  if (isManualDeliveryPlaceholderItem(item)) return undefined;
+  const raw = item.rawPayload && typeof item.rawPayload === "object" && !Array.isArray(item.rawPayload)
+    ? item.rawPayload as Record<string, unknown>
+    : {};
+  const isPlatformOrder = item.platformImage || isMeituanOrder(platform) || isJdOrder(platform)
+    || isTaobaoOrder(platform) || isDoudianOrder(platform);
+  if (!isPlatformOrder) return undefined;
+
+  const originalThumb = item.thumb && item.thumb !== item.matchedProduct?.image ? item.thumb : null;
+  const thumbnail = item.platformImage
+    ? (item.thumb || item.platformImage)
+    : item.platformImage === null ? null : (originalThumb || readPushedOrderItemImage(raw));
+  return {
+    name: getPushedOrderItemName(raw) || item.productName || "未命名商品",
+    sku: String(raw.sku_code || raw.skuCode || item.productNo || "").trim(),
+    quantity: Math.max(1, Number(item.quantity) || 1),
+    image: thumbnail,
+    originalImage: item.platformImage || thumbnail,
+  };
+}
+
 export function getOrderItemDisplay(item: AutoPickOrderItem, platform?: string | null, channelTag?: string | null) {
   const matchedProduct = item.matchedProduct;
   const platformThumbnail = isMeituanOrder(platform, channelTag) ? item.thumb : null;
@@ -806,19 +854,7 @@ export function getOrderItemDisplay(item: AutoPickOrderItem, platform?: string |
     || rawPayload.isManualDeliveryPlaceholder === true
     || String(item.productName || "").trim() === MANUAL_DELIVERY_PLACEHOLDER_PRODUCT_NAME;
   const sourceId = readDisplaySourceId(item, platform, channelTag);
-  const rawNameCandidate = String(
-    rawPayload.goods_name
-    || rawPayload.product_name
-    || rawPayload.title
-    || rawPayload.name
-    || rawPayload.food_name
-    || rawPayload.item_name
-    || rawPayload.sku_name
-    || rawPayload.skuName
-    || rawPayload.wareName
-    || rawPayload.item_title
-    || ""
-  ).trim();
+  const rawNameCandidate = getPushedOrderItemName(rawPayload);
   const rawThumbCandidate = readPushedOrderItemImage(rawPayload);
 
   const realResolvedName = (matchedProduct?.name && matchedProduct.name !== MANUAL_DELIVERY_PLACEHOLDER_PRODUCT_NAME ? matchedProduct.name : "")
@@ -831,9 +867,7 @@ export function getOrderItemDisplay(item: AutoPickOrderItem, platform?: string |
     shopProductId: matchedProduct?.shopProductId,
     shopName: matchedProduct?.shopName,
     sku: matchedProduct?.sku || (isManualDeliveryPlaceholder && !realResolvedName ? "不加则只记配送费" : item.productNo) || "-",
-    image: (matchedProduct?.orderOnlyReplacement || /[+＋]/.test(String(item.productNo || "")) || /[+＋]/.test(String(matchedProduct?.sku || "")) || matchedProduct?.isCompositeMatch === true)
-      ? (matchedProduct?.image || null)
-      : (platformThumbnail || matchedProduct?.image || item.thumb || rawThumbCandidate),
+    image: matchedProduct?.image || platformThumbnail || item.thumb || rawThumbCandidate,
     quantity: Math.max(1, Number((matchedProduct as any)?.quantity || item.quantity || 1) || 1),
     costPrice: matchedProduct?.costPrice ?? null,
     estimatedPurchaseCost: matchedProduct?.estimatedPurchaseCost,
@@ -2581,9 +2615,140 @@ export function DetailBlock({
   );
 }
 
+type MatchedProductDetail = {
+  name: string;
+  sku: string;
+  image: string | null;
+  quantity: number;
+  onPurchase?: () => void;
+};
+
+function MatchedProductDetails({ products = [], ignored = false }: { products?: MatchedProductDetail[]; ignored?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const openedOnHover = useRef(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+
+  const hasMatch = products.length > 0;
+  const unmatched = !hasMatch && !ignored;
+  const MatchIcon = hasMatch ? Link : Unlink;
+  const closeAfterHover = (pointerType: string) => {
+    if (pointerType !== "mouse" || !openedOnHover.current) return;
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setOpen(false), 180);
+  };
+
+  const details = hasMatch ? (
+    <ul className="divide-y divide-black/6 dark:divide-white/8">
+      {products.map((product, index) => (
+        <li key={index} className="flex min-w-0 items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+          <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/60 text-muted-foreground ring-1 ring-black/8 dark:ring-white/10">
+            {product.image ? (
+              <Image src={product.image} alt={product.name} width={48} height={48} unoptimized className="h-full w-full object-cover" />
+            ) : <Package2 size={16} aria-hidden="true" />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="wrap-break-word text-xs font-medium leading-5">
+              {product.name}&nbsp;
+              <span aria-label={`数量 ${product.quantity}`} className="whitespace-nowrap rounded-md bg-black/[0.045] px-1.5 py-0.5 font-mono leading-none tabular-nums text-foreground/80 dark:bg-white/[0.08]">
+                ×{product.quantity}
+              </span>
+            </p>
+            {product.sku && !/^[-—]+$/.test(product.sku.trim()) ? (
+              <p className="mt-1 break-all text-[11px] text-muted-foreground">货号 <span className="font-mono">{product.sku}</span></p>
+            ) : null}
+          </div>
+          {product.onPurchase ? (
+            <button
+              type="button"
+              aria-label={`新建采购单：${product.name}`}
+              title="新建采购单"
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
+              onClick={() => {
+                setOpen(false);
+                product.onPurchase?.();
+              }}
+            >
+              <ShoppingBag size={14} aria-hidden="true" />
+            </button>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p className="text-xs leading-relaxed text-muted-foreground">
+      {ignored ? "该商品已标记为无需出库。" : "该平台商品尚未匹配到店铺商品。"}
+    </p>
+  );
+
+  return (
+    <Popover.Root open={open} onOpenChange={(next) => {
+      clearTimeout(closeTimer.current);
+      openedOnHover.current = false;
+      setOpen(next);
+    }}>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
+          aria-label={unmatched ? "未匹配，查看系统匹配商品" : "查看系统匹配商品"}
+          className={cn(
+            "inline-flex h-6 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-current",
+            unmatched ? "gap-1 rounded-full bg-yellow-500/10 px-1.5 font-semibold" : "w-6 rounded-full",
+            hasMatch ? "bg-green-500/12 text-green-700 hover:bg-green-500/22 dark:text-green-400"
+              : ignored ? "text-muted-foreground hover:bg-muted"
+              : "text-amber-700 hover:bg-yellow-500/10 dark:text-yellow-300",
+          )}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (open && openedOnHover.current) {
+              event.preventDefault();
+              clearTimeout(closeTimer.current);
+              openedOnHover.current = false;
+            }
+          }}
+          onPointerEnter={(event) => {
+            if (event.pointerType !== "mouse" || !window.matchMedia("(min-width: 640px) and (hover: hover)").matches) return;
+            clearTimeout(closeTimer.current);
+            if (!open) {
+              openedOnHover.current = true;
+              setOpen(true);
+            }
+          }}
+          onPointerLeave={(event) => closeAfterHover(event.pointerType)}
+        >
+          <MatchIcon viewBox="1 1 22 22" className="size-[1.05em] -translate-y-px" aria-hidden="true" />
+          {unmatched ? <span>未匹配</span> : null}
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          aria-label="系统匹配商品"
+          align="start"
+          sideOffset={8}
+          collisionPadding={12}
+          onOpenAutoFocus={(event) => { if (openedOnHover.current) event.preventDefault(); }}
+          onCloseAutoFocus={(event) => { if (openedOnHover.current) event.preventDefault(); }}
+          onPointerEnter={(event) => { if (event.pointerType === "mouse") clearTimeout(closeTimer.current); }}
+          onPointerLeave={(event) => closeAfterHover(event.pointerType)}
+          onClick={(event) => event.stopPropagation()}
+          className="z-[96000] w-[18.5rem] max-w-[calc(100vw-24px)] rounded-2xl border border-black/10 bg-white text-popover-foreground shadow-[0_12px_36px_-12px_rgba(15,23,42,0.32)] dark:border-white/12 dark:bg-[#171d2a] dark:shadow-black/45 sm:w-80"
+        >
+          <div className="flex items-center gap-2 border-b border-black/6 px-3 py-2.5 dark:border-white/8">
+            <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", hasMatch ? "bg-green-500 dark:bg-green-400" : ignored ? "bg-muted-foreground" : "bg-amber-500 dark:bg-yellow-300")} />
+            <p className="text-[11px] font-semibold">系统匹配商品</p>
+          </div>
+          <div className="max-h-[clamp(3rem,calc(var(--radix-popover-content-available-height)-2.5rem),16rem)] overflow-y-auto overscroll-contain px-3 py-2.5">{details}</div>
+          <Popover.Arrow width={12} height={6} className="fill-white dark:fill-[#171d2a]" />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
 export function ProductStripItem({
   display,
-  platformImage,
+  platformProduct,
+  matchedDetails,
   onEditMatch,
   onReplaceForOrder,
   originalOrderedName,
@@ -2609,7 +2774,8 @@ export function ProductStripItem({
   onPurchase,
 }: {
   display: { name: string; sku: string; image: string | null; quantity: number; costPrice?: number | null; costSource?: "outbound" | "current"; stock?: number | null; stockShopName?: string | null; sourceId?: string; optionalMatch?: boolean };
-  platformImage?: { thumbnail: string; original: string; productName: string };
+  platformProduct?: ReturnType<typeof getPlatformOrderItemDisplay>;
+  matchedDetails?: MatchedProductDetail[];
   onEditMatch?: () => void;
   onReplaceForOrder?: () => void;
   originalOrderedName?: string;
@@ -2644,9 +2810,10 @@ export function ProductStripItem({
   const [refundDetailsOpen, setRefundDetailsOpen] = useState(false);
   const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const thumbnail = platformImage?.thumbnail || display.image;
-  const expandedImage = platformImage?.original || display.image;
-  const imageDescription = platformImage ? `平台订单图 · ${platformImage.productName}` : display.name;
+  const row = platformProduct || display;
+  const thumbnail = row.image;
+  const expandedImage = platformProduct ? platformProduct.originalImage : display.image;
+  const imageDescription = platformProduct ? `平台订单图 · ${row.name}` : row.name;
 
   const matchMeta = (() => {
     if ((matchedProduct as any)?.ignoreOutbound) {
@@ -2668,8 +2835,8 @@ export function ProductStripItem({
     return null;
   })();
 
-  const isPlatformPureId = Boolean(display.sku && /^\d{7,}$/.test(String(display.sku).trim()));
-  const shouldShowItemSku = Boolean(display.sku && display.sku !== "-" && !isPlatformPureId);
+  const isPlatformPureId = Boolean(row.sku && /^\d{7,}$/.test(String(row.sku).trim()));
+  const shouldShowItemSku = Boolean(row.sku && row.sku !== "-" && !isPlatformPureId);
 
   return (
     <>
@@ -2691,7 +2858,7 @@ export function ProductStripItem({
               type="button"
               onClick={() => setIsPreviewOpen(true)}
               className={cn("group h-full w-full cursor-zoom-in overflow-hidden rounded-lg outline-none ring-0 transition-transform active:scale-95", !compact && "sm:rounded-xl")}
-              title={platformImage ? "查看平台订单商品图" : "查看大图"}
+              title={platformProduct ? "查看平台订单商品图" : "查看大图"}
             >
               <Image
                 src={thumbnail}
@@ -2711,7 +2878,6 @@ export function ProductStripItem({
         </div>
         <div className="min-w-0 flex-1">
           <div
-            title={display.name}
             className={cn(
               "flex min-w-0 items-center gap-1 font-medium text-foreground",
               compact ? "text-xs leading-4" : "text-[13px] leading-5 sm:text-sm"
@@ -2740,8 +2906,8 @@ export function ProductStripItem({
             {onPurchase ? (
               <button
                 type="button"
-                aria-label={`采购入库：${display.name}`}
-                title="采购入库"
+                aria-label={`新建采购单：${display.name}`}
+                title="新建采购单"
                 className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-sky-600 first:-ml-0.5 hover:bg-sky-500/15 focus-visible:outline-2 focus-visible:outline-sky-500 dark:text-sky-400"
                 onClick={(event) => {
                   event.stopPropagation();
@@ -2751,28 +2917,34 @@ export function ProductStripItem({
                 <ShoppingBag viewBox="1 1 22 22" className="size-[0.95em] -translate-y-px" aria-hidden="true" />
               </button>
             ) : null}
-            <span className="min-w-0 truncate">{display.name}</span>
+            <span className="min-w-0 flex-1 truncate" title={row.name}>{row.name}</span>
           </div>
-          {originalOrderedName ? <p className="truncate text-[10px] text-muted-foreground" title={originalOrderedName}>本单换货 · 原下单 {originalOrderedName}</p> : null}
+          {originalOrderedName && !platformProduct ? <p className="truncate text-[10px] text-muted-foreground" title={originalOrderedName}>本单换货 · 原下单 {originalOrderedName}</p> : null}
           <div className={cn(
             "mt-0.5 flex flex-wrap items-center font-medium text-muted-foreground",
             compact ? "gap-x-1.5 gap-y-0.5 text-[10px]" : "gap-x-1.5 sm:gap-x-2.5 gap-y-0.5 text-[11px] sm:mt-1"
           )}>
             {shouldShowItemSku ? (
-              <span className="shrink-0 font-mono">{display.sku}</span>
+              <span className="min-w-0 max-w-full truncate font-mono" title={row.sku}>{row.sku}</span>
             ) : null}
-            <span className="shrink-0">x{display.quantity}</span>
-            {onReplaceForOrder ? (
-              <button
-                type="button"
-                onClick={onReplaceForOrder}
-                title="仅本单换货"
-                aria-label="仅本单换货"
-                className="inline-flex min-h-5 shrink-0 cursor-pointer items-center gap-1 rounded-sm px-0.5 font-semibold leading-none text-sky-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-sky-500 dark:text-sky-300"
-              >
-                <ArrowLeftRight size={11} aria-hidden="true" />
-                <span>换货</span>
-              </button>
+            <span className="shrink-0">x{row.quantity}</span>
+            {originalOrderedName && platformProduct ? <span className="shrink-0 text-sky-700 dark:text-sky-300">本单换货</span> : null}
+            {onReplaceForOrder || platformProduct ? (
+              <div className="inline-flex shrink-0 items-center gap-1">
+                {onReplaceForOrder ? (
+                  <button
+                    type="button"
+                    onClick={onReplaceForOrder}
+                    title="仅本单换货"
+                    aria-label="仅本单换货"
+                    className="inline-flex min-h-5 shrink-0 cursor-pointer items-center gap-1 rounded-sm px-0.5 font-semibold leading-none text-sky-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-sky-500 dark:text-sky-300"
+                  >
+                    <ArrowLeftRight size={11} aria-hidden="true" />
+                    <span>换货</span>
+                  </button>
+                ) : null}
+                {platformProduct ? <MatchedProductDetails products={matchedDetails} ignored={matchMeta?.text === "无需出库"} /> : null}
+              </div>
             ) : null}
             {typeof display.costPrice === "number" && Number.isFinite(display.costPrice) && display.costPrice >= 0 ? (
               <HoverCard open={inventoryOpen} onOpenChange={setInventoryOpen} openDelay={150}>
@@ -2801,7 +2973,7 @@ export function ProductStripItem({
                 </HoverCardContent>
               </HoverCard>
             ) : null}
-            {showMatchStatus && matchMeta ? (
+            {showMatchStatus && matchMeta && !(platformProduct && matchMeta.text === "未匹配") ? (
               <span className={cn(
                 "inline-flex shrink-0 items-center rounded-full py-0.5 text-[10px] font-medium leading-none whitespace-nowrap",
                 compact ? "px-1.5" : "px-1.5 sm:px-2 sm:text-[11px]",
@@ -2821,7 +2993,7 @@ export function ProductStripItem({
               title={returnedDetails?.map((detail) => `${detail.reason} · 退款 ¥${(Number(detail.refundAmount || 0) / 100).toFixed(2)}`).join("\n") || "平台已退款"}
               className="relative group inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-rose-500/20 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-rose-700 dark:text-rose-400 sm:px-2 sm:text-[11px]"
             >
-              已退款{returnedQuantity > 0 ? ` ${returnedQuantity}/${display.quantity} 件` : ""}
+              已退款{returnedQuantity > 0 ? ` ${returnedQuantity}/${row.quantity} 件` : ""}
             </button>
             </HoverCardTrigger>
               {returnedDetails && returnedDetails.length > 0 && (
@@ -2931,7 +3103,7 @@ export function ProductStripItem({
           >
             <X size={20} />
           </button>
-          {onAdoptPlatformImage ? (
+          {onAdoptPlatformImage && platformProduct ? (
             <button
               type="button"
               onClick={(event) => {
@@ -3037,7 +3209,8 @@ export function OrderItemBundleGroup({
   const isItemReturned = platformRefundQuantity > 0 || rawReturnedQuantity > 0 || isOrderFullyReturned || (isSingleItemOrder && (hasOutboundReturn || Number(order.refundAmount || 0) > 0));
   const canReplaceForOrder = !readOnly && !deleted && !order.hasOutbound && !isCancelledStatus(order.status)
     && !hasOrderRefundState(order) && !isItemReturned && Boolean(order.matchedShopId)
-    && Boolean(item.matchedProduct?.shopProductId && item.matchedProduct.sourceType === "shopProduct") && !isCompositeMatch;
+    && Boolean(item.matchedProduct?.shopProductId && item.matchedProduct.sourceType === "shopProduct")
+    && (!isCompositeMatch || item.matchedProduct?.orderOnlyReplacement === true);
   const onReplaceForOrder = canReplaceForOrder ? () => onOpenMatchEditor(order, item, { orderOnlyReplacement: true }) : undefined;
   const originalOrderedName = item.matchedProduct?.orderOnlyReplacement ? item.productName : undefined;
   const returnedQuantity = platformRefundQuantity > 0
@@ -3063,11 +3236,18 @@ export function OrderItemBundleGroup({
         : []);
   const isJd = isJdPlatformOrder ?? isJdOrder(order.platform);
   const isMeituan = isMeituanPlatformOrder ?? isMeituanOrder(order.platform);
-  const platformImage = item.platformImage ? {
-    thumbnail: item.thumb || item.platformImage,
-    original: item.platformImage,
-    productName: item.productName,
-  } : undefined;
+  const platformProduct = getPlatformOrderItemDisplay(item, order.platform);
+  const match = item.matchedProduct;
+  const primaryMatchDetails = (display: typeof displays[number]): MatchedProductDetail[] | undefined => {
+    if (!platformProduct || !match || ("isUnmatched" in match && match.isUnmatched) || ("ignoreOutbound" in match && match.ignoreOutbound)
+      || (!match.shopProductId && !match.productId)) return undefined;
+    return [{
+      name: match.name,
+      sku: match.sku || "",
+      image: match.image || null,
+      quantity: display.quantity,
+    }];
+  };
   const singleMatchedShopProductId = String(item.matchedProduct?.shopProductId || item.matchedProduct?.id || "").trim();
   const canAdoptMeituanImage = Boolean(
     isMeituan
@@ -3093,15 +3273,26 @@ export function OrderItemBundleGroup({
     const accessoryDisplays = explicitlyTypedAccessoryDisplays.length > 0
       ? explicitlyTypedAccessoryDisplays
       : displays.slice(compositeDisplays.length);
+    const shownDisplays = platformProduct ? compositeDisplays.slice(0, 1) : compositeDisplays;
+    const compositeDetails = platformProduct ? compositeDisplays.map((display) => ({
+      name: display.name,
+      sku: display.sku,
+      image: display.image,
+      quantity: display.quantity,
+      onPurchase: purchaseAction(display),
+    })) : undefined;
 
     return (
       <div className="space-y-1.5">
-        {compositeDisplays.map((display, compositeIndex) => (
+        {shownDisplays.map((display, compositeIndex) => (
           <ProductStripItem
             key={`${item.productNo || item.productName}-${index}-${display.sku}-${compositeIndex}`}
             display={display}
-            onPurchase={purchaseAction(display)}
-            platformImage={compositeIndex === 0 ? platformImage : undefined}
+            onPurchase={platformProduct ? undefined : purchaseAction(display)}
+            platformProduct={platformProduct}
+            matchedDetails={compositeDetails}
+            onReplaceForOrder={compositeIndex === 0 ? onReplaceForOrder : undefined}
+            originalOrderedName={compositeIndex === 0 ? originalOrderedName : undefined}
             compact={compact}
             showEditMatch={!deleted && !readOnly}
             onEditMatch={() => onOpenMatchEditor(order, item)}
@@ -3186,7 +3377,8 @@ export function OrderItemBundleGroup({
         key={`${item.productNo || item.productName}-${index}-${display.sku}-0`}
         display={display}
         onPurchase={purchaseAction(display, !isCompositeMatch)}
-        platformImage={platformImage}
+        platformProduct={platformProduct}
+        matchedDetails={primaryMatchDetails(display)}
         onReplaceForOrder={onReplaceForOrder}
         originalOrderedName={originalOrderedName}
         compact={compact}
@@ -3218,7 +3410,8 @@ export function OrderItemBundleGroup({
       <ProductStripItem
         display={mainDisplay}
         onPurchase={purchaseAction(mainDisplay, true)}
-        platformImage={platformImage}
+        platformProduct={platformProduct}
+        matchedDetails={primaryMatchDetails(mainDisplay)}
         onReplaceForOrder={onReplaceForOrder}
         originalOrderedName={originalOrderedName}
         compact={compact}
@@ -4345,6 +4538,7 @@ export const OrderCard = memo(function OrderCard({
     : "text-emerald-600 dark:text-emerald-400";
   const autoCompleteFailed = hasAutoCompleteFailure(order);
   const autoOutboundFailed = hasAutoOutboundFailure(order);
+  const autoOutboundRecoveryMessage = getAutoOutboundRecoveryMessage(order.autoOutboundError, !readOnly && Boolean(onOpenItemPurchase));
   const compactDeadlineDisplay = formatCompactDateTime(deadlineDisplay, true);
 
   return (
@@ -4362,7 +4556,7 @@ export const OrderCard = memo(function OrderCard({
           maskedPhone={customerMaskedPhone !== "-" ? customerMaskedPhone : undefined}
         />
       ) : null}
-      <article className="overflow-visible rounded-[26px] border border-black/8 bg-white/78 shadow-xs transition-all hover:border-black/12 dark:border-white/10 dark:bg-white/4 sm:rounded-[30px]">
+      <article className="min-w-0 overflow-visible rounded-[26px] border border-black/8 bg-white/78 shadow-xs transition-all hover:border-black/12 dark:border-white/10 dark:bg-white/4 sm:rounded-[30px]">
         <div className="border-b border-black/6 px-3.5 py-3.5 dark:border-white/6 sm:px-5 sm:py-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between sm:gap-4">
           <div className="min-w-0 flex-1">
@@ -4427,7 +4621,7 @@ export const OrderCard = memo(function OrderCard({
                   {shouldShowAutoOutboundRecovery(order) ? (
                     readOnly ? (
                       <span
-                        title={order.autoOutboundError || "自动出库失败"}
+                        title={autoOutboundRecoveryMessage}
                         className="inline-flex h-7 items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2 text-[11px] font-medium leading-none text-rose-700 dark:text-rose-400 sm:h-8 sm:gap-1.5 sm:px-2.5 sm:text-[13px]"
                       >
                         <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
@@ -4471,18 +4665,12 @@ export const OrderCard = memo(function OrderCard({
                           <div className="relative rounded-xl border border-slate-200/90 bg-white/98 px-3.5 py-2.5 text-xs shadow-xl dark:border-white/12 dark:bg-[#171b22]/96">
                             {/* 小三角 */}
                             <div className="absolute top-full left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1 rotate-45 border-r border-b border-slate-200/90 bg-white dark:border-white/12 dark:bg-[#171b22]" />
-                            <div className="font-semibold text-rose-600 dark:text-rose-400 mb-1 flex items-center justify-between">
-                              <div className="flex items-center gap-1.5">
-                                <TriangleAlert size={12} className="shrink-0" />
-                                <span>自动出库失败原因</span>
-                              </div>
-                              <span className="text-[10px] font-normal text-rose-500/80 bg-rose-500/10 px-1.5 py-0.5 rounded-full">可点击重试</span>
+                            <div className="mb-1 flex items-center gap-1.5 font-semibold text-rose-600 dark:text-rose-400">
+                              <TriangleAlert size={12} className="shrink-0" />
+                              <span>自动出库失败原因</span>
                             </div>
                             <div className="text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-300 wrap-break-word font-normal text-left">
-                              {order.autoOutboundError || "未知异常，请检查库存或点击按钮重新尝试出库。"}
-                            </div>
-                            <div className="mt-2 pt-1.5 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-[10px] text-rose-600 dark:text-rose-400 font-medium">
-                              <span>点击按钮立即重新执行出库</span>
+                              {autoOutboundRecoveryMessage}
                             </div>
                           </div>
                         </div>
@@ -4703,8 +4891,8 @@ export const OrderCard = memo(function OrderCard({
         </div>
       </div>
 
-      <div className="px-3.5 py-3 sm:px-5 sm:py-4">
-        <div className="grid gap-3">
+      <div className="min-w-0 px-3.5 py-3 sm:px-5 sm:py-4">
+        <div className="grid min-w-0 grid-cols-1 gap-3">
           {usefulCustomerRemark ? (
             <div
               className="flex items-start gap-2.5 rounded-[18px] border border-amber-500/20 bg-amber-500/10 px-3 py-2.5 text-amber-950 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100 sm:rounded-2xl sm:px-3.5 sm:py-3"
@@ -4723,7 +4911,7 @@ export const OrderCard = memo(function OrderCard({
             </div>
           ) : null}
           {visibleItems.length > 0 ? (
-            <div className="rounded-[18px] border border-black/6 bg-black/[0.02] px-2.5 py-2 dark:border-white/8 dark:bg-white/[0.025] sm:rounded-2xl sm:px-4 sm:py-3">
+            <div className="min-w-0 rounded-[18px] border border-black/6 bg-black/[0.02] px-2.5 py-2 dark:border-white/8 dark:bg-white/[0.025] sm:rounded-2xl sm:px-4 sm:py-3">
               <div className="flex items-center justify-between gap-3 pb-2 border-b border-black/6 dark:border-white/6">
                 <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
                   {visibleItems.length > 1 ? "商品列表" : "商品"}

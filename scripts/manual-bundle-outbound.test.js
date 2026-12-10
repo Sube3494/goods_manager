@@ -14,7 +14,9 @@ const tx = {
   shopProduct: {
     findMany: async ({ where } = {}) => where?.OR
       ? products.filter((p) => where.OR.some((condition) => condition.sku === p.sku || condition.jdSkuId === p.jdSkuId && p.jdSkuId))
-      : products,
+      : where?.id?.in
+        ? products.filter((p) => where.id.in.includes(p.id) && (!where.shopId || p.shopId === where.shopId) && !p.isDiscontinued)
+        : products,
     findFirst: async ({ where } = {}) => where?.id
       ? products.find((p) => p.id === where.id && (!where.shopId || p.shopId === where.shopId))
       : products[0],
@@ -60,10 +62,11 @@ const remove = (currentBundleItems) => PATCH(new Request("http://localhost/api/o
   method: "PATCH", headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ removeComponentIndex: 1, currentBundleItems }),
 }), { params: Promise.resolve({ id: "order-1", itemId: "item-1" }) });
-const replace = (productId, quantity) => PATCH(new Request("http://localhost/api/orders/order-1/items/item-1/match", {
+const replaceItems = (items) => PATCH(new Request("http://localhost/api/orders/order-1/items/item-1/match", {
   method: "PATCH", headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ orderOnlyReplacement: true, productId, items: [{ id: productId, quantity }] }),
+  body: JSON.stringify({ orderOnlyReplacement: true, productId: items.map(({ id }) => id).join("+"), items }),
 }), { params: Promise.resolve({ id: "order-1", itemId: "item-1" }) });
+const replace = (id, quantity) => replaceItems([{ id, quantity }]);
 
 beforeEach(() => {
   created = null;
@@ -148,6 +151,38 @@ test("本单换货拦截错误门店、库存不足和已出库订单", async ()
   expect((await replace("main", 1)).status).toBe(409);
   expect(order.items[0].rawPayload).toBe(original);
   expect(returned).toBe(0);
+});
+
+test("本单组合换货仅按各替代商品所选数量出库，并保留平台关联", async () => {
+  order.status = "待配送";
+  order.items[0].platformSkuId = "123456789012";
+  products[0].meituanSkuId = "123456789012";
+  products.push({ id: "extra", shopId: "shop-1", productName: "替代二", sku: "extra", shop: { id: "shop-1", name: "测试店" } });
+  const result = await replaceItems([{ id: "extra", quantity: 2 }, { id: "kept", quantity: 1 }]);
+  expect(result.status).toBe(200);
+  expect(order.items[0]).toMatchObject({ productName: "main", productNo: "main", platformSkuId: "123456789012", quantity: 3 });
+  expect(order.items[0].rawPayload.manualMatchedProduct).toMatchObject({
+    orderOnlyReplacement: true,
+    isCompositeMatch: true,
+    compositeItems: [{ shopProductId: "extra", quantity: 2 }, { shopProductId: "kept", quantity: 1 }],
+  });
+  expect(await backfillPlatformIdsForSyncedAutoPickOrder("user-1", "order-1")).toEqual({ count: 0, details: [] });
+  expect(products[0].meituanSkuId).toBe("123456789012");
+  expect(await createOutboundFromAutoPickOrder("user-1", "order-1")).toMatchObject({ ok: true });
+  expect(deducted.map(({ shopProductId, quantity }) => ({ shopProductId, quantity }))).toEqual([
+    { shopProductId: "extra", quantity: 2 }, { shopProductId: "kept", quantity: 1 },
+  ]);
+});
+
+test("本单组合换货拒绝跨店、缺货和非法数量，保留原匹配", async () => {
+  order.status = "待配送";
+  const original = order.items[0].rawPayload;
+  const items = [{ id: "kept", quantity: 1 }, { id: "removed", quantity: 1 }];
+  expect((await replaceItems(items)).status).toBe(409);
+  expect((await replaceItems([{ id: "kept", quantity: 1.5 }, items[1]])).status).toBe(400);
+  products.find((product) => product.id === "removed").shopId = "other-shop";
+  expect((await replaceItems(items)).status).toBe(400);
+  expect(order.items[0].rawPayload).toBe(original);
 });
 
 test("换货后添加配件沿用替代品，过期门店参数不会把主商品切回原商品", async () => {

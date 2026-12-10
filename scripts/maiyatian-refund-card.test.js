@@ -5,7 +5,7 @@ import { InventoryService } from "../src/services/inventoryService";
 mock.module("../src/components/ui/Toast", () => ({ useToast: () => ({ showToast: () => {} }) }));
 const { OrderCard, OrderItemBundleGroup, OrderStatusProfitPreview, getOrderProfitPreviewItems } = await import("../src/app/orders/OrderCard");
 
-test("商品行保留平台订单图，便于核对 ID 匹配和本单换货", () => {
+test("自动匹配和本单换货的主商品行都保留平台原图和标题", () => {
   const shopImage = "https://example.com/matched.jpg";
   const orderImage = "https://example.com/ordered.jpg";
   const item = {
@@ -21,16 +21,17 @@ test("商品行保留平台订单图，便于核对 ID 匹配和本单换货", (
   const matched = render(item);
   expect(matched).toContain('alt="平台订单图 · 下单商品"');
   expect(matched).toContain(`src="${orderImage}"`);
-  expect(matched).toContain("店铺匹配商品");
-  expect(matched).toContain("ID匹配");
+  expect(matched).toContain('title="下单商品"');
+  expect(matched).toContain('aria-label="查看系统匹配商品"');
+  expect(matched).not.toContain("店铺匹配商品");
   expect(matched).not.toContain(shopImage);
 
   const replaced = render({ ...item, matchedProduct: { ...item.matchedProduct, orderOnlyReplacement: true } });
   expect(replaced).toContain(`src="${orderImage}"`);
-  expect(replaced).toContain("本单换货 · 原下单 下单商品");
+  expect(replaced).toContain("本单换货");
 
   const withoutPlatformImage = render({ ...item, thumb: shopImage, platformImage: null });
-  expect(withoutPlatformImage).toContain(`src="${shopImage}"`);
+  expect(withoutPlatformImage).not.toContain(shopImage);
   expect(withoutPlatformImage).not.toContain("平台订单图");
 });
 

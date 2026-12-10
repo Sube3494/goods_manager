@@ -15,7 +15,7 @@ export type OrderShortageItem = {
 
 export type OrderPurchaseDraft = PurchaseOrder & {
   sourceOrderId?: string;
-  directReceive?: boolean;
+  isDraft?: boolean;
   isExistingPurchase?: boolean;
   newPurchaseDraft?: PurchaseOrder & { sourceOrderId?: string };
 };
@@ -46,7 +46,7 @@ export function createOrderItemPurchaseDraft(
       missingQuantity: item.quantity,
       mappedShopName: item.shopName || undefined,
     }], localShops, "missing"),
-    directReceive: true,
+    isDraft: true,
   };
 }
 

@@ -189,12 +189,12 @@ export function DatePicker({
       >
         <div className="flex items-center justify-center gap-2 min-w-0 flex-1">
             {!isCompact && <CalendarIcon size={14} className={cn("shrink-0", selectedDate ? "text-primary" : "text-muted-foreground")} />}
-            <div className="min-w-0">
+            <div className={cn("min-w-0", selectedDate && secondaryLabel && "flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5")}>
               <span className={cn("block truncate", selectedDate ? "text-foreground font-medium" : "text-muted-foreground")}>
                 {selectedDate ? format(selectedDate, mode === "month" ? "yyyy-MM" : "yyyy-MM-dd") : placeholder}
               </span>
               {selectedDate && secondaryLabel && (
-                <span className="block text-[11px] leading-tight text-muted-foreground tabular-nums">{secondaryLabel}</span>
+                <span className="whitespace-nowrap text-muted-foreground tabular-nums">{secondaryLabel}</span>
               )}
             </div>
         </div>

@@ -51,6 +51,7 @@ import {
   getProductCostStatusText,
   getStatusTone,
   getAutoOutboundRecoveryTargetItem,
+  getAutoOutboundRecoveryMessage,
   shouldShowAutoOutboundRecovery,
   toCurrency,
   OrderProfitBadge,
@@ -64,6 +65,7 @@ import { isRematchReturnReason } from "@/lib/outboundReturnMeta";
 import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from "framer-motion";
 import { DeliveryDispatchModal } from "@/components/Orders/DeliveryDispatchModal";
 import { OrderExtraExpenseModal } from "@/components/Orders/OrderExtraExpenseModal";
+import { OrderWorkflowNotices } from "@/components/Orders/OrderMatchingNotice";
 import { OrderReturnPhotosButton } from "@/components/Orders/OrderReturnPhotosButton";
 import { OrderActionButton as ActionButton } from "@/components/Orders/OrderActionButton";
 import { isMeituanReturnPhotoPlatform } from "@/lib/orderReturnPhotos";
@@ -72,63 +74,6 @@ import type { OpenOrderItemPurchase } from "./OrderCard";
 
 const CompactOrderRouteModal = dynamic(() => import("@/components/Orders/OrderRouteModal").then((module) => module.OrderRouteModal), { ssr: false });
 const CompactCustomerHistoryModal = dynamic(() => import("@/components/Orders/CustomerHistoryModal").then((module) => module.CustomerHistoryModal), { ssr: false });
-
-const ORDER_WORKFLOW_TIPS = [
-  "想减少手动补录？请先通过采购入库，增加库存并记录采购成本。",
-  "采购入库时，请核对店铺、商品、数量和单价，方便后续出库核算成本。",
-  "订单商品未匹配时，请先关联正确商品，方便系统处理库存和成本。",
-  "遇到库存不足或成本缺失，请先检查采购入库记录，再处理出库或补录成本。",
-];
-
-function OrderWorkflowTips() {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const reducedMotion = useReducedMotion();
-
-  useEffect(() => {
-    if (paused || reducedMotion) return;
-    const timer = window.setInterval(() => {
-      setActiveIndex((index) => (index + 1) % ORDER_WORKFLOW_TIPS.length);
-    }, 4000);
-    return () => window.clearInterval(timer);
-  }, [paused, reducedMotion]);
-
-  return (
-    <button
-      type="button"
-      aria-label={`操作提示：${ORDER_WORKFLOW_TIPS[activeIndex]}。点击查看下一条`}
-      title={`${ORDER_WORKFLOW_TIPS[activeIndex]}（点击切换，悬停暂停）`}
-      onClick={() => setActiveIndex((index) => (index + 1) % ORDER_WORKFLOW_TIPS.length)}
-      onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") setPaused(true);
-      }}
-      onPointerLeave={(event) => {
-        if (event.pointerType === "mouse") setPaused(false);
-      }}
-      onFocus={(event) => {
-        if (event.currentTarget.matches(":focus-visible")) setPaused(true);
-      }}
-      onBlur={() => setPaused(false)}
-      className="flex min-h-11 w-full min-w-0 flex-1 items-start gap-2.5 rounded-lg px-0 py-1 text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-0 sm:w-auto sm:items-center sm:px-2"
-    >
-      <FileText size={13} className="mt-[3px] shrink-0 text-primary/70 sm:mt-0" aria-hidden="true" />
-      <span className="relative block h-10 min-w-0 flex-1 overflow-hidden sm:h-5">
-        <AnimatePresence initial={false} mode="wait">
-          <motion.span
-            key={activeIndex}
-            initial={{ opacity: 0, y: reducedMotion ? 0 : 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: reducedMotion ? 0 : -12 }}
-            transition={{ duration: reducedMotion ? 0 : 0.25 }}
-            className="block line-clamp-2 break-words leading-5 sm:line-clamp-none sm:truncate"
-          >
-            {ORDER_WORKFLOW_TIPS[activeIndex]}
-          </motion.span>
-        </AnimatePresence>
-      </span>
-    </button>
-  );
-}
 
 function OrderListSkeleton({ count = 3, cardMode = false }: { count?: number; cardMode?: boolean }) {
   return (
@@ -257,6 +202,7 @@ function CompactTodayOrderCard({
   const queuedSelfDeliveryTitle = selfDeliveryQueue?.error || (selfDeliveryQueued ? "已标记拣货后自动自配，点击取消" : "先标记，平台完成拣货后自动发起自配");
 
   const showAutoOutboundRecovery = shouldShowAutoOutboundRecovery(order);
+  const autoOutboundRecoveryMessage = getAutoOutboundRecoveryMessage(order.autoOutboundError, !readOnly && Boolean(onOpenItemPurchase));
   const syncing = actingId === `${order.id}:sync`;
   const shopName = order.matchedShopName || order.rawShopName || order.shopId || "未匹配店铺";
   const deadlineDisplay = getDeadlineDisplay(order);
@@ -316,7 +262,7 @@ function CompactTodayOrderCard({
               <QueuedSelfDeliveryNotice order={order} />
               {showAutoOutboundRecovery ? (
                 readOnly ? (
-                  <span title={order.autoOutboundError || "自动出库失败"} className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  <span title={autoOutboundRecoveryMessage} className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300">
                     <TriangleAlert size={12} />出库
                   </span>
                 ) : (
@@ -324,7 +270,7 @@ function CompactTodayOrderCard({
                     type="button"
                     onClick={handleAutoOutboundRecovery}
                     disabled={actingId === `${order.id}:outbound`}
-                    title={order.autoOutboundError || "自动出库失败，点击处理"}
+                    title={autoOutboundRecoveryMessage}
                     className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-700 transition hover:border-rose-500/40 hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-60 dark:text-rose-300 cursor-pointer"
                   >
                     {actingId === `${order.id}:outbound` ? <Loader2 size={12} className="animate-spin" /> : <TriangleAlert size={12} />}
@@ -1176,7 +1122,6 @@ export function TodayOrdersView({
               localShops,
             );
             onOpenPurchaseDraft(draft);
-            showToast("库存不足，已扣除在途采购并按剩余缺口生成采购草稿", "warning");
             return;
           }
         }
@@ -1495,7 +1440,7 @@ export function TodayOrdersView({
 
           <div className="flex items-center justify-between gap-3 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.07]">
             <span className="hidden shrink-0 font-mono text-xs font-semibold tabular-nums text-muted-foreground sm:inline">{filteredOrders.length} 张订单</span>
-            <OrderWorkflowTips />
+            <OrderWorkflowNotices />
             <div className="hidden shrink-0 rounded-full border border-black/8 bg-black/[0.03] p-1 dark:border-white/10 dark:bg-white/[0.04] sm:inline-flex" role="group" aria-label="订单布局">
               <button
                 type="button"

@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import {
-  CheckSquare,
   LayoutGrid,
   List,
   Loader2,
@@ -12,7 +11,6 @@ import {
   Package,
   Plus,
   Search,
-  Square,
   X,
 } from "lucide-react";
 import { ProductSelectionIndicator, ProductSelectionThumbnail } from "@/components/Goods/ProductSelectionVisuals";
@@ -181,6 +179,8 @@ interface ProductSelectionModalProps {
   showPlatformSelector?: boolean;
   imageOnly?: boolean;
   allowMultipleToggle?: boolean; // 是否允许切换多选开关
+  multipleToggleLabel?: string;
+  multipleToggleDescription?: string;
   minimalView?: boolean;
   showCategoryFilter?: boolean;
   showSortSelector?: boolean;
@@ -256,6 +256,8 @@ export function ProductSelectionModal({
   loadAllOnOpen = false,
   respectPublicVisibility = true,
   allowMultipleToggle = false,
+  multipleToggleLabel = "组合匹配",
+  multipleToggleDescription = "勾选多件合并绑定（如礼盒套装）",
   defaultLibraryId,
   lockLibraryId,
   allowLibrarySwitch = true,
@@ -1122,9 +1124,9 @@ export function ProductSelectionModal({
           {allowMultipleToggle ? (
             <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-black/[0.06] bg-black/[0.02] px-3.5 py-2 dark:border-white/[0.07] dark:bg-white/[0.03]">
               <div className="flex items-center gap-2 text-left">
-                <span className="text-xs font-bold text-foreground">组合匹配</span>
+                <span className="text-xs font-bold text-foreground">{multipleToggleLabel}</span>
                 <span className="hidden text-[11px] text-muted-foreground sm:inline">
-                  勾选多件合并绑定（如礼盒套装）
+                  {multipleToggleDescription}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -1136,6 +1138,7 @@ export function ProductSelectionModal({
                 <label className="relative inline-flex shrink-0 cursor-pointer select-none items-center">
                   <input
                     type="checkbox"
+                    aria-label={multipleToggleLabel}
                     checked={!localSingleSelect}
                     onChange={(e) => {
                       const isMultiple = e.target.checked;
@@ -1542,80 +1545,42 @@ export function ProductSelectionModal({
             </div>
           ) : null}
 
-          {/* 移动端信息行 */}
-          <div className="mb-2.5 flex items-center justify-between gap-2 text-xs sm:hidden">
-            <div className="flex items-center gap-2 whitespace-nowrap text-muted-foreground">
-              <span>
-                已选{" "}
-                <span className="font-mono font-bold tabular-nums text-foreground">
-                  {tempSelectedIds.length}
-                </span>{" "}
-                项
+          <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-nowrap text-xs">
+              {!localSingleSelect ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleToggleSelectAll}
+                    aria-pressed={allFilteredSelected}
+                    aria-busy={isSelectingAll}
+                    disabled={selectableProducts.length === 0 || isSelectingAll}
+                    className="group inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-1.5 font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {isSelectingAll ? <Loader2 size={16} className="shrink-0 animate-spin" aria-hidden="true" /> : (
+                      <ProductSelectionIndicator selected={allFilteredSelected} className="size-4" />
+                    )}
+                    {isSelectingAll ? "正在全选" : allFilteredSelected ? "取消全选" : "全选"}
+                  </button>
+                  <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border" />
+                </>
+              ) : null}
+              <span className="text-muted-foreground">
+                已选 <strong className="font-semibold tabular-nums text-foreground">{tempSelectedIds.length}</strong> 项
               </span>
               {!localSingleSelect && tempSelectedIds.length > 0 ? (
                 <button
                   type="button"
                   onClick={handleClearTempSelection}
-                  className="cursor-pointer text-[11px] font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  className="inline-flex min-h-8 cursor-pointer items-center rounded-md px-1.5 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   清空
                 </button>
               ) : null}
             </div>
-            {!localSingleSelect ? (
-              <button
-                type="button"
-                onClick={handleToggleSelectAll}
-                disabled={selectableProducts.length === 0 || isSelectingAll}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-black/10 bg-white px-3 py-1 text-[11.5px] font-bold text-foreground transition-colors hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/12 dark:bg-white/[0.05] dark:hover:bg-white/[0.09]"
-              >
-                {allFilteredSelected ? <CheckSquare size={12.5} /> : <Square size={12.5} />}
-                <span>
-                  {isSelectingAll ? "全选中..." : allFilteredSelected ? "取消全选" : "全选"}
-                </span>
-              </button>
-            ) : null}
-          </div>
-
-          {/* 操作栏：桌面左右分区 / 移动底行 */}
-          <div className="flex w-full items-center justify-between gap-2.5">
-            {/* 桌面端左侧：全选 + 已选计数 + 清空 */}
-            <div className="hidden items-center gap-3 sm:flex">
-              {!localSingleSelect ? (
-                <button
-                  type="button"
-                  onClick={handleToggleSelectAll}
-                  disabled={selectableProducts.length === 0 || isSelectingAll}
-                  className="inline-flex h-9.5 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-white px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
-                >
-                  {allFilteredSelected ? <CheckSquare size={13.5} /> : <Square size={13.5} />}
-                  <span>
-                    {isSelectingAll ? "全选中..." : allFilteredSelected ? "取消全选" : "全选"}
-                  </span>
-                </button>
-              ) : null}
-              <div className="flex items-center gap-2 whitespace-nowrap text-xs font-medium text-muted-foreground">
-                <span>
-                  已选{" "}
-                  <strong className="font-mono text-[13px] font-black tabular-nums text-foreground">
-                    {tempSelectedIds.length}
-                  </strong>{" "}
-                  项
-                </span>
-                {!localSingleSelect && tempSelectedIds.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={handleClearTempSelection}
-                    className="cursor-pointer text-xs font-semibold text-muted-foreground/80 transition-colors hover:text-foreground"
-                  >
-                    清空
-                  </button>
-                ) : null}
-              </div>
-            </div>
 
             {/* 右侧主次按钮（移动端撑满底行） */}
-            <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+            <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:shrink-0">
               {onClear ? (
                 <button
                   type="button"
@@ -1644,9 +1609,6 @@ export function ProductSelectionModal({
                 )}
               >
                 {confirmLabel || "确认添加"}
-                {tempSelectedIds.length > 0 ? (
-                  <span className="ml-1 font-mono tabular-nums">({tempSelectedIds.length})</span>
-                ) : null}
               </button>
             </div>
           </div>

@@ -656,7 +656,6 @@ export function AllOrdersView({
               localShops,
             );
             onOpenPurchaseDraft(draft);
-            showToast("库存不足，已扣除在途采购并按剩余缺口生成采购草稿", "warning");
             return;
           }
         }

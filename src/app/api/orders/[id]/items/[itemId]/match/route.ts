@@ -208,9 +208,9 @@ export async function PATCH(
       : undefined;
     const isAddingComponent = Boolean(body?.isAddingComponent);
 
-    if (isOrderOnlyReplacement && (!productId || /[+＋]/.test(productId) || shouldClear
+    if (isOrderOnlyReplacement && (!productId || shouldClear
       || isAddingComponent || removeComponentIndex !== undefined || body?.componentIndex !== undefined)) {
-      return NextResponse.json({ error: "本单换货请选择一件替代商品" }, { status: 400 });
+      return NextResponse.json({ error: "请选择本单的替代商品" }, { status: 400 });
     }
 
     if (!shouldClear && removeComponentIndex === undefined && !productId) {
@@ -355,12 +355,12 @@ export async function PATCH(
     const bundleShopId = hasOrderReplacement ? orderMatchedShopId : body?.shopId || orderMatchedShopId;
     const bundleMainQuantity = hasOrderReplacement ? Number(storedMatch.quantity) || orderItem.quantity : orderItem.quantity;
     if (hasOrderReplacement && (isAddingComponent || replaceComponentIndex !== undefined || removeComponentIndex !== undefined)) {
-      const replacementId = String(storedMatch.shopProductId || "").trim();
-      const replacement = bundleShopId && replacementId && await prisma.shopProduct.findFirst({
-        where: { id: replacementId, shopId: bundleShopId, shop: { userId: targetUserId }, deletedAt: null, isDiscontinued: false },
+      const replacementIds = String(storedMatch.shopProductId || "").split(/[+＋]/).map((id) => id.trim()).filter(Boolean);
+      const replacements = bundleShopId && replacementIds.length ? await prisma.shopProduct.findMany({
+        where: { id: { in: replacementIds }, shopId: bundleShopId, shop: { userId: targetUserId }, deletedAt: null, isDiscontinued: false },
         select: { id: true },
-      });
-      if (!replacement) {
+      }) : [];
+      if (!replacementIds.length || replacements.length !== replacementIds.length) {
         return NextResponse.json({ error: "本单替代商品在当前店铺已不可用，请重新选择" }, { status: 409 });
       }
     }
@@ -428,6 +428,10 @@ export async function PATCH(
     const productIds = productId.split(/[+＋]/).map((item) => item.trim()).filter(Boolean);
 
     const rawItems: Array<{ id: string; quantity?: number }> = Array.isArray(body?.items) ? body.items : [];
+    if (isOrderOnlyReplacement && (!productIds.length || new Set(productIds).size !== productIds.length
+      || rawItems.some((item) => item?.quantity != null && (!Number.isSafeInteger(Number(item.quantity)) || Number(item.quantity) < 1)))) {
+      return NextResponse.json({ error: "请为每款替代商品填写正整数数量" }, { status: 400 });
+    }
     const itemsQtyMap = new Map<string, number>();
     for (const item of rawItems) {
       if (item && item.id) {
@@ -803,10 +807,11 @@ export async function PATCH(
     }
 
     if (productIds.length > 1) {
-      const shopProducts = await prisma.shopProduct.findMany({
+      const foundProducts = await prisma.shopProduct.findMany({
         where: {
           id: { in: productIds },
           shop: { userId: targetUserId },
+          ...(isOrderOnlyReplacement ? { shopId: orderMatchedShopId, deletedAt: null, isDiscontinued: false } : {}),
         },
         select: {
           id: true,
@@ -815,9 +820,11 @@ export async function PATCH(
           productName: true,
           sku: true,
           productImage: true,
+          isBundle: true,
           product: {
             select: {
               image: true,
+              isBundle: true,
             },
           },
           shop: {
@@ -828,8 +835,27 @@ export async function PATCH(
         },
       });
 
-      if (shopProducts.length !== new Set(productIds).size) {
+      if (foundProducts.length !== new Set(productIds).size) {
         return NextResponse.json({ error: "部分店铺商品已不存在或无权访问，请重新选择完整组合" }, { status: 400 });
+      }
+      const productsById = new Map(foundProducts.map((product) => [product.id, product]));
+      const shopProducts = [...new Set(productIds)].flatMap((id) => {
+        const product = productsById.get(id);
+        return product ? [product] : [];
+      });
+      if (isOrderOnlyReplacement) {
+        const shortages = await Promise.all(shopProducts
+          .filter((product) => !product.isBundle && !product.product?.isBundle)
+          .map(async (product) => {
+            const { _sum } = await prisma.purchaseOrderItem.aggregate({
+              where: { shopProductId: product.id, remainingQuantity: { gt: 0 }, purchaseOrder: { userId: targetUserId, status: "Received" } },
+              _sum: { remainingQuantity: true },
+            });
+            return (_sum.remainingQuantity || 0) < (itemsQtyMap.get(product.id) || 1);
+          }));
+        if (shortages.some(Boolean)) {
+          return NextResponse.json({ error: "部分替代商品可出库库存不足，请调整数量或重新选择" }, { status: 409 });
+        }
       }
 
       const firstImage = shopProducts[0]?.productImage || shopProducts[0]?.product?.image || null;
@@ -848,6 +874,7 @@ export async function PATCH(
         shopName: shopProducts[0]?.shop?.name || null,
         isManual: true,
         matchMethod: "manual" as const,
+        ...(isOrderOnlyReplacement ? { orderOnlyReplacement: true, ...(autoMatchedProduct ? { autoMatchedProduct } : {}) } : {}),
         isCompositeMatch: true,
         compositeItems: shopProducts.map((p) => {
           const rawItemImg = p.productImage || p.product?.image || null;
@@ -880,7 +907,7 @@ export async function PATCH(
         await tx.autoPickOrderItem.update({
           where: { id: orderItem.id },
           data: {
-            ...(isPlaceholderItem && bundleNames ? {
+            ...(!isOrderOnlyReplacement && isPlaceholderItem && bundleNames ? {
               productName: bundleNames,
               productNo: bundleSkus || orderItem.productNo,
               ...(!isMeituanPlatform(orderItem.order.platform) ? {
@@ -894,6 +921,11 @@ export async function PATCH(
           },
         });
       });
+
+      if (isOrderOnlyReplacement) {
+        await rebuildOutbound();
+        return NextResponse.json({ ok: true, matchedProduct });
+      }
 
       await returnLegacyOutbound(orderItem.order.orderNo);
 
