@@ -3038,7 +3038,7 @@ export default function OrdersPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...data,
-        status: receiveShortagePurchase ? "Received" : "Confirmed",
+        status: receiveShortagePurchase || data.status === "Received" ? "Received" : "Confirmed",
         note: taggedNote,
       }),
     });
@@ -3082,7 +3082,7 @@ export default function OrdersPage() {
       }
     }
 
-    showToast(receiveShortagePurchase ? "现有采购单已确认入库" : "采购单已创建", "success");
+    showToast(receiveShortagePurchase ? "现有采购单已确认入库" : data.status === "Received" ? "采购完成，已入库" : "采购单已创建", "success");
     setPurchaseDraft(null);
     triggerParentRefresh();
   }, [clearProfitUpdating, markProfitUpdating, showToast, triggerParentRefresh, triggerSingleOrderRefresh]);
@@ -4079,6 +4079,7 @@ export default function OrdersPage() {
         <PurchaseOrderModal
           isOpen={Boolean(purchaseDraft)}
           initialData={purchaseDraft}
+          allowDirectReceipt={Boolean(purchaseDraft.isDraft)}
           lockShop={Boolean(purchaseDraft.isDraft && purchaseDraft.shopName && purchaseDraft.items.some((item) => item.shopProductId))}
           notice={purchaseDraft.sourceOrderId && !purchaseDraft.isExistingPurchase
             ? "库存不够。已经买了但还没入库的数量已算在内，这张采购单只列出还需要再买的数量。"

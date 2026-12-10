@@ -31,6 +31,7 @@ interface PurchaseOrderModalProps {
   defaultType?: "Purchase" | "Inbound";
   onCreateNew?: () => void;
   lockShop?: boolean;
+  allowDirectReceipt?: boolean;
   notice?: string;
 }
 
@@ -369,6 +370,7 @@ export function PurchaseOrderModal({
   costBackfillItemId = null,
   defaultType = "Purchase",
   lockShop = false,
+  allowDirectReceipt = false,
   notice,
 }: PurchaseOrderModalProps) {
   const { showToast } = useToast();
@@ -1695,7 +1697,7 @@ export function PurchaseOrderModal({
                             <span>{isSubmitting ? "保存中..." : "保存采购单"}</span>
                           </button>
 
-                          {isNewPurchase ? (
+                          {isNewPurchase && !allowDirectReceipt ? (
                             <button
                               type="submit"
                               disabled={isSubmitting}
