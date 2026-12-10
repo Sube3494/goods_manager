@@ -1533,7 +1533,12 @@ export function TodayOrdersView({
                       />
                     ) : null}
                     <span className="relative">{group.label}</span>
-                    <span className="relative inline-flex items-center justify-center h-5 rounded-full bg-current/10 px-1.5 text-[11px] font-medium leading-none tabular-nums" title="当前筛选条件下的今日订单数">{group.orders.length}</span>
+                    <span
+                      className={`relative inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold leading-none tabular-nums ${activeOrderGroup === group.key ? "opacity-70" : "bg-foreground/8 text-muted-foreground"}`}
+                      title="当前筛选条件下的今日订单数"
+                    >
+                      {group.orders.length}
+                    </span>
                   </button>
                 ))}
               </div>
