@@ -2691,11 +2691,15 @@ type MatchedProductDetail = {
   sku: string;
   image: string | null;
   quantity: number;
+  costPrice?: number | null;
+  costSource?: "outbound" | "current";
+  stock?: number | null;
   onPurchase?: () => void;
 };
 
 function MatchedProductDetails({ products = [], ignored = false }: { products?: MatchedProductDetail[]; ignored?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
   const openedOnHover = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(closeTimer.current), []);
@@ -2715,17 +2719,30 @@ function MatchedProductDetails({ products = [], ignored = false }: { products?: 
         <li key={index} className="flex min-w-0 items-start gap-3 py-2.5 first:pt-0 last:pb-0">
           <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/60 text-muted-foreground ring-1 ring-black/8 dark:ring-white/10">
             {product.image ? (
-              <Image src={product.image} alt={product.name} width={48} height={48} unoptimized className="h-full w-full object-cover" />
+              <button
+                type="button"
+                className="h-full w-full cursor-zoom-in"
+                aria-label={`查看商品图片：${product.name}`}
+                onClick={(event) => { event.stopPropagation(); setPreviewImage(product.image); }}
+              >
+                <Image src={product.image} alt={product.name} width={48} height={48} unoptimized className="h-full w-full object-cover" />
+              </button>
             ) : <Package2 size={16} aria-hidden="true" />}
           </div>
           <div className="min-w-0 flex-1">
             <p className="wrap-break-word text-xs font-medium leading-5">
               {product.name}&nbsp;
-              <span aria-label={`数量 ${product.quantity}`} className="whitespace-nowrap rounded-md bg-black/[0.045] px-1.5 py-0.5 font-mono leading-none tabular-nums text-foreground/80 dark:bg-white/[0.08]">
-                ×{product.quantity}
-              </span>
               {product.sku && !/^[-—]+$/.test(product.sku.trim()) ? (
-                <span className="ml-1.5 whitespace-nowrap rounded-md bg-black/[0.06] px-1.5 py-0.5 text-[11px] text-foreground dark:bg-white/10">货号 <span className="font-mono font-bold">{product.sku}</span></span>
+                <span className="whitespace-nowrap text-[11px] font-normal text-muted-foreground"> · 货号 <span className="font-mono">{product.sku}</span></span>
+              ) : null}
+              <span aria-label={`数量 ${product.quantity}`} className="ml-1 whitespace-nowrap rounded-md bg-slate-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-slate-700 dark:text-slate-300">×{product.quantity}</span>
+              {typeof product.costPrice === "number" && Number.isFinite(product.costPrice) && product.costPrice >= 0 ? (
+                <span className="ml-1 whitespace-nowrap rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-emerald-700 dark:text-emerald-400">
+                  {product.costSource === "outbound" ? "出库成本" : "成本"} ¥{product.costPrice.toFixed(2)}
+                </span>
+              ) : null}
+              {typeof product.stock === "number" && Number.isFinite(product.stock) ? (
+                <span className="ml-1 whitespace-nowrap rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-sky-700 dark:text-sky-300">库存 {product.stock}</span>
               ) : null}
             </p>
           </div>
@@ -2753,6 +2770,7 @@ function MatchedProductDetails({ products = [], ignored = false }: { products?: 
   );
 
   return (
+    <>
     <Popover.Root open={open} onOpenChange={(next) => {
       clearTimeout(closeTimer.current);
       openedOnHover.current = false;
@@ -2813,6 +2831,33 @@ function MatchedProductDetails({ products = [], ignored = false }: { products?: 
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+    {previewImage && typeof document !== "undefined" ? createPortal(
+      <div
+        className="fixed inset-0 z-[200000] flex items-center justify-center bg-black/82 p-4"
+        onClick={() => setPreviewImage(null)}
+      >
+        <button
+          type="button"
+          onClick={() => setPreviewImage(null)}
+          className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/12 text-white transition-colors hover:bg-white/20"
+          aria-label="关闭大图"
+        >
+          <X size={20} />
+        </button>
+        <Image
+          src={previewImage}
+          alt="商品大图"
+          width={1200}
+          height={1200}
+          unoptimized
+          className="max-h-[86dvh] w-full max-w-4xl rounded-2xl object-contain shadow-2xl"
+          onClick={(event) => event.stopPropagation()}
+          onError={() => setPreviewImage(null)}
+        />
+      </div>,
+      document.body
+    ) : null}
+    </>
   );
 }
 
@@ -2877,7 +2922,6 @@ export function ProductStripItem({
   isBundleExpanded?: boolean;
   onToggleBundleExpand?: () => void;
 }) {
-  const [inventoryOpen, setInventoryOpen] = useState(false);
   const [refundDetailsOpen, setRefundDetailsOpen] = useState(false);
   const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -3016,57 +3060,6 @@ export function ProductStripItem({
                 ) : null}
                 {platformProduct ? <MatchedProductDetails products={matchedDetails} ignored={matchMeta?.text === "无需出库"} /> : null}
               </div>
-            ) : null}
-            {typeof display.costPrice === "number" && Number.isFinite(display.costPrice) && display.costPrice >= 0 ? (
-              <HoverCard open={inventoryOpen} onOpenChange={setInventoryOpen} openDelay={150}>
-                <HoverCardTrigger asChild>
-                  <button
-                    type="button"
-                    className="h-6 shrink-0 cursor-help whitespace-nowrap rounded-full bg-emerald-500/10 px-2 leading-6 text-emerald-700 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 dark:text-emerald-400"
-                    aria-label="查看当前库存"
-                    aria-expanded={inventoryOpen}
-                    onFocus={() => setInventoryOpen(true)}
-                    onBlur={() => setInventoryOpen(false)}
-                    onClick={(event) => { event.stopPropagation(); setInventoryOpen(true); }}
-                  >
-                    {display.costSource === "outbound" ? (
-                      <><span className="hidden sm:inline">出库</span>成本</>
-                    ) : (
-                      <><span className="hidden sm:inline">当前</span>成本</>
-                    )} ¥{display.costPrice.toFixed(2)}
-                  </button>
-                </HoverCardTrigger>
-                <HoverCardContent
-                  side="top"
-                  collisionPadding={12}
-                  aria-label="商品库存信息"
-                  className="w-56 max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-black/8 bg-popover p-0 text-popover-foreground shadow-[0_12px_32px_-12px_rgba(15,23,42,0.3)] ring-0 dark:border-white/10 dark:shadow-black/40"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <div className="flex items-center gap-2.5 px-3.5 py-3">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                      <Package2 size={16} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold leading-4">库存信息</p>
-                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground" title={display.stockShopName || undefined}>
-                        {display.stockShopName || "当前商品库存"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mx-3.5 border-t border-foreground/8" />
-                  <div className="flex items-center justify-between gap-3 px-3.5 py-3">
-                    <span className="text-xs text-muted-foreground">当前库存</span>
-                    {typeof display.stock === "number" && Number.isFinite(display.stock) ? (
-                      <span className="inline-flex min-w-10 items-center justify-center rounded-lg bg-emerald-500/10 px-2 py-1 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-                        {display.stock}
-                      </span>
-                    ) : (
-                      <span className="text-xs font-medium text-muted-foreground">暂无库存信息</span>
-                    )}
-                  </div>
-                </HoverCardContent>
-              </HoverCard>
             ) : null}
             {showMatchStatus && matchMeta && !(platformProduct && matchMeta.text === "未匹配") ? (
               <span className={cn(
@@ -3339,6 +3332,9 @@ export function OrderItemBundleGroup({
       sku: match.sku || "",
       image: match.image || null,
       quantity: display.quantity,
+      costPrice: display.costPrice,
+      costSource: display.costSource,
+      stock: display.stock,
     }];
   };
   const singleMatchedShopProductId = String(item.matchedProduct?.shopProductId || item.matchedProduct?.id || "").trim();
@@ -3372,6 +3368,9 @@ export function OrderItemBundleGroup({
       sku: display.sku,
       image: display.image,
       quantity: display.quantity,
+      costPrice: display.costPrice,
+      costSource: display.costSource,
+      stock: display.stock,
       onPurchase: purchaseAction(display),
     })) : undefined;
 
@@ -4696,7 +4695,7 @@ export const OrderCard = memo(function OrderCard({
                         title={autoOutboundRecoveryMessage}
                         className={cn(orderHeaderBadgeClassName, "bg-rose-500/12 text-rose-700 dark:text-rose-300")}
                       >
-                        <TriangleAlert size={13} className="shrink-0" aria-hidden="true" />
+                        <RefreshCw size={13} className="shrink-0" aria-hidden="true" />
                         <span>出库待处理</span>
                       </span>
                     ) : (
@@ -4726,7 +4725,7 @@ export const OrderCard = memo(function OrderCard({
                           {actingId === `${order.id}:outbound` ? (
                             <Loader2 size={13} className="shrink-0 animate-spin" aria-hidden="true" />
                           ) : (
-                            <TriangleAlert size={13} className="shrink-0" aria-hidden="true" />
+                            <RefreshCw size={13} className="shrink-0" aria-hidden="true" />
                           )}
                           <span>{actingId === `${order.id}:outbound` ? "处理中..." : "出库待处理"}</span>
                         </button>
