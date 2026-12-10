@@ -2833,7 +2833,7 @@ function MatchedProductDetails({ products = [], ignored = false, onEditMatch, co
         <button
           type="button"
           aria-label={editUnmatchedDirectly
-            ? "未匹配，改匹配"
+            ? "未匹配，去匹配"
             : `${statusLabel}，查看系统匹配商品${onEditMatch ? "或改匹配" : ""}`}
           className={cn(
             "order-2 inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-semibold focus-visible:outline-2 focus-visible:outline-current",
@@ -2873,7 +2873,9 @@ function MatchedProductDetails({ products = [], ignored = false, onEditMatch, co
           onPointerLeave={(event) => closeAfterHover(event.pointerType)}
         >
           <MatchIcon viewBox="1 1 22 22" size={13} aria-hidden="true" />
-          {onEditMatch && !compact ? <span className="hidden sm:inline">改匹配</span> : null}
+          {onEditMatch && !compact ? (
+            <span className="hidden sm:inline">{editUnmatchedDirectly ? "去匹配" : statusLabel}</span>
+          ) : null}
         </button>
       </Popover.Trigger>
       <Popover.Portal>
