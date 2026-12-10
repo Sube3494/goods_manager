@@ -3036,10 +3036,34 @@ export function ProductStripItem({
                     )} ¥{display.costPrice.toFixed(2)}
                   </button>
                 </HoverCardTrigger>
-                <HoverCardContent side="top" className="w-max max-w-64 border border-black/10 bg-popover text-xs text-popover-foreground shadow-lg ring-0 dark:border-white/15 dark:shadow-black/40" onClick={(event) => event.stopPropagation()}>
-                  <div className="space-y-1">
-                    {display.stockShopName ? <div className="text-muted-foreground">{display.stockShopName}</div> : null}
-                    <div>当前库存：<span className="font-semibold">{typeof display.stock === "number" && Number.isFinite(display.stock) ? display.stock : "暂无库存信息"}</span></div>
+                <HoverCardContent
+                  side="top"
+                  collisionPadding={12}
+                  aria-label="商品库存信息"
+                  className="w-56 max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-black/8 bg-popover p-0 text-popover-foreground shadow-[0_12px_32px_-12px_rgba(15,23,42,0.3)] ring-0 dark:border-white/10 dark:shadow-black/40"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <div className="flex items-center gap-2.5 px-3.5 py-3">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                      <Package2 size={16} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold leading-4">库存信息</p>
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground" title={display.stockShopName || undefined}>
+                        {display.stockShopName || "当前商品库存"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mx-3.5 border-t border-foreground/8" />
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+                    <span className="text-xs text-muted-foreground">当前库存</span>
+                    {typeof display.stock === "number" && Number.isFinite(display.stock) ? (
+                      <span className="inline-flex min-w-10 items-center justify-center rounded-lg bg-emerald-500/10 px-2 py-1 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                        {display.stock}
+                      </span>
+                    ) : (
+                      <span className="text-xs font-medium text-muted-foreground">暂无库存信息</span>
+                    )}
                   </div>
                 </HoverCardContent>
               </HoverCard>
