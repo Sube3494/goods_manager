@@ -7,7 +7,6 @@ import { Component, memo, type ReactNode, useCallback, useEffect, useLayoutEffec
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import {
-  ArrowLeftRight,
   Check,
   CheckCheck,
   ChevronDown,
@@ -28,6 +27,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Repeat2,
   ShoppingBag,
   Store,
   Trash2,
@@ -2653,10 +2653,10 @@ function MatchedProductDetails({ products = [], ignored = false }: { products?: 
               <span aria-label={`数量 ${product.quantity}`} className="whitespace-nowrap rounded-md bg-black/[0.045] px-1.5 py-0.5 font-mono leading-none tabular-nums text-foreground/80 dark:bg-white/[0.08]">
                 ×{product.quantity}
               </span>
+              {product.sku && !/^[-—]+$/.test(product.sku.trim()) ? (
+                <span className="ml-1.5 text-[11px] text-muted-foreground">货号 <span className="font-mono">{product.sku}</span></span>
+              ) : null}
             </p>
-            {product.sku && !/^[-—]+$/.test(product.sku.trim()) ? (
-              <p className="mt-1 break-all text-[11px] text-muted-foreground">货号 <span className="font-mono">{product.sku}</span></p>
-            ) : null}
           </div>
           {product.onPurchase ? (
             <button
@@ -2925,9 +2925,9 @@ export function ProductStripItem({
             compact ? "gap-x-1.5 gap-y-0.5 text-[10px]" : "gap-x-1.5 sm:gap-x-2.5 gap-y-0.5 text-[11px] sm:mt-1"
           )}>
             {shouldShowItemSku ? (
-              <span className="min-w-0 max-w-full truncate font-mono" title={row.sku}>{row.sku}</span>
+              <span className="min-w-0 max-w-full truncate rounded-md bg-black/[0.06] px-1.5 py-0.5 font-mono font-bold text-foreground dark:bg-white/10" title={row.sku}>{row.sku}</span>
             ) : null}
-            <span className="shrink-0">x{row.quantity}</span>
+            <span className="shrink-0 rounded-md bg-black/[0.06] px-1.5 py-0.5 font-bold tabular-nums text-foreground dark:bg-white/10">x{row.quantity}</span>
             {originalOrderedName && platformProduct ? <span className="shrink-0 text-sky-700 dark:text-sky-300">本单换货</span> : null}
             {onReplaceForOrder || platformProduct ? (
               <div className="inline-flex shrink-0 items-center gap-1">
@@ -2937,9 +2937,9 @@ export function ProductStripItem({
                     onClick={onReplaceForOrder}
                     title="仅本单换货"
                     aria-label="仅本单换货"
-                    className="inline-flex min-h-5 shrink-0 cursor-pointer items-center gap-1 rounded-sm px-0.5 font-semibold leading-none text-sky-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-sky-500 dark:text-sky-300"
+                    className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-sky-500/12 px-2 font-semibold leading-none text-sky-700 transition-colors hover:bg-sky-500/22 focus-visible:outline-2 focus-visible:outline-sky-500 dark:text-sky-300"
                   >
-                    <ArrowLeftRight size={11} aria-hidden="true" />
+                    <Repeat2 viewBox="1 1 22 22" className="size-[1.15em] -translate-y-px" aria-hidden="true" />
                     <span>换货</span>
                   </button>
                 ) : null}
