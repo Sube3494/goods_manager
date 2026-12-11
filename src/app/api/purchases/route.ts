@@ -7,7 +7,7 @@ import { getFreshSession } from "@/lib/auth";
 import { hasPermission, SessionUser } from "@/lib/permissions";
 import { FinanceMath } from "@/lib/math";
 import { AUTO_INBOUND_NOTE_KEYWORD, AUTO_INBOUND_TYPE, ORDER_SHORTAGE_PURCHASE_NOTE_KEYWORD } from "@/lib/purchaseOrderTypes";
-import { sanitizePurchaseOrderItems } from "@/lib/purchaseOrderItems";
+import { PurchaseProductNotFoundError, sanitizePurchaseOrderItems } from "@/lib/purchaseOrderItems";
 import { InventoryService } from "@/services/inventoryService";
 import { allocateShippingToPurchaseItems, calculatePurchaseOrderTotalAmount } from "@/lib/purchaseCosting";
 import { parseAsShanghaiTime } from "@/lib/dateUtils";
@@ -27,8 +27,8 @@ export async function resolvePurchaseOrderResponse<T extends {
       image?: string | null;
     } | null;
   }>;
-}>(purchase: T) {
-  const storage = await getStorageStrategy();
+}>(purchase: T, storageStrategy?: Awaited<ReturnType<typeof getStorageStrategy>>) {
+  const storage = storageStrategy ?? await getStorageStrategy();
   const normalizedStatus = purchase.status === "Draft" ? "Confirmed" : purchase.status;
 
   return {
@@ -38,14 +38,16 @@ export async function resolvePurchaseOrderResponse<T extends {
       ? purchase.paymentVouchers.map((voucher) => typeof voucher === "string" ? storage.resolveUrl(voucher) : voucher)
       : purchase.paymentVouchers,
     trackingData: Array.isArray(purchase.trackingData)
-      ? (purchase.trackingData as (TrackingInfo & { url?: string })[]).map((tracking) => ({
-          ...tracking,
-          url: tracking.url ? storage.resolveUrl(tracking.url) : tracking.url,
-          waybillImage: tracking.waybillImage ? storage.resolveUrl(tracking.waybillImage) : tracking.waybillImage,
-          waybillImages: Array.isArray(tracking.waybillImages)
-            ? tracking.waybillImages.map((image) => storage.resolveUrl(image))
-            : tracking.waybillImages,
-        }))
+      ? (purchase.trackingData as (TrackingInfo & { url?: string })[])
+        .filter((tracking) => tracking && typeof tracking === "object" && !Array.isArray(tracking))
+        .map((tracking) => ({
+            ...tracking,
+            url: typeof tracking.url === "string" ? storage.resolveUrl(tracking.url) : tracking.url,
+            waybillImage: typeof tracking.waybillImage === "string" ? storage.resolveUrl(tracking.waybillImage) : tracking.waybillImage,
+            waybillImages: Array.isArray(tracking.waybillImages)
+              ? tracking.waybillImages.filter((image) => typeof image === "string").map((image) => storage.resolveUrl(image))
+              : tracking.waybillImages,
+          }))
       : purchase.trackingData,
     items: purchase.items.map((item) => ({
       ...item,
@@ -360,6 +362,8 @@ function generateOrderId() {
 
 // 创建新采购订单
 export async function POST(request: Request) {
+  let orderId: string | undefined;
+  let isReceiving = false;
   try {
     const session = await getFreshSession() as SessionUser | null;
     if (!session || !session.id) {
@@ -371,7 +375,6 @@ export async function POST(request: Request) {
       type,
       status, 
       date, 
-      totalAmount, 
       items, 
       shippingFees, 
       extraFees,
@@ -390,9 +393,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Permission denied" }, { status: 403 });
     }
 
-    const orderId = generateOrderId();
+    const newOrderId = generateOrderId();
+    orderId = newOrderId;
 
     const normalizedStatus = status === "Draft" ? "Confirmed" : (status || "Confirmed");
+    isReceiving = normalizedStatus === "Received";
+
+    // 在写入前读取响应所需的存储配置，避免入库成功后查询配置失败。
+    const storage = await getStorageStrategy();
 
     const purchase = await prisma.$transaction(async (tx) => {
       const sanitizedItems = await sanitizePurchaseOrderItems(tx, Array.isArray(items) ? items : []);
@@ -413,7 +421,7 @@ export async function POST(request: Request) {
 
       const p = await tx.purchaseOrder.create({
         data: {
-          id: orderId,
+          id: newOrderId,
           type: type || undefined,
           status: normalizedStatus,
           date: date ? parseAsShanghaiTime(date) : new Date(),
@@ -468,12 +476,18 @@ export async function POST(request: Request) {
         }
       }
 
-      return p;
-    });
+      return resolvePurchaseOrderResponse(p, storage);
+    }, isReceiving ? { timeout: 30_000 } : undefined);
 
-    return NextResponse.json(await resolvePurchaseOrderResponse(purchase));
+    return NextResponse.json(purchase);
   } catch (error) {
-    console.error("Failed to create purchase order:", error);
-    return NextResponse.json({ error: "Failed to create purchase order" }, { status: 500 });
+    console.error("Failed to create purchase order:", { orderId, isReceiving }, error);
+    if (error instanceof PurchaseProductNotFoundError) {
+      return NextResponse.json({ error: "采购商品已失效，请重新匹配或重新选择商品后再提交。" }, { status: 409 });
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2028") {
+      return NextResponse.json({ error: isReceiving ? "入库处理超时，请重试。" : "保存采购单超时，请重试。" }, { status: 503 });
+    }
+    return NextResponse.json({ error: isReceiving ? "确认入库失败，请稍后重试。" : "创建采购单失败，请稍后重试。" }, { status: 500 });
   }
 }

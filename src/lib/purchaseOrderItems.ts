@@ -19,6 +19,8 @@ function normalizeEntityId(value: string | null | undefined) {
   return normalized || null;
 }
 
+export class PurchaseProductNotFoundError extends Error {}
+
 export async function sanitizePurchaseOrderItems<T extends PurchaseOrderItemWithRelations>(
   tx: Prisma.TransactionClient,
   items: T[],
@@ -102,7 +104,7 @@ export async function sanitizePurchaseOrderItems<T extends PurchaseOrderItemWith
     const linkedShopProduct = shopProductId ? shopProductMap.get(shopProductId) : null;
 
     if (shopProductId && !linkedShopProduct) {
-      throw new Error(`采购商品不存在：shopProductId=${shopProductId}`);
+      throw new PurchaseProductNotFoundError(`采购商品不存在：shopProductId=${shopProductId}`);
     }
 
     const productId = linkedShopProduct
@@ -112,7 +114,7 @@ export async function sanitizePurchaseOrderItems<T extends PurchaseOrderItemWith
       : null;
 
     if (!shopProductId && requestedProductId && !productId) {
-      throw new Error(`采购主商品不存在：productId=${requestedProductId}`);
+      throw new PurchaseProductNotFoundError(`采购主商品不存在：productId=${requestedProductId}`);
     }
 
     return {
