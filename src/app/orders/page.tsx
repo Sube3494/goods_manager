@@ -4146,7 +4146,7 @@ export default function OrdersPage() {
 
           const resolvedIds = items.map((item) => item.id);
           if (resolvedIds.length === 0) return;
-          const shouldSendItemQuantities = matchEditorTarget?.orderOnlyReplacement || items.length > 1 || items.some((item) => item.quantity > 1);
+          const shouldSendItemQuantities = matchEditorTarget?.orderOnlyReplacement || matchEditorTarget?.isAddingBundleItem || matchEditorTarget?.componentIndex !== undefined || items.length > 1 || items.some((item) => item.quantity > 1);
           void saveManualMatch(
             resolvedIds.join("+"),
             shouldSendItemQuantities ? items : undefined,
@@ -4218,7 +4218,7 @@ export default function OrdersPage() {
                         {matchEditorTarget.itemName}
                       </h3>
                     <div className="text-xs text-muted-foreground">
-                      所选配件将随主商品出库，并计入订单成本。
+                      配件数量为本单总数：选 1 就只发 1 个，不随商品件数翻倍，并计入订单成本。
                     </div>
                   </div>
                 </div>

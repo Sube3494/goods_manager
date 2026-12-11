@@ -454,6 +454,7 @@ export async function PATCH(
           sourceType: "shopProduct",
           shopProductId: c.shopProductId || c.id,
           quantity: c.quantity || 1,
+          quantityMode: c.quantityMode,
         }));
       }
 
@@ -754,6 +755,7 @@ export async function PATCH(
         shopProductId: resolvedShopProductForBundle.id,
         shopName: resolvedShopProductForBundle.shop?.name || null,
         quantity: Math.max(1, Number(newQty || 1)),
+        quantityMode: "total",
       };
 
       const nextBundleItems = [...existingBundleItems];

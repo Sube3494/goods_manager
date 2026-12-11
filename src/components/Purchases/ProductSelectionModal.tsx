@@ -1494,7 +1494,7 @@ export function ProductSelectionModal({
               <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-amber-800 dark:text-amber-300 sm:text-xs">
                 <span className="flex items-center gap-1.5">
                   <span className={orderSelectionMode ? "text-foreground" : undefined}>
-                    {orderSelectionMode === "accessory" ? "配件数量" : orderSelectionMode === "match" ? "匹配数量" : "已选配比数量"}
+                    {orderSelectionMode === "accessory" ? "本单配件总数" : orderSelectionMode === "match" ? "匹配数量" : "已选配比数量"}
                   </span>
                   {!orderSelectionMode ? <span className="hidden font-normal text-muted-foreground sm:inline">
                     （调整每件商品匹配数量）

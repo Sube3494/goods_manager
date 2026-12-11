@@ -35,7 +35,7 @@ import { AutoPickIntegrationConfig, AutoPickMaiyatianShop, AutoPickMaiyatianShop
 import { InventoryService } from "@/services/inventoryService";
 import { emitAutoPickOrderEvent } from "@/lib/autoPickOrderEvents";
 import { FinanceMath } from "@/lib/math";
-import { normalizeOrderBundleItems } from "@/lib/orderBundleItems";
+import { getOrderBundleItemQuantity, normalizeOrderBundleItems } from "@/lib/orderBundleItems";
 import { buildShopDedupeKey, findMatchingShopRecord, normalizeExternalId, normalizeShopAddress, normalizeShopAddressKey, normalizeShopNameKey, isShopNameMatch } from "@/lib/shopIdentity";
 import { getOutboundOrderItemSchemaErrorMessage } from "@/lib/prismaSchemaCompat";
 import { getStorageStrategy } from "@/lib/storage";
@@ -7053,8 +7053,7 @@ async function resolveOutboundItemsForAutoPickOrder(
           throw new Error(`配件【${b.name || b.sku || "未命名配件"}】无法关联当前店铺商品，请重新匹配该配件`);
         }
 
-        const bItemQty = Math.max(1, Math.trunc(Number(b.quantity) || 1));
-        const subQty = bItemQty * Math.max(1, Math.trunc(Number(quantity) || 1));
+        const subQty = getOrderBundleItemQuantity(b, quantity);
         resolvedItems.push({
           productId: bProductId ? String(bProductId).trim() : null,
           shopProductId: bShopProductId ? String(bShopProductId).trim() : null,

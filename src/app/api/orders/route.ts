@@ -2,7 +2,7 @@ import { mayReadMemberData } from "@/lib/memberDataVisibilityServer";
 import { NextRequest, NextResponse } from "next/server";
 import { parseOutboundCostSnapshot, readRecordedCost, resolvePurchaseBatchSnapshotCost } from "@/lib/outboundCostSnapshot";
 import prisma from "@/lib/prisma";
-import { normalizeOrderBundleItems } from "@/lib/orderBundleItems";
+import { getOrderBundleItemQuantity, normalizeOrderBundleItems } from "@/lib/orderBundleItems";
 import { isManualDeliveryPlaceholderOrderItem, isOrderItemIgnoredOutbound, readManualMatchedProduct, type MatchedCatalogProduct } from "@/lib/orderItemMatch";
 import { resolveRememberedCustomerTypes } from "@/lib/customerMemoryStore";
 import { resolveCustomerHistoryScope } from "@/lib/customerHistory";
@@ -2724,8 +2724,7 @@ export async function GET(request: NextRequest) {
           }
           const bundleDisplayItems = bundleItems
             ? bundleItems.map((bItem: any) => {
-                const perPackQty = typeof bItem.quantity === "number" && bItem.quantity > 0 ? bItem.quantity : 1;
-                const bQty = perPackQty * Math.max(1, Number(bundleMainQuantity) || 1);
+                const bQty = getOrderBundleItemQuantity(bItem, bundleMainQuantity);
                 const foundBShopProduct = (matchedShopId
                   ? mappedShopProducts.find((p) =>
                       p.shopId === matchedShopId && (
