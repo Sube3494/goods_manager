@@ -4953,18 +4953,18 @@ export const OrderCard = memo(function OrderCard({
                   </div>
                 ) : (
                   <div className="mt-2.5 rounded-2xl border border-black/5 bg-black/2 p-2.5 dark:border-white/5 dark:bg-white/3 space-y-2 text-xs font-medium sm:hidden">
-                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-muted-foreground">
+                    <div className="flex min-w-0 items-center justify-between gap-1 text-muted-foreground">
                       <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                         <Clock3 size={12} className="shrink-0 text-slate-400 dark:text-zinc-500" />
                         <span>{formatLocalDateTime(order.orderTime, true)}</span>
                       </span>
-                      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1">
-                        <button type="button" onClick={() => setRouteOpen(true)} title="查看配送地图" aria-label="查看配送地图" className="relative flex max-w-full cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-full bg-foreground/5 px-2 py-0.5 transition-colors hover:bg-foreground/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
-                          <MapPin size={12} className="shrink-0 text-slate-400 dark:text-zinc-500" />
+                      <div className="flex shrink-0 items-center gap-x-1.5 whitespace-nowrap">
+                        <button type="button" onClick={() => setRouteOpen(true)} title="查看配送地图" aria-label="查看配送地图" className="relative inline-flex shrink-0 cursor-pointer items-center gap-x-1 whitespace-nowrap rounded-full bg-foreground/5 px-1.5 py-0.5 text-[10px] transition-colors hover:bg-foreground/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
+                          <MapPin size={10} className="shrink-0 text-slate-400 dark:text-zinc-500" />
                           <span className="whitespace-nowrap">{order.distanceKm != null ? formatDistanceKm(order.distanceKm) : "距离待同步"}</span>
                           <RiderDistance order={order} />
                         </button>
-                        {renderCustomerTypeBadge()}
+                        {renderCustomerTypeBadge("h-[18px] gap-0.5 px-1.5 text-[10px] [&_svg]:size-2.5")}
                       </div>
                     </div>
                     
