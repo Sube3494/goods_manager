@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthorizedUserAny } from "@/lib/auth";
+import { getAuthorizedUser } from "@/lib/auth";
 import { getMemberOrderReadScope } from "@/lib/memberOrderReadScope";
 import prisma from "@/lib/prisma";
 import { Prisma } from "@/../prisma/generated-client";
@@ -17,7 +17,7 @@ export async function GET(
   try {
     const memberScope = await getMemberOrderReadScope(request.nextUrl.searchParams);
     if (memberScope instanceof NextResponse) return memberScope;
-    const user = memberScope ? null : await getAuthorizedUserAny("order:manage", "members:orders");
+    const user = memberScope ? null : await getAuthorizedUser("order:manage");
     if (!memberScope && !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -58,7 +58,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getAuthorizedUserAny("order:manage", "members:orders");
+    const user = await getAuthorizedUser("order:manage");
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

@@ -41,7 +41,6 @@ const db = new Proxy({
 }, { get: (target, name) => target[name] || dbModel });
 mock.module("../src/lib/prisma", () => ({ default: db }));
 mock.module("../src/lib/auth", () => ({
-  getAuthorizedAdmin: async () => viewer,
   getAuthorizedUser: async () => viewer,
   getAuthorizedUserAny: async () => viewer,
 }));
@@ -116,14 +115,14 @@ test.each([
 });
 
 test("只读成员订单面板从历史推送字段读取商品缩略图和美团原图", async () => {
-  viewer = { id: "viewer", role: "USER", permissions: { "members:manage": true, "members:orders": true } };
+  viewer = { id: "viewer", role: "USER", permissions: { "members:orders:all": true } };
   order.platform = "美团";
   order.items = [{
     id: "item-1", productName: "原商品", quantity: 1, thumb: null,
     rawPayload: { thumb: " ", productImage: "//p0.meituan.net/200.200/waimai/photo.jpg" },
   }];
 
-  const response = await GET(new NextRequest("http://localhost/api/orders?userId=member-1"));
+  const response = await GET(new NextRequest("http://localhost/api/orders?memberView=all&userId=member-1"));
   expect(response.status).toBe(200);
   expect((await response.json()).items[0].items[0]).toMatchObject({
     thumb: "https://p0.meituan.net/200.200/waimai/photo.jpg",
@@ -175,13 +174,13 @@ test("订单接口提供待配送采购运费，且仅有成本权限的用户�
       purchaseOrder: { shippingFees: 10, extraFees: 0, items: [{ id: "camera-batch", quantity: 5, costPrice: 85 }] },
     }];
     const read = async () => {
-      const response = await GET(new NextRequest("http://localhost/api/orders?userId=member-1"));
+      const response = await GET(new NextRequest("http://localhost/api/orders?memberView=all&userId=member-1"));
       expect(response.status).toBe(200);
       return (await response.json()).items[0].items[0].matchedProduct;
     };
 
     expect(await read()).toMatchObject({ costPrice: 85, estimatedPurchaseCost: { unitCost: 87, feeLabel: "采购运费" } });
-    viewer = { id: "viewer", role: "USER", permissions: { "members:manage": true, "members:orders": true } };
+    viewer = { id: "viewer", role: "USER", permissions: { "members:orders:all": true } };
     expect(await read()).not.toHaveProperty("estimatedPurchaseCost");
   } finally {
     order.status = "已完成";
@@ -252,15 +251,21 @@ test("排行榜直接复用今日看板纯利润汇总，并将分转换为元",
   expect(data.pureProfit).toBe(dashboardData.summary.pureProfit / 100);
 });
 
-test("仅麦芽田数据权限即可读榜单，且不返回订单、成本或触发自动完成", async () => {
-  viewer = { id: "viewer", role: "USER", permissions: { "members:orders": true } };
+test("仅利润排行榜权限即可读榜单，且不返回订单、成本或触发自动完成", async () => {
+  viewer = { id: "viewer", role: "USER", permissions: { "members:orders:leaderboard": true } };
   const response = await GET(new NextRequest("http://localhost/api/orders?_leaderboard=1&userId=member-1"));
   expect(await response.json()).toEqual({ eligible: true, pureProfit: 1002.75 });
   expect(autoCompleteCalls).toBe(0);
 });
 
-test("无麦芽田权限不能绕过排行榜接口", async () => {
-  viewer = { id: "viewer", role: "USER", permissions: { "members:manage": true } };
+test("旧权限和三个麦芽田页面权限无法访问排行榜接口", async () => {
+  viewer = { id: "viewer", role: "USER", permissions: {
+    "members:manage": true,
+    "members:orders": true,
+    "members:orders:today": true,
+    "members:orders:all": true,
+    "members:orders:trend": true,
+  } };
   const response = await GET(new NextRequest("http://localhost/api/orders?_leaderboard=1&userId=member-1"));
   expect(response.status).toBe(403);
   expect(orderReads).toBe(0);

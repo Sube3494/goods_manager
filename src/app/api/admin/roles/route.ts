@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { getAuthorizedUser, getAuthorizedUserAny } from "@/lib/auth";
-import { hasPermission, ROLE_TEMPLATES, TEMPLATE_LABELS } from "@/lib/permissions";
+import { getAuthorizedUserAny } from "@/lib/auth";
+import { hasPermission, normalizePermissionMap, ROLE_TEMPLATES, TEMPLATE_LABELS } from "@/lib/permissions";
 
 // 获取所有角色
 export async function GET() {
   try {
-    const session = await getAuthorizedUserAny("roles:manage", "members:manage", "whitelist:manage");
+    const session = await getAuthorizedUserAny("roles:manage");
     if (!session) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -39,7 +39,7 @@ export async function GET() {
     });
 
     const roles = await prisma.roleProfile.findMany({
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: "asc" },
       include: {
         _count: {
           select: { users: true }
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
       data: {
         name,
         description,
-        permissions: permissions || {},
+        permissions: normalizePermissionMap(permissions),
         isSystem: false
       }
     });
@@ -127,7 +127,7 @@ export async function PUT(request: Request) {
       data: {
         name: name || undefined,
         description,
-        permissions: permissions || undefined,
+        permissions: permissions ? normalizePermissionMap(permissions) : undefined,
       }
     });
 

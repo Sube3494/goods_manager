@@ -6,7 +6,7 @@ import { normalizeOrderBundleItems } from "@/lib/orderBundleItems";
 import { isManualDeliveryPlaceholderOrderItem, isOrderItemIgnoredOutbound, readManualMatchedProduct, type MatchedCatalogProduct } from "@/lib/orderItemMatch";
 import { resolveRememberedCustomerTypes } from "@/lib/customerMemoryStore";
 import { resolveCustomerHistoryScope } from "@/lib/customerHistory";
-import { getAuthorizedAdmin, getAuthorizedUser, getAuthorizedUserAny } from "@/lib/auth";
+import { getAuthorizedUser, getAuthorizedUserAny } from "@/lib/auth";
 import { canAccessMemberOrderTab, canViewProfitLeaderboard } from "@/lib/permissions";
 import { checkMaiyatianCookieStatus } from "@/lib/maiyatianCookieStatus";
 import {
@@ -735,9 +735,7 @@ export async function GET(request: NextRequest) {
   if (memberView !== null && memberView !== "today" && memberView !== "all") {
     return NextResponse.json({ error: "无效的麦芽田订单页面" }, { status: 400 });
   }
-  const session = isLeaderboard
-    ? await getAuthorizedAdmin("members:orders")
-    : memberView
+  const session = isLeaderboard || memberView
     ? await getAuthorizedUser()
     : isMarketingLookup
     ? await getAuthorizedUserAny("order:manage", "marketing:read")

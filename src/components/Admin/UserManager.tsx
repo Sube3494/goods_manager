@@ -67,11 +67,16 @@ interface RoleProfile {
   isSystem: boolean;
 }
 
+interface InviteRoleOption {
+  id: string;
+  name: string;
+}
+
 interface WhitelistEntry {
   id: string;
   email: string;
   remark?: string | null;
-  roleProfileId: string | null;
+  roleProfileId?: string | null;
   roleProfile?: RoleProfile;
   invitationToken?: string | null;
   invitationExpiresAt?: string | null;
@@ -79,7 +84,7 @@ interface WhitelistEntry {
   user?: {
     id: string;
     name: string;
-    role: string;
+    role?: string;
     status: string;
     createdAt?: string | Date;
     lastActiveAt?: string | null;
@@ -92,8 +97,9 @@ interface WhitelistEntry {
       os?: string | null;
       lastSeenAt: string;
     }>;
-    roleProfileId: string | null;
+    roleProfileId?: string | null;
     roleProfile?: RoleProfile;
+    canManageAccount?: boolean;
     isInternal?: boolean;
     dataHidden?: boolean;
     canViewData?: boolean;
@@ -395,14 +401,16 @@ function SelectionCircleButton({
 function InviteMemberModal({
   roles,
   defaultRoleId,
+  canChooseRole,
   onClose,
   onSubmit,
   isInviting,
 }: {
-  roles: RoleProfile[];
+  roles: InviteRoleOption[];
   defaultRoleId: string;
+  canChooseRole: boolean;
   onClose: () => void;
-  onSubmit: (payload: { email: string; roleProfileId: string; remark: string }) => Promise<boolean>;
+  onSubmit: (payload: { email: string; roleProfileId?: string; remark: string }) => Promise<boolean>;
   isInviting: boolean;
 }) {
   const [email, setEmail] = useState("");
@@ -413,7 +421,11 @@ function InviteMemberModal({
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await onSubmit({ email: email.trim(), roleProfileId, remark: remark.trim() });
+    const ok = await onSubmit({
+      email: email.trim(),
+      ...(canChooseRole ? { roleProfileId } : {}),
+      remark: remark.trim(),
+    });
     if (ok) {
       onClose();
     }
@@ -438,7 +450,7 @@ function InviteMemberModal({
                 邀请新成员
               </h3>
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                添加至准入白名单并指定初始角色
+                添加至准入白名单并发送邀请
               </p>
             </div>
           </div>
@@ -468,7 +480,7 @@ function InviteMemberModal({
             />
           </div>
 
-          <div className="space-y-1.5">
+          {canChooseRole ? <div className="space-y-1.5">
             <label className="text-[11.5px] font-bold text-muted-foreground">
               初始角色 <span className="text-rose-500">*</span>
             </label>
@@ -481,7 +493,7 @@ function InviteMemberModal({
               className="h-10.5 w-full"
               triggerClassName="h-full w-full rounded-2xl border border-black/10 bg-black/[0.02] px-3.5 text-xs font-bold shadow-none dark:border-white/12 dark:bg-white/[0.04]"
             />
-          </div>
+          </div> : null}
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
@@ -503,7 +515,7 @@ function InviteMemberModal({
           <div className="flex items-start gap-2 rounded-2xl border border-black/[0.06] bg-black/[0.02] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-muted-foreground dark:border-white/[0.07] dark:bg-white/[0.03]">
             <AlertCircle size={14} className="mt-0.5 shrink-0 text-sky-600 dark:text-sky-400" />
             <span>
-              仅受邀并分配角色的邮箱可完成注册；如需新增权限组合，可在「角色管理」中自定义模板。
+              受邀邮箱可通过邀请链接完成注册。
             </span>
           </div>
         </form>
@@ -519,7 +531,7 @@ function InviteMemberModal({
           <button
             type="submit"
             form="invite-member-form"
-            disabled={isInviting || !email.trim() || !roleProfileId}
+            disabled={isInviting || !email.trim() || (canChooseRole && !roleProfileId)}
             className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-6 text-xs font-black text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-white dark:text-black"
           >
             {isInviting ? <Loader2 className="animate-spin" size={14} /> : <Plus size={14} />}
@@ -902,6 +914,8 @@ export function UserManager() {
 
   const canReadMembers = hasAdminAccess(sessionUser, "members:read");
   const canManageMembers = hasAdminAccess(sessionUser, "members:manage");
+  const canManageRoleAssignments = hasAdminAccess(sessionUser, "roles:manage");
+  const canViewRoleInfo = canManageRoleAssignments;
   const canManageMemberStatus = hasAdminAccess(sessionUser, "members:status");
   const canViewMemberOrdersToday = canAccessMemberOrderTab(sessionUser, "today");
   const canViewMemberOrdersAll = canAccessMemberOrderTab(sessionUser, "all");
@@ -916,6 +930,7 @@ export function UserManager() {
     canManageMembers ||
     canManageMemberStatus ||
     canViewMemberOrders ||
+    canViewLeaderboard ||
     canManageMemberLibraries;
 
   const [entries, setEntries] = useState<WhitelistEntry[]>([]);
@@ -1143,8 +1158,7 @@ export function UserManager() {
     let assignedRoleCount = 0;
 
     for (const entry of entries) {
-      const roleName = resolveRoleName(entry);
-      if (roleName) assignedRoleCount += 1;
+      if (canViewRoleInfo && resolveRoleName(entry)) assignedRoleCount += 1;
 
       if (!entry.user) {
         pendingCount += 1;
@@ -1187,9 +1201,10 @@ export function UserManager() {
       assignedRoleCount,
       activationRate,
     };
-  }, [cookieStatuses, entries]);
+  }, [canViewRoleInfo, cookieStatuses, entries]);
 
   const roleFilterOptions = useMemo(() => {
+    if (!canViewRoleInfo) return [];
     const names = new Set<string>();
     let hasSuperAdmin = false;
     let hasUnassigned = false;
@@ -1212,10 +1227,10 @@ export function UserManager() {
         .map((name) => ({ value: name, label: name })),
       ...(hasUnassigned ? [{ value: "__UNASSIGNED__", label: "未分配角色" }] : []),
     ];
-  }, [entries]);
+  }, [canViewRoleInfo, entries]);
 
   const hasActiveFilters = Boolean(
-    searchQuery.trim() || statusFilter !== "all" || roleFilter !== "all"
+    searchQuery.trim() || statusFilter !== "all" || (canViewRoleInfo && roleFilter !== "all")
   );
 
   const filteredEntries = useMemo(() => {
@@ -1229,7 +1244,7 @@ export function UserManager() {
       result = result.filter((entry) => entry.user?.status === "DISABLED");
     }
 
-    if (roleFilter !== "all") {
+    if (canViewRoleInfo && roleFilter !== "all") {
       result = result.filter((entry) => {
         if (roleFilter === "__SUPER_ADMIN__") return entry.user?.role === "SUPER_ADMIN";
         if (roleFilter === "__UNASSIGNED__") return entry.user?.role !== "SUPER_ADMIN" && !resolveRoleName(entry);
@@ -1250,18 +1265,25 @@ export function UserManager() {
     }
 
     return [...result].sort((a, b) => {
-      const weightDiff = getMemberPermissionCount(b, roles) - getMemberPermissionCount(a, roles);
-      if (weightDiff !== 0) return weightDiff;
+      if (canViewRoleInfo) {
+        const weightDiff = getMemberPermissionCount(b, roles) - getMemberPermissionCount(a, roles);
+        if (weightDiff !== 0) return weightDiff;
+      }
 
       const timeDiff = getRegisteredTime(b) - getRegisteredTime(a);
       if (timeDiff !== 0) return timeDiff;
 
       return a.email.localeCompare(b.email);
     });
-  }, [entries, roleFilter, roles, searchQuery, statusFilter]);
+  }, [canViewRoleInfo, entries, roleFilter, roles, searchQuery, statusFilter]);
 
   const selectedEntries = useMemo(
-    () => filteredEntries.filter((entry) => selectedEmails.includes(entry.email)),
+    () => filteredEntries.filter(
+      (entry) =>
+        selectedEmails.includes(entry.email) &&
+        entry.user?.canManageAccount !== false &&
+        entry.user?.role !== "SUPER_ADMIN"
+    ),
     [filteredEntries, selectedEmails]
   );
   const selectedRegisteredEntries = useMemo(
@@ -1269,7 +1291,9 @@ export function UserManager() {
     [selectedEntries]
   );
   const selectableFilteredEntries = useMemo(
-    () => filteredEntries.filter((entry) => entry.user?.role !== "SUPER_ADMIN"),
+    () => filteredEntries.filter(
+      (entry) => entry.user?.canManageAccount !== false && entry.user?.role !== "SUPER_ADMIN"
+    ),
     [filteredEntries]
   );
   const allFilteredSelected =
@@ -1297,21 +1321,16 @@ export function UserManager() {
 
       if (silent) setIsRefreshing(true);
       try {
-        const requests: Promise<Response>[] = [fetch("/api/admin/whitelist")];
-        if (canManageMembers || canManageWhitelist) {
-          requests.push(fetch("/api/admin/roles"));
-        }
-
-        const [entriesRes, rolesRes] = await Promise.all(requests);
+        const rolesRequest = canViewRoleInfo ? fetch("/api/admin/roles") : null;
+        const [entriesRes, rolesRes] = await Promise.all([
+          fetch("/api/admin/whitelist"),
+          rolesRequest,
+        ]);
 
         if (entriesRes.ok) setEntries(await entriesRes.json());
         else setEntries([]);
 
-        if (rolesRes?.ok) {
-          setRoles(await rolesRes.json());
-        } else if (!canManageMembers && !canManageWhitelist) {
-          setRoles([]);
-        }
+        setRoles(rolesRes?.ok ? await rolesRes.json() : []);
       } catch {
         showToast("数据加载失败", "error");
       } finally {
@@ -1319,12 +1338,16 @@ export function UserManager() {
         setIsRefreshing(false);
       }
     },
-    [canManageMembers, canManageWhitelist, canViewEntries, showToast]
+    [canViewEntries, canViewRoleInfo, showToast]
   );
 
   useEffect(() => {
     void fetchData();
   }, [fetchData]);
+
+  useEffect(() => {
+    if (!canViewRoleInfo) setRoleFilter("all");
+  }, [canViewRoleInfo]);
 
   useEffect(() => {
     setSelectedEmails((current) =>
@@ -1339,14 +1362,14 @@ export function UserManager() {
 
   const handleInviteSubmit = async (payload: {
     email: string;
-    roleProfileId: string;
+    roleProfileId?: string;
     remark: string;
   }): Promise<boolean> => {
     if (!canManageWhitelist) {
       showToast("当前账号不能发起邀请", "error");
       return false;
     }
-    if (!payload.email || !payload.roleProfileId) {
+    if (!payload.email || (canManageRoleAssignments && !payload.roleProfileId)) {
       showToast("请填写完整信息", "error");
       return false;
     }
@@ -1400,7 +1423,7 @@ export function UserManager() {
   };
 
   const handleRoleSave = async (roleId: string) => {
-    if (!editingUserId || !canManageMembers) return;
+    if (!editingUserId || !canManageRoleAssignments) return;
     setIsSaving(true);
     try {
       const res = await fetch(`/api/admin/users/${editingUserId}`, {
@@ -1579,7 +1602,7 @@ export function UserManager() {
   };
 
   const runBatchRoleSave = async (roleId: string) => {
-    if (!canManageMembers || selectedEntries.length === 0) return;
+    if (!canManageRoleAssignments || selectedEntries.length === 0) return;
 
     setIsSaving(true);
     try {
@@ -1691,7 +1714,9 @@ export function UserManager() {
             </div>
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground sm:text-[13px]">
-            统一维护团队账号、准入白名单、角色权限与数据可见性
+            {canViewRoleInfo
+              ? "统一维护团队账号、准入白名单、角色权限与数据可见性"
+              : "查看团队成员和账号状态"}
           </p>
         </div>
 
@@ -1834,7 +1859,9 @@ export function UserManager() {
                   id,
                   name: entry.user.name || entry.email,
                   email: entry.email,
-                  roleName: entry.user.roleProfile?.name || entry.roleProfile?.name,
+                  roleName: canViewRoleInfo
+                    ? entry.user.roleProfile?.name || entry.roleProfile?.name
+                    : undefined,
                 });
               }
             }}
@@ -1986,7 +2013,7 @@ export function UserManager() {
                           : " · 正常"}
                       </div>
                     </>
-                  ) : (
+                  ) : canViewRoleInfo ? (
                     <>
                       <div className="truncate text-[10.5px] sm:text-[11px] font-bold text-muted-foreground">角色覆盖</div>
                       <div className="mt-1 sm:mt-1.5 flex items-baseline gap-0.5 sm:gap-1 font-mono tabular-nums">
@@ -1999,6 +2026,21 @@ export function UserManager() {
                       </div>
                       <div className="mt-1 sm:mt-1.5 truncate text-[10px] sm:text-[10.5px] text-muted-foreground/80">
                         {roles.length} 套模板
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="truncate text-[10.5px] sm:text-[11px] font-bold text-muted-foreground">成员</div>
+                      <div className="mt-1 sm:mt-1.5 flex items-baseline gap-0.5 sm:gap-1 font-mono tabular-nums">
+                        <span className="text-lg sm:text-2xl leading-none font-black text-sky-600 dark:text-sky-400">
+                          {memberStats.activeCount}
+                        </span>
+                        <span className="font-sans text-[10px] sm:text-[11px] font-semibold text-muted-foreground">
+                          / {memberStats.total}
+                        </span>
+                      </div>
+                      <div className="mt-1 sm:mt-1.5 truncate text-[10px] sm:text-[10.5px] text-muted-foreground/80">
+                        已注册成员
                       </div>
                     </>
                   )}
@@ -2080,7 +2122,7 @@ export function UserManager() {
               </LayoutGroup>
 
               {/* 角色下拉筛选 */}
-              {roleFilterOptions.length > 2 ? (
+              {canViewRoleInfo && roleFilterOptions.length > 2 ? (
                 <div className="w-full sm:w-36 sm:shrink-0">
                   <CustomSelect
                     options={roleFilterOptions}
@@ -2118,9 +2160,11 @@ export function UserManager() {
                     <th className="px-4 py-3.5 text-center text-xs font-black text-foreground/85">
                       在线设备
                     </th>
-                    <th className="px-4 py-3.5 text-center text-xs font-black text-foreground/85">
-                      系统角色
-                    </th>
+                    {canViewRoleInfo ? (
+                      <th className="px-4 py-3.5 text-center text-xs font-black text-foreground/85">
+                        系统角色
+                      </th>
+                    ) : null}
                     <th className="px-4 py-3.5 text-center text-xs font-black text-foreground/85">
                       状态
                     </th>
@@ -2132,14 +2176,14 @@ export function UserManager() {
                 <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                   {isLoading ? (
                     <tr>
-                      <td colSpan={7} className="py-20 text-center text-muted-foreground">
+                      <td colSpan={canViewRoleInfo ? 7 : 6} className="py-20 text-center text-muted-foreground">
                         <Loader2 className="mx-auto mb-3 animate-spin text-foreground/60" size={28} />
                         <p className="text-xs font-semibold">正在整理成员目录...</p>
                       </td>
                     </tr>
                   ) : filteredEntries.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-18 text-center">
+                      <td colSpan={canViewRoleInfo ? 7 : 6} className="py-18 text-center">
                         <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl border border-black/8 bg-black/[0.025] text-muted-foreground/50 dark:border-white/10 dark:bg-white/[0.04]">
                           <Users size={20} />
                         </div>
@@ -2153,6 +2197,7 @@ export function UserManager() {
                     filteredEntries.map((entry) => {
                       const isRegistered = Boolean(entry.user);
                       const isSuperAdmin = entry.user?.role === "SUPER_ADMIN";
+                      const canManageAccount = entry.user?.canManageAccount !== false && !isSuperAdmin;
                       const isSelected = selectedEmails.includes(entry.email);
                       const isOnline = Boolean(entry.user?.deviceSessions?.length);
                       const roleName = resolveRoleName(entry);
@@ -2169,8 +2214,8 @@ export function UserManager() {
                         >
                           <td className="px-4 py-3 text-center">
                             <div className="flex justify-center">
-                              {isSuperAdmin ? (
-                                <SelectionCircleButton checked={false} disabled title="超级管理员不可勾选" />
+                              {!canManageAccount ? (
+                                <SelectionCircleButton checked={false} disabled title="不可勾选" />
                               ) : (
                                 <SelectionCircleButton
                                   checked={isSelected}
@@ -2226,9 +2271,11 @@ export function UserManager() {
                             <DevicePresence devices={entry.user?.deviceSessions} compact />
                           </td>
 
-                          <td className="px-4 py-3 text-center">
-                            <RoleBadge isSuperAdmin={isSuperAdmin} roleName={roleName} />
-                          </td>
+                          {canViewRoleInfo ? (
+                            <td className="px-4 py-3 text-center">
+                              <RoleBadge isSuperAdmin={isSuperAdmin} roleName={roleName} />
+                            </td>
+                          ) : null}
 
                           <td className="px-4 py-3 text-center">
                             {isRegistered ? (
@@ -2238,7 +2285,7 @@ export function UserManager() {
                                   onChange={() =>
                                     handleStatusToggle(entry.email, entry.user?.status || "ACTIVE")
                                   }
-                                  disabled={!canManageMemberStatus || isSuperAdmin}
+                                  disabled={!canManageMemberStatus || !canManageAccount}
                                 />
                               </div>
                             ) : (
@@ -2270,9 +2317,9 @@ export function UserManager() {
                                               id: entry.user!.id,
                                               name: entry.user?.name || entry.email,
                                               email: entry.email,
-                                              roleName:
-                                                entry.user?.roleProfile?.name ||
-                                                entry.roleProfile?.name,
+                                              roleName: canViewRoleInfo
+                                                ? entry.user?.roleProfile?.name || entry.roleProfile?.name
+                                                : undefined,
                                             });
                                           }}
                                           disabled={!isConfigured}
@@ -2301,12 +2348,12 @@ export function UserManager() {
                                     })()
                                   : null}
 
-                                {isRegistered && canManageMembers && !isSuperAdmin ? (
+                                {isRegistered && canViewRoleInfo && canManageAccount ? (
                                   <button
                                     type="button"
                                     onClick={() => {
                                       setEditingUserId(entry.user!.id);
-                                      setCurrentRoleId(entry.user!.roleProfileId);
+                                      setCurrentRoleId(entry.user!.roleProfileId ?? null);
                                     }}
                                     className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sky-500/14 hover:text-sky-600 dark:hover:text-sky-400"
                                     title="分配角色"
@@ -2316,7 +2363,7 @@ export function UserManager() {
                                   </button>
                                 ) : null}
 
-                                {isRegistered && canManageMemberLibraries && !isSuperAdmin ? (
+                                {isRegistered && canManageMemberLibraries && canManageAccount ? (
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -2345,7 +2392,7 @@ export function UserManager() {
                                   </button>
                                 ) : null}
 
-                                {canManageWhitelist && !isSuperAdmin ? (
+                                {canManageWhitelist && canManageAccount ? (
                                   <button
                                     type="button"
                                     onClick={() => setDeleteEmail(entry.email)}
@@ -2414,6 +2461,7 @@ export function UserManager() {
               filteredEntries.map((entry) => {
                 const isRegistered = Boolean(entry.user);
                 const isSuperAdmin = entry.user?.role === "SUPER_ADMIN";
+                const canManageAccount = entry.user?.canManageAccount !== false && !isSuperAdmin;
                 const isSelected = selectedEmails.includes(entry.email);
                 const isOnline = Boolean(entry.user?.deviceSessions?.length);
                 const roleName = resolveRoleName(entry);
@@ -2446,7 +2494,9 @@ export function UserManager() {
                                 ? entry.user?.name || entry.email.split("@")[0]
                                 : "待邀请成员"}
                             </span>
-                            <RoleBadge isSuperAdmin={isSuperAdmin} roleName={roleName} size="sm" />
+                            {canViewRoleInfo ? (
+                              <RoleBadge isSuperAdmin={isSuperAdmin} roleName={roleName} size="sm" />
+                            ) : null}
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                             <span className="max-w-[180px] truncate font-mono text-[11px] text-muted-foreground">
@@ -2468,14 +2518,14 @@ export function UserManager() {
                             onChange={() =>
                               handleStatusToggle(entry.email, entry.user?.status || "ACTIVE")
                             }
-                            disabled={!canManageMemberStatus || isSuperAdmin}
+                            disabled={!canManageMemberStatus || !canManageAccount}
                           />
                         ) : (
                           <span className="shrink-0 rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
                             等待加入
                           </span>
                         )}
-                        {isSuperAdmin ? (
+                        {!canManageAccount ? (
                           <SelectionCircleButton checked={false} disabled title="不可勾选" />
                         ) : (
                           <SelectionCircleButton
@@ -2537,12 +2587,12 @@ export function UserManager() {
                         </button>
                       ) : null}
 
-                      {isRegistered && canManageMembers && !isSuperAdmin ? (
+                      {isRegistered && canViewRoleInfo && canManageAccount ? (
                         <button
                           type="button"
                           onClick={() => {
                             setEditingUserId(entry.user!.id);
-                            setCurrentRoleId(entry.user!.roleProfileId);
+                            setCurrentRoleId(entry.user!.roleProfileId ?? null);
                           }}
                           className="inline-flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-black/8 bg-black/[0.02] text-xs font-bold text-foreground/85 transition-colors hover:bg-black/[0.05] dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.07]"
                         >
@@ -2568,8 +2618,9 @@ export function UserManager() {
                                     id: entry.user!.id,
                                     name: entry.user?.name || entry.email,
                                     email: entry.email,
-                                    roleName:
-                                      entry.user?.roleProfile?.name || entry.roleProfile?.name,
+                                      roleName: canViewRoleInfo
+                                        ? entry.user?.roleProfile?.name || entry.roleProfile?.name
+                                        : undefined,
                                   });
                                 }}
                                 disabled={!isConfigured}
@@ -2598,7 +2649,7 @@ export function UserManager() {
                           })()
                         : null}
 
-                      {isRegistered && canManageMemberLibraries && !isSuperAdmin ? (
+                      {isRegistered && canManageMemberLibraries && canManageAccount ? (
                         <button
                           type="button"
                           onClick={() => {
@@ -2614,7 +2665,7 @@ export function UserManager() {
                         </button>
                       ) : null}
 
-                      {canManageWhitelist && !isSuperAdmin ? (
+                      {canManageWhitelist && canManageAccount ? (
                         <button
                           type="button"
                           onClick={() => setDeleteEmail(entry.email)}
@@ -2639,8 +2690,9 @@ export function UserManager() {
       {/* 邀请新成员弹窗 */}
       {isInviteOpen && canManageWhitelist ? (
         <InviteMemberModal
-          roles={roles}
+          roles={canManageRoleAssignments ? roles : []}
           defaultRoleId={defaultInviteRoleId}
+          canChooseRole={canManageRoleAssignments}
           onClose={() => setIsInviteOpen(false)}
           onSubmit={handleInviteSubmit}
           isInviting={isInviting}
@@ -2648,7 +2700,7 @@ export function UserManager() {
       ) : null}
 
       {/* 单个角色分配弹窗 */}
-      {editingUserId && canManageMembers ? (
+      {editingUserId && canManageRoleAssignments ? (
         <RoleAssignmentModal
           title="设置成员角色"
           subtitle={
@@ -2665,7 +2717,7 @@ export function UserManager() {
       ) : null}
 
       {/* 批量角色分配弹窗 */}
-      {isBatchRoleOpen && canManageMembers ? (
+      {isBatchRoleOpen && canManageRoleAssignments ? (
         <RoleAssignmentModal
           title={`批量分配角色 (${selectedEntries.length} 人)`}
           subtitle="将为选中的成员统一更新角色模板"
@@ -2770,7 +2822,7 @@ export function UserManager() {
                 },
               ]
             : []),
-          ...(canManageMembers
+          ...(canManageRoleAssignments
             ? [
                 {
                   label: "批量分配角色",
@@ -2812,7 +2864,7 @@ export function UserManager() {
         userId={viewOrdersUser?.id || null}
         userName={viewOrdersUser?.name}
         userEmail={viewOrdersUser?.email}
-        roleName={viewOrdersUser?.roleName}
+        roleName={canViewRoleInfo ? viewOrdersUser?.roleName : undefined}
         canViewProductCosts={
           sessionUser?.role === "SUPER_ADMIN" || sessionUser?.id === viewOrdersUser?.id
         }

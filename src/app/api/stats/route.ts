@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { resolveRememberedCustomerTypes } from "@/lib/customerMemoryStore";
 import { getCustomerMemoryPlatform } from "@/lib/customerMemory";
-import { getAuthorizedAdmin, getAuthorizedUser, getAuthorizedUserAny } from "@/lib/auth";
+import { getAuthorizedUser, getAuthorizedUserAny } from "@/lib/auth";
 import { canAccessMemberOrderTab, canViewProfitLeaderboard, hasAdminAccess } from "@/lib/permissions";
 import { FinanceMath } from "@/lib/math";
 import {
@@ -315,9 +315,7 @@ export async function GET(request: NextRequest) {
     if (memberView !== null && memberView !== "trend") {
       return NextResponse.json({ error: "无效的麦芽田统计页面" }, { status: 400 });
     }
-    const user = isLeaderboardView || isLeaderboardExpenses
-      ? await getAuthorizedAdmin("members:orders")
-      : memberView === "trend"
+    const user = isLeaderboardView || isLeaderboardExpenses || memberView === "trend"
       ? await getAuthorizedUser()
       : await getAuthorizedUserAny("dashboard:read", "marketing:read");
     if (!user) {
@@ -336,7 +334,7 @@ export async function GET(request: NextRequest) {
     }
 
     const requestedUserId = String(request.nextUrl.searchParams.get("userId") || request.nextUrl.searchParams.get("targetUserId") || "").trim();
-    const canReadLegacyTarget = hasAdminAccess(user, "members:orders") || hasAdminAccess(user, "members:manage");
+    const canReadLegacyTarget = hasAdminAccess(user, "members:manage");
     const targetUserId = ((memberView || isLeaderboardExpenses || canReadLegacyTarget) && requestedUserId) || user.id;
     const isMemberTrend = !isLeaderboardExpenses && (memberView === "trend" || targetUserId !== user.id);
     if (isMemberTrend && !canAccessMemberOrderTab(user, "trend")) {

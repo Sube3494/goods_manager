@@ -10,7 +10,7 @@ function asPrismaJsonValue<T>(value: T): Prisma.InputJsonValue {
 }
 
 /**
- * PATCH /api/admin/users/[id] - Update user permissions/role (SUPER_ADMIN only)
+ * PATCH /api/admin/users/[id] - Update member settings
  */
 export async function PATCH(
   request: Request,
@@ -19,7 +19,7 @@ export async function PATCH(
   try {
     const { id } = await params;
     const { role, permissions, roleProfileId, isInternal, libraryIds, resetPermissionOverrides, dataHidden } = await request.json();
-    const session = await getAuthorizedAdminAny("members:manage", "members:libraries");
+    const session = await getAuthorizedAdminAny("roles:manage", "members:manage", "members:libraries");
     if (!session) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -27,8 +27,16 @@ export async function PATCH(
     if (dataHidden !== undefined && typeof dataHidden !== "boolean") return NextResponse.json({ error: "隐藏设置必须为布尔值" }, { status: 400 });
     if (dataHidden !== undefined && session.role !== "SUPER_ADMIN") return NextResponse.json({ error: "仅超级管理员可设置数据隐藏" }, { status: 403 });
 
-    const updatesMemberProfile = role !== undefined || permissions !== undefined || roleProfileId !== undefined || isInternal !== undefined || resetPermissionOverrides === true;
+    const canManageRoles = hasAdminAccess(session, "roles:manage");
+    const updatesRoleAssignment = role !== undefined || permissions !== undefined || roleProfileId !== undefined || resetPermissionOverrides === true;
+    const updatesMemberProfile = isInternal !== undefined;
     const updatesLibraries = libraryIds !== undefined;
+    if (updatesRoleAssignment && !canManageRoles) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (role !== undefined && session.role !== "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     if (updatesMemberProfile && !hasAdminAccess(session, "members:manage")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -38,8 +46,13 @@ export async function PATCH(
 
     const currentUser = await prisma.user.findUnique({
       where: { id },
-      select: { permissions: true },
+      select: { permissions: true, role: true },
     });
+
+    if (!currentUser) return NextResponse.json({ error: "成员不存在" }, { status: 404 });
+    if (updatesRoleAssignment && currentUser.role === "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const currentPermissions = currentUser?.permissions
       && typeof currentUser.permissions === "object"
@@ -59,7 +72,6 @@ export async function PATCH(
         }
       : undefined;
 
-    if (!currentUser) return NextResponse.json({ error: "成员不存在" }, { status: 404 });
     if (dataHidden !== undefined) {
       mergedPermissions = { ...(mergedPermissions ?? currentPermissions), memberDataVisibility: { hidden: dataHidden } };
     }
@@ -79,8 +91,7 @@ export async function PATCH(
 
     return NextResponse.json({
       id: updatedUser.id,
-      role: updatedUser.role,
-      roleProfileId: updatedUser.roleProfileId,
+      ...(canManageRoles ? { role: updatedUser.role, roleProfileId: updatedUser.roleProfileId } : {}),
       isInternal: updatedUser.isInternal,
     });
   } catch {

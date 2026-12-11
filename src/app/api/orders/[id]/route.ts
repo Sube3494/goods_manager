@@ -41,7 +41,7 @@ export async function GET(
   try {
     const memberScope = await getMemberOrderReadScope(request.nextUrl.searchParams);
     if (memberScope instanceof NextResponse) return memberScope;
-    const user = memberScope ? null : await getAuthorizedUserAny("order:manage", "members:orders");
+    const user = memberScope ? null : await getAuthorizedUser("order:manage");
     if (!memberScope && !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

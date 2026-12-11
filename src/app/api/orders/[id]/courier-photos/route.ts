@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const memberScope = await getMemberOrderReadScope(request.nextUrl.searchParams);
   if (memberScope instanceof NextResponse) return memberScope;
-  const session = memberScope ? null : await getAuthorizedUserAny("order:manage", "members:orders");
+  const session = memberScope ? null : await getAuthorizedUserAny("order:manage", "members:orders:all");
   if (!memberScope && !session) return NextResponse.json({ error: "无权查看配送照片" }, { status: 403 });
 
   const { id } = await context.params;

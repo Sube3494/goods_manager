@@ -21,11 +21,11 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
   PAGE_PERMISSION_TREE,
   PagePermissionGroup,
   PagePermissionNode,
-  expandMemberOrderPermissions,
   expandSetupPurchasePermissions,
 } from "@/lib/permissions";
 import { useToast } from "@/components/ui/Toast";
@@ -129,6 +129,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
   const [isSaving, setIsSaving] = useState(false);
   const [roleToDelete, setRoleToDelete] = useState<string | null>(null);
   const [editingRole, setEditingRole] = useState<Partial<RoleProfile> | null>(null);
+  const [templateRoleId, setTemplateRoleId] = useState("");
   const [activeGroupKey, setActiveGroupKey] = useState(firstGroup.key);
   const [activePageKey, setActivePageKey] = useState(firstPage.key);
   const [searchQuery, setSearchQuery] = useState("");
@@ -144,14 +145,16 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
 
   const openCreateModal = () => {
     setEditingRole({ name: "", description: "", permissions: {} });
+    setTemplateRoleId("");
     resetEditorPosition();
   };
 
   const cloneRoleAsNew = (role: RoleProfile) => {
+    setTemplateRoleId(role.id);
     setEditingRole({
       name: `${role.name} 副本`,
       description: role.description || "",
-      permissions: expandMemberOrderPermissions(role.permissions),
+      permissions: { ...role.permissions },
       isSystem: false,
     });
     resetEditorPosition();
@@ -244,11 +247,14 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
   };
 
   const openRole = (role: RoleProfile) => {
-    setEditingRole({
-      ...role,
-      permissions: expandMemberOrderPermissions(role.permissions),
-    });
+    setTemplateRoleId("");
+    setEditingRole(role);
     resetEditorPosition();
+  };
+
+  const selectRoleTemplate = (roleId: string) => {
+    const role = roles.find((item) => item.id === roleId);
+    if (role) cloneRoleAsNew(role);
   };
 
   const updatePermissions = (updater: (permissions: Record<string, boolean>) => Record<string, boolean>) => {
@@ -279,7 +285,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
 
   const toggleAction = (page: PagePermissionNode, actionKey: string) => {
     updatePermissions((permissions) => {
-      const nextValue = !expandMemberOrderPermissions(permissions)[actionKey];
+      const nextValue = !permissions[actionKey];
       if (page.key === "setup_purchases") {
         page.actions.forEach((action) => {
           if (permissions[action.key] === undefined) permissions[action.key] = false;
@@ -362,7 +368,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
   }, [roles, filterType, searchQuery]);
 
   const { group: activeGroup, page: activePage } = findPage(activeGroupKey, activePageKey);
-  const displayedPermissions = expandMemberOrderPermissions(editingRole?.permissions);
+  const displayedPermissions = editingRole?.permissions || {};
   const activeStats = getPermissionStats(displayedPermissions);
   const activeGroupStats = getGroupStats(activeGroup, displayedPermissions);
   const activeGroupAllEnabled =
@@ -606,7 +612,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {filteredRoles.map((role) => {
-            const stats = getPermissionStats(expandMemberOrderPermissions(role.permissions));
+            const stats = getPermissionStats(role.permissions);
             const coveragePct =
               stats.totalPages > 0 ? Math.round((stats.enabledPages / stats.totalPages) * 100) : 0;
 
@@ -879,6 +885,29 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
 
                 {/* 中栏：页面列表（移动端内嵌基础输入与操作开关） */}
                 <section className="min-h-0 border-black/[0.06] p-4 dark:border-white/[0.07] lg:border-r lg:overflow-y-auto lg:custom-scrollbar">
+                  {!editingRole.id && roles.length > 0 && (
+                    <div className="mb-3.5 space-y-1.5">
+                      <label className="block text-xs font-bold text-muted-foreground">
+                        复制已有角色权限（可选）
+                      </label>
+                      <CustomSelect
+                        value={templateRoleId}
+                        onChange={selectRoleTemplate}
+                        options={roles.map((role) => ({
+                          value: role.id,
+                          label: `${role.name}${role.isSystem ? " · 系统角色" : ""}`,
+                        }))}
+                        placeholder="选择角色模板"
+                        searchable={roles.length >= 12}
+                        className="h-10 w-full"
+                        triggerClassName="h-full w-full rounded-xl border border-black/10 bg-white px-3 text-xs font-medium dark:border-white/12 dark:bg-[#111622]"
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        复制后可修改角色名称、职能定位和权限
+                      </p>
+                    </div>
+                  )}
+
                   {/* 移动端基础信息与分组切换 */}
                   <div className="mb-3.5 space-y-2.5 lg:hidden">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

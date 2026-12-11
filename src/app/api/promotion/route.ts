@@ -23,7 +23,6 @@ export async function GET(request: NextRequest) {
     }
     const requestedUserId = String(request.nextUrl.searchParams.get("userId") || "").trim();
     const canManageMembers = user.role === "SUPER_ADMIN"
-      || hasAdminAccess(user, "members:orders")
       || memberView !== null
       || hasAdminAccess(user, "members:manage")
       || hasAdminAccess(user, "members:status")

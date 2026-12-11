@@ -35,7 +35,6 @@ export async function GET(request: Request) {
   const isAdmin = Boolean(
     session.role === "SUPER_ADMIN" ||
     (session.role && String(session.role).includes("管理")) ||
-    hasAdminAccess(session, "members:orders") ||
     memberView !== null ||
     hasAdminAccess(session, "members:manage") ||
     (Array.isArray(session.permissions) && (session.permissions.includes("*") || session.permissions.includes("members:manage") || session.permissions.includes("admin")))

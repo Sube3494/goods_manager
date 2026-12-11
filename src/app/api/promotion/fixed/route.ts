@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   if (!validPromotionDate(date)) return NextResponse.json({ error: "生效日期无效" }, { status: 400 });
   const requestedUserId = request.nextUrl.searchParams.get("userId");
   const canManageMembers = user.role === "SUPER_ADMIN"
-    || (["members:orders", "members:manage", "members:status", "whitelist:manage", "roles:manage"] as const).some((permission) => hasAdminAccess(user, permission))
+    || (["members:manage", "members:status", "whitelist:manage", "roles:manage"] as const).some((permission) => hasAdminAccess(user, permission))
     || memberView !== null;
   const userId = canManageMembers && requestedUserId ? requestedUserId : user.id;
   if (!await mayReadMemberData(user, userId)) return NextResponse.json({ error: "该成员数据已隐藏" }, { status: 403 });

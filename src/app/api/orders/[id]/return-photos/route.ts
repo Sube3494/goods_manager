@@ -6,7 +6,7 @@ import {
   getRecordedOrderReturnPhotos,
   saveMaiyatianReturnPhotos,
 } from "@/lib/maiyatianReturnPhotos";
-import { canAccessMemberOrderTab, hasAdminAccess } from "@/lib/permissions";
+import { canAccessMemberOrderTab } from "@/lib/permissions";
 import { getMemberOrderReadScope } from "@/lib/memberOrderReadScope";
 import { mayReadMemberData } from "@/lib/memberDataVisibilityServer";
 import prisma from "@/lib/prisma";
@@ -33,11 +33,11 @@ async function getOrder({ params }: Context, write: boolean, searchParams?: URLS
   if (memberScope instanceof NextResponse) return memberScope;
   const session = memberScope ? null : write
     ? await getAuthorizedUser("order:manage")
-    : await getAuthorizedUserAny("order:manage", "members:orders");
+    : await getAuthorizedUserAny("order:manage", "members:orders:all");
   if (!memberScope && !session) return errorResponse("无权操作订单返图", 403);
 
   const { id } = await params;
-  const canReadAll = write ? hasAdminAccess(session, "members:orders") : canAccessMemberOrderTab(session, "all");
+  const canReadAll = write ? session?.role === "SUPER_ADMIN" : canAccessMemberOrderTab(session, "all");
   const order = await prisma.autoPickOrder.findFirst({
     where: { id, ...(memberScope ?? (canReadAll ? {} : { userId: session?.id })) },
     select: { userId: true, sourceId: true, platform: true, rawPayload: true },

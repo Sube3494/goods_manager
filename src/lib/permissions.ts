@@ -19,7 +19,7 @@ export type Permission =
   | "logistics:manage" | "logistics:route" | "logistics:stores"
   | "shelf_life:read" | "shelf_life:manage"
   | "door-locks:manage" | "door-locks:unlock" | "door-locks:password" | "door-locks:sync"
-  | "members:read" | "members:manage" | "members:status" | "members:orders" | "members:orders:today" | "members:orders:all" | "members:orders:trend" | "members:libraries" | "whitelist:manage"
+  | "members:read" | "members:manage" | "members:status" | "members:orders:today" | "members:orders:all" | "members:orders:trend" | "members:orders:leaderboard" | "members:libraries" | "whitelist:manage"
   | "roles:manage" | "roles:create" | "roles:update" | "roles:delete"
   | "settings:manage" | "settings:general" | "settings:storage"
   | "backup:manage" | "backup:create" | "backup:restore" | "backup:delete"
@@ -45,7 +45,7 @@ export type AdminCapability =
   | "roles:manage"
   | "members:manage"
   | "members:status"
-  | "members:orders"
+  | "members:orders:leaderboard"
   | "members:libraries"
   | "whitelist:manage";
 
@@ -200,12 +200,12 @@ export const PERMISSION_TREE = [
     label: "后台管理",
     children: [
       { key: "members:read", label: "查看成员管理页" },
-      { key: "members:manage", label: "编辑成员资料/角色" },
+      { key: "members:manage", label: "编辑成员资料" },
       { key: "members:status", label: "启用/禁用成员" },
-      { key: "members:orders", label: "麦芽田旧版授权与利润排行榜" },
       { key: "members:orders:today", label: "麦芽田：今日看板" },
       { key: "members:orders:all", label: "麦芽田：全部订单" },
       { key: "members:orders:trend", label: "麦芽田：利润曲线" },
+      { key: "members:orders:leaderboard", label: "利润排行榜" },
       { key: "members:libraries", label: "商品库授权" },
       { key: "whitelist:manage", label: "白名单与邀请管理" },
       { key: "roles:manage", label: "角色模板管理" },
@@ -467,12 +467,12 @@ export const PAGE_PERMISSION_TREE: PagePermissionGroup[] = [
         description: "成员、白名单与邀请控制",
         accessKey: "members:read",
         actions: [
-          { key: "members:manage", label: "编辑成员资料/角色" },
+          { key: "members:manage", label: "编辑成员资料" },
           { key: "members:status", label: "启用/禁用成员" },
-          { key: "members:orders", label: "麦芽田旧版授权与利润排行榜" },
           { key: "members:orders:today", label: "麦芽田：今日看板" },
           { key: "members:orders:all", label: "麦芽田：全部订单" },
           { key: "members:orders:trend", label: "麦芽田：利润曲线" },
+          { key: "members:orders:leaderboard", label: "利润排行榜" },
           { key: "members:libraries", label: "商品库授权" },
           { key: "whitelist:manage", label: "白名单与邀请管理" },
         ],
@@ -542,12 +542,12 @@ export const ADMIN_ACCESS_MATRIX: Record<AdminCapability, {
   },
   "roles:manage": {
     label: "角色模板管理",
-    description: "管理角色模板与权限矩阵",
+    description: "管理角色模板、查看成员角色权限并分配角色",
     permission: "roles:manage",
   },
   "members:manage": {
     label: "成员管理",
-    description: "编辑成员角色、账号和邀请关系",
+    description: "编辑成员资料",
     permission: "members:manage",
   },
   "members:status": {
@@ -555,10 +555,10 @@ export const ADMIN_ACCESS_MATRIX: Record<AdminCapability, {
     description: "启用或禁用成员账号",
     permission: "members:status",
   },
-  "members:orders": {
-    label: "成员麦芽田数据",
-    description: "查看成员的麦芽田订单、利润数据与利润排行榜",
-    permission: "members:orders",
+  "members:orders:leaderboard": {
+    label: "利润排行榜",
+    description: "查看成员麦芽田利润排行榜",
+    permission: "members:orders:leaderboard",
   },
   "members:libraries": {
     label: "成员商品库授权",
@@ -578,7 +578,7 @@ export function normalizePermissionMap(source: unknown): PermissionMap {
   }
 
   return Object.entries(source as Record<string, unknown>).reduce<PermissionMap>((acc, [key, value]) => {
-    if (typeof value === "boolean") {
+    if (key !== "members:orders" && typeof value === "boolean") {
       acc[key] = value;
     }
     return acc;
@@ -683,10 +683,9 @@ const PERMISSION_FALLBACKS: Partial<Record<Permission, Permission[]>> = {
   "data:transfer": ["system:manage"],
   "data:import": ["data:transfer", "system:manage"],
   "data:export": ["data:transfer", "system:manage"],
-  "members:read": ["members:manage", "members:status", "members:orders", "members:orders:today", "members:orders:all", "members:orders:trend", "members:libraries", "whitelist:manage", "system:manage"],
+  "members:read": ["members:manage", "members:status", "members:orders:today", "members:orders:all", "members:orders:trend", "members:orders:leaderboard", "members:libraries", "whitelist:manage", "system:manage"],
   "members:manage": ["system:manage"],
   "members:status": ["system:manage"],
-  "members:orders": ["members:manage", "system:manage"],
   "members:libraries": ["members:manage", "system:manage"],
   "whitelist:manage": ["system:manage"],
 };
@@ -703,15 +702,7 @@ export function hasPermission(user: SessionUser | null, permission: Permission):
   if (permission === "brush:simulate") return false;
 
   const effectivePermissions = getEffectivePermissions(user);
-  if (permission.startsWith("setup_purchase:") && effectivePermissions[permission] === false) return false;
-  if (permission.startsWith("members:orders:")) {
-    if (effectivePermissions[permission] === false) return false;
-    const overrides = getUserPermissionOverrides(user);
-    if (overrides["members:orders"] === false && overrides[permission] !== true) return false;
-    if (effectivePermissions[permission] || effectivePermissions.all) return true;
-    if (effectivePermissions["members:orders"] === false) return false;
-    return hasPermission(user, "members:orders");
-  }
+  if ((permission.startsWith("setup_purchase:") || permission.startsWith("members:orders:")) && effectivePermissions[permission] === false) return false;
   if (effectivePermissions[permission] || effectivePermissions["all"]) {
     return true;
   }
@@ -734,12 +725,8 @@ export function hasDirectPermission(user: SessionUser | null, permission: Permis
   return !!(effectivePermissions[permission] || effectivePermissions["all"]);
 }
 
-/** 排行榜须明确授予麦芽田数据权限，不继承成员管理等旧权限。 */
 export function canViewProfitLeaderboard(user: SessionUser | null): boolean {
-  if (!user) return false;
-  if (user.role === "SUPER_ADMIN") return true;
-  if (getEffectivePermissions(user)["members:orders"] === false) return false;
-  return hasDirectPermission(user, "members:orders");
+  return hasPermission(user, "members:orders:leaderboard");
 }
 
 const MEMBER_ORDER_TABS = ["today", "all", "trend"] as const;
@@ -757,18 +744,6 @@ export function canAccessAnyMemberOrderTab(user: SessionUser | null): boolean {
   return MEMBER_ORDER_TABS.some((tab) => canAccessMemberOrderTab(user, tab));
 }
 
-export function expandMemberOrderPermissions(source: unknown): PermissionMap {
-  const permissions = normalizePermissionMap(source);
-  const role = { id: "", email: "", role: "USER", roleProfile: { permissions } } as const;
-  for (const tab of MEMBER_ORDER_TABS) {
-    const key = `members:orders:${tab}` as const;
-    if (permissions[key] === undefined && hasPermission(role, key)) {
-      permissions[key] = true;
-    }
-  }
-  return permissions;
-}
-
 export function canAccessDashboardPage(user: SessionUser | null): boolean {
   return hasPermission(user, "dashboard:read");
 }
@@ -778,6 +753,7 @@ export function clearUserPermissionOverrides(source: Record<string, unknown>): R
     "all",
     "system:manage",
     "brush:simulate", // Clear legacy grants even though this permission is no longer assignable.
+    "members:orders",
     ...PERMISSION_TREE.flatMap((group) => group.children.map((item) => item.key)),
     ...PAGE_PERMISSION_TREE.flatMap((group) => group.pages.flatMap((page) => [
       page.accessKey,
@@ -923,7 +899,7 @@ export const CORE_ADMIN_PERMISSIONS: readonly Permission[] = [
   "roles:delete",
   "members:manage",
   "members:status",
-  "members:orders",
+  "members:orders:leaderboard",
   "members:libraries",
   "whitelist:manage",
   "settings:manage",
