@@ -4016,18 +4016,6 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
         createdAt: true,
         lastSyncedAt: true,
         rawPayload: true,
-        items: {
-          select: {
-            id: true,
-            productName: true,
-            productNo: true,
-            platformSkuId: true,
-            quantity: true,
-            thumb: true,
-            rawPayload: true,
-          },
-          orderBy: { createdAt: "asc" },
-        },
       },
     });
 
@@ -4247,32 +4235,18 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
       customerPhone: normalized.customerPhone,
       rawPayload: nextRawPayloadWithResolvedShop,
     });
-    type ExistingSyncedItem = NonNullable<typeof existing>["items"][number];
-    const existingItemsByIdentity = new Map<string, ExistingSyncedItem[]>();
-    const getItemIdentity = (entry: {
-      rawPayload?: unknown;
-      platformSkuId?: string | null;
-      productName?: string | null;
-      quantity?: number;
-    }) => {
-      const id = readAutoPickPlatformProductIdForMatch(normalized.platform, entry.rawPayload, entry.platformSkuId);
-      if (id) return `platform:${id}`;
-      const raw = readAutoPickRawPayloadRecord(entry.rawPayload);
-      const lineId = readTrimmedCandidateValue([raw.order_goods_id, raw.orderGoodsId, raw.id]);
-      return lineId
-        ? `line:${lineId}`
-        : `unmatched:${entry.productName?.trim().toLowerCase()}:${entry.quantity}`;
-    };
-
-    for (const currentItem of existing?.items || []) {
-      const key = getItemIdentity(currentItem);
-      const queue = existingItemsByIdentity.get(key) || [];
-      queue.push(currentItem);
-      existingItemsByIdentity.set(key, queue);
+    if (existing) {
+      // Read item payloads after any concurrent match update has committed.
+      await tx.$queryRaw`SELECT "id" FROM "AutoPickOrder" WHERE "id" = ${existing.id} FOR NO KEY UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "AutoPickOrderItem" WHERE "orderId" = ${existing.id} FOR NO KEY UPDATE`;
     }
-
-    const items = normalizedItems.map((item) => {
-      const preservedItem = existingItemsByIdentity.get(getItemIdentity(item))?.shift();
+    const existingItems = existing ? await tx.autoPickOrderItem.findMany({
+      where: { orderId: existing.id },
+      select: { id: true, platformSkuId: true, thumb: true, rawPayload: true },
+    }) : [];
+    const preservedItems = matchSyncedAutoPickOrderItems(normalized.platform, normalizedItems, existingItems);
+    const items = normalizedItems.map((item, index) => {
+      const preservedItem = preservedItems[index];
       const preservedRawPayload = preservedItem?.rawPayload;
       const thumb = item.thumb || (preservedItem
         ? readPushedOrderItemImage(readAutoPickRawPayloadRecord(preservedRawPayload)) || preservedItem.thumb
@@ -4282,7 +4256,9 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
         id: preservedItem?.id,
         productName: item.productName,
         productNo: item.productNo,
-        platformSkuId: item.platformSkuId,
+        platformSkuId: item.platformSkuId || (preservedItem
+          ? readAutoPickPlatformProductIdForMatch(normalized.platform, preservedRawPayload, preservedItem.platformSkuId) || null
+          : null),
         quantity: item.quantity,
         thumb,
         rawPayload: asPrismaJsonValue(mergeAutoPickOrderItemRawPayload(item.rawPayload, preservedRawPayload)),
@@ -5179,6 +5155,55 @@ function readManualMatchedProductFromOrderItemRawPayload(rawPayload: unknown) {
   };
 }
 
+type SyncedAutoPickOrderItem = {
+  rawPayload: unknown;
+  platformSkuId: string | null;
+};
+
+function matchSyncedAutoPickOrderItems<T extends SyncedAutoPickOrderItem>(
+  platform: string | undefined,
+  incoming: SyncedAutoPickOrderItem[],
+  existing: T[],
+): Array<T | undefined> {
+  const getIdentity = (item: SyncedAutoPickOrderItem) => {
+    const raw = readAutoPickRawPayloadRecord(item.rawPayload);
+    return {
+      line: readTrimmedCandidateValue([raw.order_goods_id, raw.orderGoodsId, raw.id]) || "",
+      sku: readAutoPickPlatformProductIdForMatch(platform, raw, item.platformSkuId),
+    };
+  };
+  const incomingKeys = incoming.map(getIdentity);
+  const existingKeys = existing.map(getIdentity);
+  const matches: Array<T | undefined> = Array(incoming.length).fill(undefined);
+  const used = new Set<number>();
+
+  // Identify existing order lines before falling back to the platform SKU ID.
+  for (const field of ["line", "sku"] as const) {
+    const incomingCounts = new Map<string, number>();
+    incomingKeys.forEach((keys, index) => {
+      const key = keys[field];
+      if (key && !matches[index]) incomingCounts.set(key, (incomingCounts.get(key) || 0) + 1);
+    });
+    const existingIndexes = new Map<string, number[]>();
+    existingKeys.forEach((keys, index) => {
+      const key = keys[field];
+      if (!key || used.has(index)) return;
+      const indexes = existingIndexes.get(key) || [];
+      indexes.push(index);
+      existingIndexes.set(key, indexes);
+    });
+    incomingKeys.forEach((keys, index) => {
+      const key = keys[field];
+      const candidates = existingIndexes.get(key);
+      if (matches[index] || incomingCounts.get(key) !== 1 || candidates?.length !== 1) return;
+      const previousIndex = candidates[0];
+      matches[index] = existing[previousIndex];
+      used.add(previousIndex);
+    });
+  }
+  return matches;
+}
+
 function mergeAutoPickOrderItemRawPayload(
   basePayload: Record<string, unknown>,
   existingRawPayload: unknown
@@ -5215,7 +5240,7 @@ function mergeAutoPickOrderItemRawPayload(
 
   return {
     ...nextPayload,
-    manualMatchedProduct,
+    manualMatchedProduct: existingPayload.manualMatchedProduct,
   };
 }
 
