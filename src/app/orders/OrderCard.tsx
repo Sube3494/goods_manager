@@ -266,21 +266,28 @@ export function toCurrency(value: number | null | undefined) {
   return `¥${amount.toFixed(2)}`;
 }
 
-export function OrderTimingBadge({ label, time, tone = "neutral", title }: {
-  label: string;
+export function OrderTimingBadge({ label, time, tone = "neutral", title, icon, className }: {
+  label: ReactNode;
   time?: string | null;
-  tone?: "neutral" | "complete" | "late";
+  tone?: "neutral" | "complete" | "late" | "pending";
   title?: string;
+  icon?: ReactNode;
+  className?: string;
 }) {
   return (
     <span title={title} className={cn(
-      "inline-flex min-h-6 min-w-0 max-w-full items-baseline gap-1.5 rounded-full px-2 py-1 text-[11px] leading-4",
+      "inline-flex min-h-6 min-w-0 max-w-full gap-1.5 rounded-full px-2 py-1 text-[11px] leading-4",
+      icon ? "items-center" : "items-baseline",
       tone === "late"
         ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
         : tone === "complete"
           ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-          : "bg-foreground/5 text-muted-foreground",
+          : tone === "pending"
+            ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+            : "bg-foreground/5 text-muted-foreground",
+      className,
     )}>
+      {icon ? <span className="shrink-0" aria-hidden="true">{icon}</span> : null}
       <span className={cn("shrink-0", tone !== "neutral" && "font-semibold")}>{label}</span>
       {time ? <span className="font-medium tabular-nums">{time}</span> : null}
     </span>
@@ -3713,26 +3720,23 @@ export function AutoCompleteStatusBadge({
 
   if (!pickup && !terminal && !abnormal && Boolean(order.isMainSystemSelfDelivery) && order.autoCompleteAt) {
     return (
-      <span className={cn("inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full border border-amber-500/15 bg-amber-500/10 px-2 text-[11px] font-medium leading-none text-amber-700 dark:text-amber-400 sm:h-8 sm:px-2.5 sm:text-[13px]", className)}>
-        <TimerReset size={12} />
-        {compact ? (
-          <span className="truncate">{`自动完成 ${formatCompactDateTime(order.autoCompleteAt)}`}</span>
-        ) : (
-          <>
-            <span className="truncate sm:hidden">{`自动完成 ${formatCompactDateTime(order.autoCompleteAt)}`}</span>
-            <span className="hidden sm:inline">{`预计自动完成 ${formatLocalDateTime(order.autoCompleteAt)}`}</span>
-          </>
-        )}
-      </span>
+      <OrderTimingBadge
+        tone="pending"
+        icon={<TimerReset size={12} />}
+        label={compact ? "自动完成" : <>
+          <span className="sm:hidden">自动完成</span>
+          <span className="hidden sm:inline">预计自动完成</span>
+        </>}
+        time={formatCompactDateTime(order.autoCompleteAt)}
+        title={`预计自动完成 ${formatLocalDateTime(order.autoCompleteAt)}`}
+        className={className}
+      />
     );
   }
 
   if (autoCompleteFailed && Boolean(order.isMainSystemSelfDelivery)) {
     return (
-      <span className={cn("inline-flex h-7 items-center gap-1.5 rounded-full border border-rose-500/15 bg-rose-500/10 px-2 text-[11px] font-medium leading-none text-rose-700 dark:text-rose-400 sm:h-8 sm:px-2.5 sm:text-[13px]", className)}>
-        <X size={12} />
-        自动完成失败
-      </span>
+      <OrderTimingBadge tone="late" icon={<X size={12} />} label="自动完成失败" className={className} />
     );
   }
 

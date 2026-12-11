@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Package, Plus, Trash2, Search, Circle, Store, ChevronDown, ChevronRight, LayoutGrid, Copy, ArrowUp, ArrowDown, ArrowRightLeft } from "lucide-react";
+import { X, Package, Plus, Trash2, Search, CalendarDays, ClipboardList, Store, ChevronDown, ChevronRight, LayoutGrid, Copy, ArrowUp, ArrowDown, ArrowRightLeft } from "lucide-react";
 import Image from "next/image";
 import { BrushOrderPlan, BrushOrderPlanItem, Product, AddressItem } from "@/lib/types";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -12,6 +12,7 @@ import { ProductSelectionModal } from "../Purchases/ProductSelectionModal";
 import { useToast } from "@/components/ui/Toast";
 import { useUser } from "@/hooks/useUser";
 import { isAddressDisabled } from "@/lib/addressBook";
+import { formatLocalDate } from "@/lib/dateUtils";
 import { reorderBrushPlanItems, type PlanSortTarget } from "@/lib/brushPlanSort";
 
 interface PlanModalProps {
@@ -79,7 +80,7 @@ export function PlanModal({ isOpen, onClose, onSubmit, initialData, readOnly = f
         id: initialData?.id || "",
         title: initialData?.title || "",
         shopName: initialData?.shopName || "",
-        date: initialData?.date || new Date().toISOString(),
+        date: initialData?.date || formatLocalDate(new Date()),
         items: initialData?.items || [],
         note: initialData?.note || "",
         status: initialData?.status || "Draft",
@@ -271,39 +272,46 @@ export function PlanModal({ isOpen, onClose, onSubmit, initialData, readOnly = f
                                 onClick={onClose}
                             />
                             <motion.div
+                                role="dialog"
+                                aria-modal="true"
+                                aria-labelledby="brush-plan-title"
                                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                                 animate={{ opacity: 1, scale: 1, y: 0 }}
                                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                                className="fixed left-1/2 top-1/2 z-60 w-[calc(100%-16px)] sm:w-full max-w-4xl -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-white dark:bg-gray-900/80 backdrop-blur-xl border border-gray-200 dark:border-white/10 shadow-2xl overflow-hidden flex flex-col max-h-safe-modal"
+                                className="fixed left-1/2 top-1/2 z-60 flex max-h-[min(92dvh,900px)] w-[calc(100%-16px)] max-w-5xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] border border-border bg-background shadow-2xl sm:w-[calc(100%-48px)] sm:rounded-[28px] dark:bg-[#101622]"
                             >
-                                <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 p-5 sm:p-8">
-                                    <div>
-                                        <h2 className="text-2xl font-bold">{initialData ? "编辑刷单安排" : "新建刷单安排"}</h2>
-                                        <p className="text-xs text-muted-foreground mt-1">规划需要刷单的商品、数量及搜索关键词</p>
+                                <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 px-5 py-4 sm:px-8 sm:py-6">
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                                            <ClipboardList size={20} />
+                                        </span>
+                                        <h2 id="brush-plan-title" className="text-lg font-black tracking-tight sm:text-2xl">
+                                            {readOnly ? "查看刷单安排" : initialData ? "编辑刷单安排" : "新建刷单安排"}
+                                        </h2>
                                     </div>
-                                    <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full transition-colors">
+                                    <button type="button" onClick={onClose} aria-label="关闭弹窗" className="p-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full transition-colors">
                                         <X size={24} />
                                     </button>
                                 </div>
 
-                                <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <form id="brush-plan-form" noValidate onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-4 sm:px-8 sm:py-6">
+                                    <div className="grid grid-cols-1 gap-4 rounded-2xl border border-border bg-muted/20 p-3 sm:grid-cols-2 sm:gap-5 sm:p-4">
                                         <div className="space-y-2">
-                                            <label className="text-sm font-medium text-gray-500 flex items-center gap-1.5 pl-1">
-                                                <Circle size={10} className="text-primary/50" /> 日期
+                                            <label className="text-xs font-bold text-gray-500 flex items-center gap-1.5 pl-1">
+                                                <CalendarDays size={14} className="text-primary/70" /> 日期
                                             </label>
-                                            <DatePicker
-                                                value={formData.date || ""}
+                                            {readOnly ? <p className="px-1 text-sm">{formData.date ? formatLocalDate(formData.date) : "—"}</p> : <DatePicker
+                                                value={formData.date ? formatLocalDate(formData.date) : ""}
                                                 onChange={(val) => setFormData({ ...formData, date: val })}
                                                 className="h-11 w-full"
                                                 triggerClassName="rounded-xl h-full font-medium"
-                                            />
+                                            />}
                                         </div>
                                         <div className="space-y-2">
-                                            <label className="text-sm font-medium text-gray-500 flex items-center gap-1.5 pl-1">
+                                            <label className="text-xs font-bold text-gray-500 flex items-center gap-1.5 pl-1">
                                                 <Store size={14} className="text-primary/50" /> 所属店铺
                                             </label>
-                                            <CustomSelect
+                                            {readOnly ? <p className="px-1 text-sm">{formData.shopName || "—"}</p> : <CustomSelect
                                                 options={[
                                                     ...(activeShippingAddresses.map((addr: AddressItem) => ({
                                                         value: addr.label,
@@ -314,7 +322,7 @@ export function PlanModal({ isOpen, onClose, onSubmit, initialData, readOnly = f
                                                 onChange={(val) => setFormData({ ...formData, shopName: val })}
                                                 className="h-11 w-full"
                                                 triggerClassName="rounded-xl h-full font-medium"
-                                            />
+                                            />}
                                         </div>
                                     </div>
 
@@ -323,13 +331,13 @@ export function PlanModal({ isOpen, onClose, onSubmit, initialData, readOnly = f
                                             <h3 className="font-bold flex items-center gap-2">
                                                 <Package size={18} className="text-primary" /> 商品安排
                                             </h3>
-                                            <button 
+                                            {!readOnly && <button
                                                 type="button" 
                                                 onClick={() => { setReplacementIndex(null); setIsSelectionModalOpen(true); }}
                                                 className="text-xs sm:text-sm font-bold text-primary flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary/10 hover:bg-primary/20 transition-all"
                                             >
                                                 <Plus size={16} /> 从刷单商品库选择
-                                            </button>
+                                            </button>}
                                         </div>
 
                                         {!readOnly && (formData.items?.length || 0) > 1 && (
@@ -354,7 +362,9 @@ export function PlanModal({ isOpen, onClose, onSubmit, initialData, readOnly = f
                                                 
                                                 return (
                                                     <div key={platform} className="space-y-3">
-                                                        <div 
+                                                        <button
+                                                            type="button"
+                                                            aria-expanded={isExpanded}
                                                             onClick={() => setExpandedPlatforms(prev => ({ ...prev, [platform]: !isExpanded }))}
                                                             className="flex items-center justify-between w-full px-4 py-2 rounded-xl bg-gray-50 dark:bg-white/5 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors border border-gray-100 dark:border-white/5 cursor-pointer"
                                                         >
@@ -364,7 +374,7 @@ export function PlanModal({ isOpen, onClose, onSubmit, initialData, readOnly = f
                                                                 <span className="font-bold text-sm">{platform}</span>
                                                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">{platformItems.length}</span>
                                                             </div>
-                                                        </div>
+                                                        </button>
 
                                                         {isExpanded && (
                                                             <div className="space-y-4 pl-0 sm:pl-4">
@@ -501,6 +511,7 @@ export function PlanModal({ isOpen, onClose, onSubmit, initialData, readOnly = f
                                                                                             className="w-full bg-transparent text-base sm:text-xs text-center outline-none font-black text-foreground [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                                                                             value={item.quantity ?? ""}
                                                                                             min="1"
+                                                                                            readOnly={readOnly}
                                                                                             onChange={e => {
                                                                                                 const value = e.target.value;
                                                                                                 updateItem(originalIndex, 'quantity', value === "" ? "" : Math.max(1, parseInt(value, 10) || 1));
@@ -521,6 +532,7 @@ export function PlanModal({ isOpen, onClose, onSubmit, initialData, readOnly = f
                                                                                                 : "bg-muted/30 dark:bg-white/5 border-transparent focus:border-primary/20 focus:bg-background"
                                                                                             }`}
                                                                                             value={item.searchKeyword || ""}
+                                                                                            readOnly={readOnly}
                                                                                             onChange={e => updateItem(originalIndex, 'searchKeyword', e.target.value)}
                                                                                             required
                                                                                         />
@@ -580,39 +592,42 @@ export function PlanModal({ isOpen, onClose, onSubmit, initialData, readOnly = f
                                                     </div>
                                                 </div>
                                             ) : (
-                                                <div className="py-12 flex flex-col items-center justify-center border-2 border-dashed rounded-3xl border-gray-100 dark:border-white/5 text-muted-foreground">
-                                                    <Package size={48} className="opacity-10 mb-4" />
-                                                    <p className="text-sm font-bold opacity-40">点击右上角“从刷单商品库选择”开始规划</p>
+                                                <div className="min-h-44 sm:min-h-52 flex flex-col items-center justify-center border border-dashed rounded-[24px] border-gray-200 bg-gray-50/40 text-muted-foreground dark:border-white/[0.07] dark:bg-white/[0.015]">
+                                                    <Package size={42} className="opacity-15 mb-4" />
+                                                    <p className="text-sm font-medium">暂无商品安排</p>
                                                 </div>
                                             )}
                                         </div>
                                     </div>
 
                                     <div className="space-y-2">
-                                        <label className="text-sm font-bold text-muted-foreground">备注</label>
+                                        <label htmlFor="brush-plan-note" className="text-sm font-bold text-muted-foreground">备注</label>
                                         <textarea
+                                            id="brush-plan-note"
+                                            readOnly={readOnly}
                                             placeholder="补充其他说明..."
-                                            className="w-full min-h-[100px] p-4 rounded-3xl border bg-transparent border-gray-200 dark:border-white/10 outline-none focus:ring-2 focus:ring-primary/20 transition-all text-sm"
+                                            className="w-full min-h-[100px] p-4 rounded-[24px] border bg-transparent border-gray-200 dark:border-white/10 outline-none focus:ring-2 focus:ring-primary/20 transition-all text-sm"
                                             value={formData.note || ""}
                                             onChange={e => setFormData({ ...formData, note: e.target.value })}
                                         />
                                     </div>
                                 </form>
 
-                                <div className="border-t border-gray-100 dark:border-white/10 p-5 sm:p-6 flex items-center justify-end gap-3 sm:gap-4 bg-gray-50/50 dark:bg-white/5">
+                                <div className="border-t border-gray-100 dark:border-white/10 p-4 sm:px-8 sm:py-5 flex items-center justify-end gap-3 sm:gap-4 bg-gray-50/70 dark:bg-white/[0.035]">
                                     <button 
                                         type="button" 
                                         onClick={onClose}
                                         className="px-6 py-3 rounded-full font-bold text-muted-foreground hover:text-foreground transition-colors text-sm"
                                     >
-                                        取消
+                                        {readOnly ? "关闭" : "取消"}
                                     </button>
-                                    <button 
-                                        onClick={handleSubmit}
+                                    {!readOnly && <button
+                                        type="submit"
+                                        form="brush-plan-form"
                                         className="flex-1 sm:flex-none px-10 py-3 rounded-full bg-primary text-primary-foreground font-black shadow-lg shadow-primary/20 hover:shadow-primary/30 active:scale-95 transition-all text-sm"
                                     >
                                         保存安排
-                                    </button>
+                                    </button>}
                                 </div>
                             </motion.div>
                         </>
@@ -632,6 +647,7 @@ export function PlanModal({ isOpen, onClose, onSubmit, initialData, readOnly = f
                 showPlatformSelector={replacementIndex === null}
                 confirmLabel={replacementIndex === null ? undefined : "确认替换"}
                 fetchPath="/api/brush-products/products"
+                loadAllOnOpen
                 query={{
                     ...(formData.shopName ? { shopName: formData.shopName } : {}),
                 }}

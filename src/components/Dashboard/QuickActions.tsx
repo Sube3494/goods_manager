@@ -3,7 +3,7 @@ import { motion, Variants } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useUser } from "@/hooks/useUser";
-import { canAccessAnyMemberOrderTab, hasAdminAccess, hasPermission, SessionUser } from "@/lib/permissions";
+import { canAccessAnyMemberOrderTab, canViewProfitLeaderboard, hasAdminAccess, hasPermission, SessionUser } from "@/lib/permissions";
 
 type QuickAction = {
   label: string;
@@ -45,7 +45,7 @@ export function QuickActions() {
   const canManageMembers =
     hasAdminAccess(sessionUser, "members:manage") ||
     hasAdminAccess(sessionUser, "members:status") ||
-    hasAdminAccess(sessionUser, "members:orders") ||
+    canViewProfitLeaderboard(sessionUser) ||
     canAccessAnyMemberOrderTab(sessionUser) ||
     hasAdminAccess(sessionUser, "members:libraries") ||
     hasAdminAccess(sessionUser, "whitelist:manage");

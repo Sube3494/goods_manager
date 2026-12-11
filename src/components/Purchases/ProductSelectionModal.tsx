@@ -24,6 +24,8 @@ import { cn, getPlatformMeta } from "@/lib/utils";
 type ExtendedProduct = Product & {
   shopProductId?: string | null;
   categoryName?: string | null;
+  brushProductId?: string;
+  brushKeyword?: string;
 };
 
 interface ProductLibraryItem {
@@ -155,7 +157,10 @@ function sortProducts(items: Product[], sortKey: string) {
 
     const nameCmp = naturalSortCollator.compare(String(a.name || "").trim(), String(b.name || "").trim());
     if (nameCmp !== 0) return nameCmp;
-    return naturalSortCollator.compare(String(a.id || "").trim(), String(b.id || "").trim());
+    return naturalSortCollator.compare(
+      (a as ExtendedProduct).brushProductId || a.shopProductId || a.id,
+      (b as ExtendedProduct).brushProductId || b.shopProductId || b.id,
+    );
   });
   return cloned;
 }
@@ -760,7 +765,7 @@ export function ProductSelectionModal({
       const productCategoryName = p.category?.name || (p as Product & { categoryName?: string | null }).categoryName || "";
       const matchesCategory = categoryName === "all" || productCategoryName === categoryName;
       const matchesUnselected = !showUnselectedOnly || !disableAlreadySelected || !selectedIds.includes(getSelectionKey(p));
-      const searchableText = [p.name, p.sku, p.jdSkuId].filter(Boolean).join(" ").toLowerCase();
+      const searchableText = [p.name, p.sku, p.jdSkuId, (p as ExtendedProduct).brushKeyword].filter(Boolean).join(" ").toLowerCase();
       const matchesSearch = !normalizedSearch || searchableText.includes(normalizedSearch);
       const matchesShop = !scopedShopName || isShopNameMatch(p.shopName, scopedShopName);
       const matchesLibrary = !effectiveAllowLibrarySwitch || effectiveLibraryId === "all" || !p.libraryId || p.libraryId === effectiveLibraryId;
@@ -1216,7 +1221,7 @@ export function ProductSelectionModal({
 
                   return (
                     <button
-                      key={product.id}
+                      key={(product as ExtendedProduct).brushProductId || product.id}
                       type="button"
                       onClick={() => toggleProduct(product)}
                       disabled={isAlreadySelected || isSubmitting}

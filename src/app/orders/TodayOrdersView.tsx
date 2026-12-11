@@ -414,12 +414,12 @@ function CompactTodayOrderCard({
 
         {!readOnly || canExpandDetails ? (
           <div className="rounded-b-[24px] border-t border-black/6 bg-black/[0.012] px-4 py-2 dark:border-white/8 dark:bg-white/[0.018]">
-            <div className={`flex items-center justify-end gap-1.5 ${checkReturnPhotos ? "flex-wrap" : "flex-nowrap"}`}>
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
             <AutoCompleteStatusBadge
               order={order}
               pickup={pickup}
               compact
-              className="mr-auto h-6 max-w-[calc(100%_-_8.75rem)] gap-1 px-2 text-[10px] sm:h-6 sm:px-2 sm:text-[10px]"
+              className="mr-auto shrink-0 whitespace-nowrap"
             />
             {(showPlatformActions && !deleted && !completed) || checkReturnPhotos ? (
               <div className="relative flex shrink-0 items-center gap-1.5 empty:hidden">

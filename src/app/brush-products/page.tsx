@@ -187,6 +187,9 @@ export default function BrushProductsPage() {
   const [editingKeywords, setEditingKeywords] = useState<Record<string, string>>({});
   const [selectedBrushProductIds, setSelectedBrushProductIds] = useState<string[]>([]);
   const [savingProductId, setSavingProductId] = useState<string | null>(null);
+  const [isBatchKeywordOpen, setIsBatchKeywordOpen] = useState(false);
+  const [batchKeyword, setBatchKeyword] = useState("");
+  const [isSavingBatchKeyword, setIsSavingBatchKeyword] = useState(false);
   const latestFetchIdRef = useRef(0);
 
   const [confirmConfig, setConfirmConfig] = useState<{
@@ -445,7 +448,7 @@ export default function BrushProductsPage() {
 
   const handleSaveKeyword = async (item: BrushProduct) => {
     const rawValue = editingKeywords[item.id];
-    if (rawValue === undefined || rawValue === (item.brushKeyword ?? "")) return;
+    if (savingProductId || isSavingBatchKeyword || rawValue === undefined || rawValue === (item.brushKeyword ?? "")) return;
     setSavingProductId(item.id);
     try {
       const nextKeyword = rawValue.trim();
@@ -472,6 +475,40 @@ export default function BrushProductsPage() {
       showToast("更新刷单关键词失败", "error");
     } finally {
       setSavingProductId(null);
+    }
+  };
+
+  const handleBatchSaveKeyword = async () => {
+    const brushKeyword = batchKeyword.trim();
+    if (!brushKeyword || !anySelected || savingProductId || isSavingBatchKeyword) return;
+
+    const ids = new Set(selectedBrushProductIds);
+    setIsSavingBatchKeyword(true);
+    try {
+      const response = await fetch("/api/brush-products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brushProductIds: [...ids], brushKeyword }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        showToast(result.error || "批量设置关键词失败", "error");
+        return;
+      }
+
+      setItems((current) => current.map((item) =>
+        ids.has(item.id) ? { ...item, brushKeyword: result.brushKeyword } : item
+      ));
+      setEditingKeywords((current) =>
+        Object.fromEntries(Object.entries(current).filter(([id]) => !ids.has(id)))
+      );
+      setSelectedBrushProductIds((current) => current.filter((id) => !ids.has(id)));
+      setIsBatchKeywordOpen(false);
+      showToast(`已设置 ${result.count} 个商品的关键词`, "success");
+    } catch {
+      showToast("批量设置关键词失败", "error");
+    } finally {
+      setIsSavingBatchKeyword(false);
     }
   };
 
@@ -991,21 +1028,23 @@ export default function BrushProductsPage() {
       <section className={cn(CARD_CLASS, "p-3 sm:px-4 sm:py-3.5")}>
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
           {/* 搜索框 */}
-          <div className="flex h-9.5 flex-1 items-center gap-2.5 rounded-full border border-black/8 bg-white px-4 transition-colors focus-within:border-primary/35 dark:border-white/10 dark:bg-white/[0.04]">
-            <Search size={15} className="shrink-0 text-muted-foreground" />
+          <div className="flex h-11 min-w-0 shrink-0 items-center gap-2.5 rounded-full border border-black/8 bg-white pl-4 pr-1 transition-colors focus-within:border-primary/35 dark:border-white/10 dark:bg-white/[0.04] lg:h-9.5 lg:flex-1">
+            <Search size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
             <input
               type="text"
-              placeholder="搜索商品名称、SKU、分类、刷单关键词..."
+              enterKeyHint="search"
+              aria-label="搜索商品名称、SKU、分类或刷单关键词"
+              placeholder="搜索名称、SKU、分类或关键词"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-full w-full border-none bg-transparent text-xs font-medium text-foreground outline-none placeholder:text-muted-foreground sm:text-[13px]"
+              className="h-full min-w-0 flex-1 border-none bg-transparent text-base font-medium text-foreground outline-none placeholder:text-sm placeholder:text-muted-foreground lg:text-[13px] lg:placeholder:text-[13px]"
             />
             {searchQuery ? (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="清空搜索"
-                className="cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                className="inline-flex h-full w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
               >
                 <X size={14} />
               </button>
@@ -1495,12 +1534,54 @@ export default function BrushProductsPage() {
       />
 
       <ActionBar
-        selectedCount={selectedBrushProductIds.length}
+        selectedCount={isBatchKeywordOpen ? 0 : selectedBrushProductIds.length}
         totalCount={filteredItems.length}
         onToggleSelectAll={toggleSelectAllFiltered}
         onClear={() => setSelectedBrushProductIds([])}
         onDelete={handleBatchRemove}
         label="个商品"
+        extraActions={[{
+          label: "设置关键词",
+          title: "批量设置关键词",
+          icon: <Tags size={14} />,
+          onClick: () => {
+            setBatchKeyword("");
+            setIsBatchKeywordOpen(true);
+          },
+        }]}
+      />
+
+      <ConfirmModal
+        isOpen={isBatchKeywordOpen}
+        title="批量设置关键词"
+        variant="info"
+        message={
+          <span className="block w-full space-y-3 text-left">
+            <span className="block">将为选中的 {selectedBrushProductIds.length} 个商品设置同一个关键词，覆盖已有关键词和未保存的编辑。</span>
+            <input
+              aria-label="搜索关键词"
+              autoFocus
+              value={batchKeyword}
+              onChange={(event) => setBatchKeyword(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  void handleBatchSaveKeyword();
+                }
+              }}
+              disabled={isSavingBatchKeyword}
+              placeholder="输入搜索关键词"
+              className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-base text-foreground outline-none focus:border-primary sm:text-sm"
+            />
+          </span>
+        }
+        confirmLabel={isSavingBatchKeyword ? "保存中…" : "应用到选中商品"}
+        confirmDisabled={!batchKeyword.trim() || !anySelected || Boolean(savingProductId) || isSavingBatchKeyword}
+        closeOnConfirm={false}
+        onConfirm={() => void handleBatchSaveKeyword()}
+        onClose={() => {
+          if (!isSavingBatchKeyword) setIsBatchKeywordOpen(false);
+        }}
       />
 
       {exportProgress && (

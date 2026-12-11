@@ -11,8 +11,11 @@ interface BrushProductsMutationBody {
 
 interface BrushProductKeywordBody {
   brushProductId?: unknown;
+  brushProductIds?: unknown;
   brushKeyword?: unknown;
 }
+
+const unavailableKeywordProducts = new Error("Some selected brush products are unavailable");
 
 type BrushProductSelectionItem = {
   productId: string;
@@ -424,6 +427,33 @@ export async function PATCH(request: NextRequest) {
     const brushProductId = typeof body.brushProductId === "string" ? body.brushProductId.trim() : "";
     const brushKeyword = typeof body.brushKeyword === "string" ? body.brushKeyword.trim() : "";
 
+    if (body.brushProductIds !== undefined) {
+      const ids = body.brushProductIds;
+      if (
+        !Array.isArray(ids) || ids.length === 0 ||
+        ids.some((id) => typeof id !== "string" || !id.trim()) ||
+        !brushKeyword
+      ) {
+        return NextResponse.json({ error: "请选择商品并填写关键词" }, { status: 400 });
+      }
+
+      const uniqueIds = [...new Set(ids.map((id: string) => id.trim()))];
+      const count = await prisma.$transaction(async (tx) => {
+        const result = await tx.brushProduct.updateMany({
+          where: {
+            userId: user.id,
+            id: { in: uniqueIds },
+            isActive: true,
+            product: { deletedAt: null },
+          },
+          data: { brushKeyword },
+        });
+        if (result.count !== uniqueIds.length) throw unavailableKeywordProducts;
+        return result.count;
+      });
+      return NextResponse.json({ count, brushKeyword });
+    }
+
     if (!brushProductId) {
       return NextResponse.json({ error: "Brush product ID is required" }, { status: 400 });
     }
@@ -473,6 +503,9 @@ export async function PATCH(request: NextRequest) {
     const [resolved] = await buildBrushProductResponseItems(user.id, [updated]);
     return NextResponse.json(resolved);
   } catch (error) {
+    if (error === unavailableKeywordProducts) {
+      return NextResponse.json({ error: "部分商品已不在商品池中，请刷新后重试" }, { status: 409 });
+    }
     console.error("Failed to update brush product keyword:", error);
     return NextResponse.json({ error: "Failed to update brush product keyword" }, { status: 500 });
   }

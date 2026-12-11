@@ -73,6 +73,7 @@ export async function GET(request: NextRequest) {
   const shopId = searchParams.get("shopId") || "";
   const shopName = searchParams.get("shopName") || "";
   const libraryId = searchParams.get("libraryId") || "";
+  const loadAll = searchParams.get("all") === "true";
   const skip = (page - 1) * pageSize;
 
   try {
@@ -146,25 +147,16 @@ export async function GET(request: NextRequest) {
       },
     } satisfies Prisma.BrushProductInclude;
 
-    const [items, total] = shouldFilterByShopName
-      ? await Promise.all([
-          prisma.brushProduct.findMany({
-            where,
-            include,
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-          }),
-          prisma.brushProduct.count({ where }),
-        ])
-      : await Promise.all([
-          prisma.brushProduct.findMany({
-            where,
-            include,
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            skip,
-            take: pageSize,
-          }),
-          prisma.brushProduct.count({ where }),
-        ]);
+    const paginateInDatabase = !loadAll && !shouldFilterByShopName;
+    const [items, total] = await Promise.all([
+      prisma.brushProduct.findMany({
+        where,
+        include,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        ...(paginateInDatabase ? { skip, take: pageSize } : {}),
+      }),
+      paginateInDatabase ? prisma.brushProduct.count({ where }) : null,
+    ]);
 
     const storage = await getStorageStrategy();
     const fallbackItems = items.filter((item) => !item.shopProduct);
@@ -221,6 +213,7 @@ export async function GET(request: NextRequest) {
 
       return {
         ...item.product,
+        brushProductId: item.id,
         libraryId: resolvedLibraryId,
         sourceLibraryId,
         brushKeyword: item.brushKeyword || "",
@@ -240,7 +233,7 @@ export async function GET(request: NextRequest) {
     });
 
     const filteredByLibrary = (libraryId && libraryId !== "all")
-      ? products.filter((product) => product.libraryId === libraryId || (product as any).sourceLibraryId === libraryId)
+      ? products.filter((product) => product.libraryId === libraryId || product.sourceLibraryId === libraryId)
       : products;
 
     const filteredProducts = normalizedShopName
@@ -278,16 +271,17 @@ export async function GET(request: NextRequest) {
       );
     });
 
-    const paginatedProducts = shouldFilterByShopName
+    const paginatedProducts = !loadAll && shouldFilterByShopName
       ? filteredProducts.slice(skip, skip + pageSize)
       : filteredProducts;
+    const resultTotal = total ?? filteredProducts.length;
 
     return NextResponse.json({
       items: paginatedProducts,
-      total: shouldFilterByShopName ? filteredProducts.length : total,
+      total: resultTotal,
       page,
       pageSize,
-      hasMore: shouldFilterByShopName ? skip + paginatedProducts.length < filteredProducts.length : skip + items.length < total,
+      hasMore: !loadAll && skip + (paginateInDatabase ? items.length : paginatedProducts.length) < resultTotal,
     });
   } catch (error) {
     console.error("Failed to fetch brush product library items:", error);
