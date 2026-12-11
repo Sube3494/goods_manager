@@ -19,7 +19,7 @@ export type Permission =
   | "logistics:manage" | "logistics:route" | "logistics:stores"
   | "shelf_life:read" | "shelf_life:manage"
   | "door-locks:manage" | "door-locks:unlock" | "door-locks:password" | "door-locks:sync"
-  | "members:read" | "members:manage" | "members:status" | "members:orders" | "members:libraries" | "whitelist:manage"
+  | "members:read" | "members:manage" | "members:status" | "members:orders" | "members:orders:today" | "members:orders:all" | "members:orders:trend" | "members:libraries" | "whitelist:manage"
   | "roles:manage" | "roles:create" | "roles:update" | "roles:delete"
   | "settings:manage" | "settings:general" | "settings:storage"
   | "backup:manage" | "backup:create" | "backup:restore" | "backup:delete"
@@ -202,7 +202,10 @@ export const PERMISSION_TREE = [
       { key: "members:read", label: "查看成员管理页" },
       { key: "members:manage", label: "编辑成员资料/角色" },
       { key: "members:status", label: "启用/禁用成员" },
-      { key: "members:orders", label: "查看成员麦芽田数据与利润排行榜" },
+      { key: "members:orders", label: "麦芽田旧版授权与利润排行榜" },
+      { key: "members:orders:today", label: "麦芽田：今日看板" },
+      { key: "members:orders:all", label: "麦芽田：全部订单" },
+      { key: "members:orders:trend", label: "麦芽田：利润曲线" },
       { key: "members:libraries", label: "商品库授权" },
       { key: "whitelist:manage", label: "白名单与邀请管理" },
       { key: "roles:manage", label: "角色模板管理" },
@@ -466,7 +469,10 @@ export const PAGE_PERMISSION_TREE: PagePermissionGroup[] = [
         actions: [
           { key: "members:manage", label: "编辑成员资料/角色" },
           { key: "members:status", label: "启用/禁用成员" },
-          { key: "members:orders", label: "查看成员麦芽田数据与利润排行榜" },
+          { key: "members:orders", label: "麦芽田旧版授权与利润排行榜" },
+          { key: "members:orders:today", label: "麦芽田：今日看板" },
+          { key: "members:orders:all", label: "麦芽田：全部订单" },
+          { key: "members:orders:trend", label: "麦芽田：利润曲线" },
           { key: "members:libraries", label: "商品库授权" },
           { key: "whitelist:manage", label: "白名单与邀请管理" },
         ],
@@ -677,7 +683,7 @@ const PERMISSION_FALLBACKS: Partial<Record<Permission, Permission[]>> = {
   "data:transfer": ["system:manage"],
   "data:import": ["data:transfer", "system:manage"],
   "data:export": ["data:transfer", "system:manage"],
-  "members:read": ["members:manage", "members:status", "members:orders", "members:libraries", "whitelist:manage", "system:manage"],
+  "members:read": ["members:manage", "members:status", "members:orders", "members:orders:today", "members:orders:all", "members:orders:trend", "members:libraries", "whitelist:manage", "system:manage"],
   "members:manage": ["system:manage"],
   "members:status": ["system:manage"],
   "members:orders": ["members:manage", "system:manage"],
@@ -698,6 +704,14 @@ export function hasPermission(user: SessionUser | null, permission: Permission):
 
   const effectivePermissions = getEffectivePermissions(user);
   if (permission.startsWith("setup_purchase:") && effectivePermissions[permission] === false) return false;
+  if (permission.startsWith("members:orders:")) {
+    if (effectivePermissions[permission] === false) return false;
+    const overrides = getUserPermissionOverrides(user);
+    if (overrides["members:orders"] === false && overrides[permission] !== true) return false;
+    if (effectivePermissions[permission] || effectivePermissions.all) return true;
+    if (effectivePermissions["members:orders"] === false) return false;
+    return hasPermission(user, "members:orders");
+  }
   if (effectivePermissions[permission] || effectivePermissions["all"]) {
     return true;
   }
@@ -726,6 +740,33 @@ export function canViewProfitLeaderboard(user: SessionUser | null): boolean {
   if (user.role === "SUPER_ADMIN") return true;
   if (getEffectivePermissions(user)["members:orders"] === false) return false;
   return hasDirectPermission(user, "members:orders");
+}
+
+const MEMBER_ORDER_TABS = ["today", "all", "trend"] as const;
+export type MemberOrderTab = (typeof MEMBER_ORDER_TABS)[number];
+
+export function isMemberOrderTab(value: string | null): value is MemberOrderTab {
+  return MEMBER_ORDER_TABS.some((tab) => tab === value);
+}
+
+export function canAccessMemberOrderTab(user: SessionUser | null, tab: MemberOrderTab): boolean {
+  return hasPermission(user, `members:orders:${tab}`);
+}
+
+export function canAccessAnyMemberOrderTab(user: SessionUser | null): boolean {
+  return MEMBER_ORDER_TABS.some((tab) => canAccessMemberOrderTab(user, tab));
+}
+
+export function expandMemberOrderPermissions(source: unknown): PermissionMap {
+  const permissions = normalizePermissionMap(source);
+  const role = { id: "", email: "", role: "USER", roleProfile: { permissions } } as const;
+  for (const tab of MEMBER_ORDER_TABS) {
+    const key = `members:orders:${tab}` as const;
+    if (permissions[key] === undefined && hasPermission(role, key)) {
+      permissions[key] = true;
+    }
+  }
+  return permissions;
 }
 
 export function canAccessDashboardPage(user: SessionUser | null): boolean {

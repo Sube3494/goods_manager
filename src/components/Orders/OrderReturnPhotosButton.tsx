@@ -4,6 +4,7 @@ import Image from "next/image";
 import { Camera, Loader2, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { OrderActionButton } from "@/components/Orders/OrderActionButton";
+import { useMemberOrderQuery } from "./OrderListContext";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/Toast";
@@ -86,6 +87,7 @@ export function OrderReturnPhotosButton({ orderId, orderVersion = "", compact = 
   const previews = useRef(new Set<string>());
   const loadRequest = useRef<AbortController | null>(null);
   const endpoint = `/api/orders/${encodeURIComponent(orderId)}/return-photos`;
+  const memberOrderQuery = useMemberOrderQuery();
   const { anchor, availability, updateAvailability } = useReturnPhotoAvailability(endpoint, orderVersion, !readOnly);
   const canShowTrigger = readOnly || availability?.editable;
 
@@ -115,7 +117,7 @@ export function OrderReturnPhotosButton({ orderId, orderVersion = "", compact = 
     setError("");
     setLoading(true);
     try {
-      const response = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
+      const response = await fetch(`${endpoint}${memberOrderQuery}`, { cache: "no-store", signal: controller.signal });
       const data = await response.json();
       if (controller.signal.aborted) return;
       if (!response.ok) throw new Error(data.error || "读取实拍要求失败");

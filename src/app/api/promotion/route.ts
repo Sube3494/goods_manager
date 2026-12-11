@@ -2,7 +2,7 @@ import { mayReadMemberData } from "@/lib/memberDataVisibilityServer";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getAuthorizedUser } from "@/lib/auth";
-import { hasAdminAccess } from "@/lib/permissions";
+import { canAccessMemberOrderTab, hasAdminAccess, isMemberOrderTab } from "@/lib/permissions";
 import { getEffectivePromotionExpenses } from "@/services/promotionService";
 import { formatLocalDate, parseAsShanghaiTime } from "@/lib/dateUtils";
 import { validPromotionDate, parsePromotionAmounts } from "@/lib/fixedPromotion";
@@ -10,14 +10,21 @@ import { FinanceMath } from "@/lib/math";
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getAuthorizedUser("order:manage");
+    const memberView = request.nextUrl.searchParams.get("memberView");
+    if (memberView !== null && !isMemberOrderTab(memberView)) {
+      return NextResponse.json({ error: "无效的麦芽田页面" }, { status: 400 });
+    }
+    const user = await getAuthorizedUser(memberView ? undefined : "order:manage");
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
+    if (memberView && !canAccessMemberOrderTab(user, memberView)) {
+      return NextResponse.json({ error: "无权查看该麦芽田页面" }, { status: 403 });
+    }
     const requestedUserId = String(request.nextUrl.searchParams.get("userId") || "").trim();
     const canManageMembers = user.role === "SUPER_ADMIN"
       || hasAdminAccess(user, "members:orders")
+      || memberView !== null
       || hasAdminAccess(user, "members:manage")
       || hasAdminAccess(user, "members:status")
       || hasAdminAccess(user, "whitelist:manage")

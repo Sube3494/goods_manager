@@ -45,6 +45,7 @@ import { useUser } from "@/hooks/useUser";
 import {
   hasAdminAccess,
   hasDirectPermission,
+  canAccessMemberOrderTab,
   canViewProfitLeaderboard,
   getEffectivePermissions,
   SessionUser,
@@ -902,7 +903,10 @@ export function UserManager() {
   const canReadMembers = hasAdminAccess(sessionUser, "members:read");
   const canManageMembers = hasAdminAccess(sessionUser, "members:manage");
   const canManageMemberStatus = hasAdminAccess(sessionUser, "members:status");
-  const canViewMemberOrders = hasAdminAccess(sessionUser, "members:orders");
+  const canViewMemberOrdersToday = canAccessMemberOrderTab(sessionUser, "today");
+  const canViewMemberOrdersAll = canAccessMemberOrderTab(sessionUser, "all");
+  const canViewMemberOrdersTrend = canAccessMemberOrderTab(sessionUser, "trend");
+  const canViewMemberOrders = canViewMemberOrdersToday || canViewMemberOrdersAll || canViewMemberOrdersTrend;
   const canViewLeaderboard = canViewProfitLeaderboard(sessionUser);
   const canManageMemberLibraries = hasAdminAccess(sessionUser, "members:libraries");
   const canManageWhitelist = hasDirectPermission(sessionUser, "whitelist:manage");
@@ -2813,6 +2817,9 @@ export function UserManager() {
           sessionUser?.role === "SUPER_ADMIN" || sessionUser?.id === viewOrdersUser?.id
         }
         canManageOrders={sessionUser?.role === "SUPER_ADMIN"}
+        canViewTodayOrders={canViewMemberOrdersToday}
+        canViewAllOrders={canViewMemberOrdersAll}
+        canViewProfitTrend={canViewMemberOrdersTrend}
       />
     </div>
   );

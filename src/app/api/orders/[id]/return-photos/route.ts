@@ -6,7 +6,9 @@ import {
   getRecordedOrderReturnPhotos,
   saveMaiyatianReturnPhotos,
 } from "@/lib/maiyatianReturnPhotos";
-import { hasAdminAccess } from "@/lib/permissions";
+import { canAccessMemberOrderTab, hasAdminAccess } from "@/lib/permissions";
+import { getMemberOrderReadScope } from "@/lib/memberOrderReadScope";
+import { mayReadMemberData } from "@/lib/memberDataVisibilityServer";
 import prisma from "@/lib/prisma";
 import {
   isMeituanReturnPhotoPlatform,
@@ -26,18 +28,24 @@ function errorResponse(error: string, status: number, refresh = false) {
   return NextResponse.json({ error, refresh }, { status, headers: privateHeaders });
 }
 
-async function getOrder({ params }: Context, write: boolean) {
-  const session = write
+async function getOrder({ params }: Context, write: boolean, searchParams?: URLSearchParams) {
+  const memberScope = !write && searchParams ? await getMemberOrderReadScope(searchParams) : null;
+  if (memberScope instanceof NextResponse) return memberScope;
+  const session = memberScope ? null : write
     ? await getAuthorizedUser("order:manage")
     : await getAuthorizedUserAny("order:manage", "members:orders");
-  if (!session) return errorResponse("无权操作订单返图", 403);
+  if (!memberScope && !session) return errorResponse("无权操作订单返图", 403);
 
   const { id } = await params;
+  const canReadAll = write ? hasAdminAccess(session, "members:orders") : canAccessMemberOrderTab(session, "all");
   const order = await prisma.autoPickOrder.findFirst({
-    where: { id, ...(hasAdminAccess(session, "members:orders") ? {} : { userId: session.id }) },
+    where: { id, ...(memberScope ?? (canReadAll ? {} : { userId: session?.id })) },
     select: { userId: true, sourceId: true, platform: true, rawPayload: true },
   });
   if (!order) return errorResponse("订单不存在或无权查看", 404);
+  if (!write && session && !await mayReadMemberData(session, order.userId)) {
+    return errorResponse("该成员数据已隐藏", 403);
+  }
   if (!isMeituanReturnPhotoPlatform(order.platform) || !order.sourceId.trim()) {
     return errorResponse("该订单不支持美团实拍返图", 409);
   }
@@ -68,7 +76,7 @@ async function isPhoto(file: File) {
 
 export async function GET(request: NextRequest, context: Context) {
   const availabilityOnly = request.nextUrl.searchParams.get("availability") === "1";
-  const order = await getOrder(context, availabilityOnly);
+  const order = await getOrder(context, availabilityOnly, request.nextUrl.searchParams);
   if (order instanceof NextResponse) return order;
 
   if (availabilityOnly) {

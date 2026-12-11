@@ -545,6 +545,7 @@ interface TodayOrdersViewProps {
   readOnly?: boolean;
   canExpandDetails?: boolean;
   canViewProductCosts?: boolean;
+  memberView?: "today";
 }
 
 const TODAY_TAB_PAGE_SIZE = 10000;
@@ -626,14 +627,15 @@ export function TodayOrdersView({
   readOnly = false,
   canExpandDetails = true,
   canViewProductCosts = true,
+  memberView,
 }: TodayOrdersViewProps) {
   const orderListContext = useMemo(() => ({
     refreshTrigger, targetRefreshOrder, onClearProfitUpdating, onOpenCostBackfill,
     onOpenMatchEditor, onRemoveBundleComponent, onOpenPurchaseDraft, profitUpdatingOrderIds,
-    localShops, userId, readOnly, canExpandDetails, canViewProductCosts,
+    localShops, userId, readOnly, canExpandDetails, canViewProductCosts, memberView,
   }), [refreshTrigger, targetRefreshOrder, onClearProfitUpdating, onOpenCostBackfill,
     onOpenMatchEditor, onRemoveBundleComponent, onOpenPurchaseDraft, profitUpdatingOrderIds,
-    localShops, userId, readOnly, canExpandDetails, canViewProductCosts]);
+    localShops, userId, readOnly, canExpandDetails, canViewProductCosts, memberView]);
   const { showToast } = useToast();
   const todayDate = useMemo(() => formatLocalDate(new Date()), []);
   const cacheKey = `${userId || "self"}_${todayDate}`;
@@ -737,6 +739,7 @@ export function TodayOrdersView({
       if (platform !== "all") params.set("platform", platform);
       if (shop !== "all") params.set("shop", shop);
       if (userId) params.set("userId", userId);
+      if (userId && memberView) params.set("memberView", memberView);
       params.set("_metrics", "1");
 
       const response = await fetch(`/api/orders?${params.toString()}`, { cache: "no-store", signal: abortController.signal });
@@ -822,7 +825,7 @@ export function TodayOrdersView({
         setIsLoading(false);
       }
     }
-  }, [platform, debouncedQuery, shop, todayDate, showToast, userId, cacheKey]);
+  }, [platform, debouncedQuery, shop, todayDate, showToast, userId, cacheKey, memberView]);
 
   const handleRefreshOrder = useCallback(() => {
     void fetchOrders({ silent: true, force: true });
@@ -969,7 +972,13 @@ export function TodayOrdersView({
 
     patchOrder(orderId, (order) => ({ ...order, detailLoading: true }));
     try {
-      const response = await fetch(`/api/orders/${orderId}`, { cache: "no-store" });
+      const detailParams = new URLSearchParams();
+      if (userId) {
+        detailParams.set("userId", userId);
+        if (memberView) detailParams.set("memberView", memberView);
+      }
+      const query = detailParams.size ? `?${detailParams.toString()}` : "";
+      const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}${query}`, { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data?.order) {
         throw new Error(data?.error || "读取订单详情失败");
@@ -985,7 +994,7 @@ export function TodayOrdersView({
       patchOrder(orderId, (order) => ({ ...order, detailLoading: false }));
       showToast(error instanceof Error ? error.message : "读取订单详情失败", "error");
     }
-  }, [orders, patchOrder, showToast]);
+  }, [memberView, orders, patchOrder, showToast, userId]);
 
   const refreshSingleOrder = useCallback(async (orderId: string) => {
     try {
@@ -995,6 +1004,7 @@ export function TodayOrdersView({
         pageSize: "1",
       });
       if (userId) params.set("userId", userId);
+      if (userId && memberView) params.set("memberView", memberView);
       const response = await fetch(`/api/orders?${params.toString()}`, { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
       const refreshedOrder = Array.isArray(data?.items) ? data.items[0] : null;
@@ -1029,6 +1039,7 @@ export function TodayOrdersView({
       if (platform !== "all") params.set("platform", platform);
       if (shop !== "all") params.set("shop", shop);
       if (userId) params.set("userId", userId);
+      if (userId && memberView) params.set("memberView", memberView);
 
       const metricsRes = await fetch(`/api/orders?${params.toString()}`, { cache: "no-store" });
       const metricsData = await metricsRes.json().catch(() => ({}));
@@ -1048,7 +1059,7 @@ export function TodayOrdersView({
     } catch {
       // 忽略指标静默更新失败
     }
-  }, [debouncedQuery, onClearProfitUpdating, patchOrder, platform, shop, todayDate, userId]);
+  }, [debouncedQuery, onClearProfitUpdating, patchOrder, platform, shop, todayDate, userId, memberView]);
 
   const lastHandledRefreshRef = useRef<number>(0);
   useEffect(() => {

@@ -2,19 +2,28 @@ import { mayReadMemberData } from "@/lib/memberDataVisibilityServer";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getAuthorizedUser } from "@/lib/auth";
-import { hasAdminAccess } from "@/lib/permissions";
+import { canAccessMemberOrderTab, hasAdminAccess, isMemberOrderTab } from "@/lib/permissions";
 import { validPromotionDate, parsePromotionAmounts, getActiveFixedPromotionRules } from "@/lib/fixedPromotion";
 import { getFixedPromotionRules } from "@/services/promotionService";
 import { parseAsShanghaiTime } from "@/lib/dateUtils";
 import { isPrismaMissingTableError } from "@/lib/prismaSchemaCompat";
 
 export async function GET(request: NextRequest) {
-  const user = await getAuthorizedUser("order:manage");
+  const memberView = request.nextUrl.searchParams.get("memberView");
+  if (memberView !== null && !isMemberOrderTab(memberView)) {
+    return NextResponse.json({ error: "无效的麦芽田页面" }, { status: 400 });
+  }
+  const user = await getAuthorizedUser(memberView ? undefined : "order:manage");
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (memberView && !canAccessMemberOrderTab(user, memberView)) {
+    return NextResponse.json({ error: "无权查看该麦芽田页面" }, { status: 403 });
+  }
   const date = request.nextUrl.searchParams.get("date");
   if (!validPromotionDate(date)) return NextResponse.json({ error: "生效日期无效" }, { status: 400 });
   const requestedUserId = request.nextUrl.searchParams.get("userId");
-  const canManageMembers = user.role === "SUPER_ADMIN" || (["members:orders", "members:manage", "members:status", "whitelist:manage", "roles:manage"] as const).some((permission) => hasAdminAccess(user, permission));
+  const canManageMembers = user.role === "SUPER_ADMIN"
+    || (["members:orders", "members:manage", "members:status", "whitelist:manage", "roles:manage"] as const).some((permission) => hasAdminAccess(user, permission))
+    || memberView !== null;
   const userId = canManageMembers && requestedUserId ? requestedUserId : user.id;
   if (!await mayReadMemberData(user, userId)) return NextResponse.json({ error: "该成员数据已隐藏" }, { status: 403 });
   try {

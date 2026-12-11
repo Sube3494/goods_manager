@@ -3,8 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { resolveRememberedCustomerTypes } from "@/lib/customerMemoryStore";
 import { getCustomerMemoryPlatform } from "@/lib/customerMemory";
-import { getAuthorizedAdmin, getAuthorizedUserAny } from "@/lib/auth";
-import { canViewProfitLeaderboard, hasAdminAccess } from "@/lib/permissions";
+import { getAuthorizedAdmin, getAuthorizedUser, getAuthorizedUserAny } from "@/lib/auth";
+import { canAccessMemberOrderTab, canViewProfitLeaderboard, hasAdminAccess } from "@/lib/permissions";
 import { FinanceMath } from "@/lib/math";
 import {
   normalizeAutoPickIntegrationConfig,
@@ -311,8 +311,14 @@ export async function GET(request: NextRequest) {
   try {
     const isLeaderboardView = request.nextUrl.searchParams.get("view") === "leaderboard";
     const isLeaderboardExpenses = request.nextUrl.searchParams.get("view") === "leaderboard-expenses";
+    const memberView = request.nextUrl.searchParams.get("memberView");
+    if (memberView !== null && memberView !== "trend") {
+      return NextResponse.json({ error: "无效的麦芽田统计页面" }, { status: 400 });
+    }
     const user = isLeaderboardView || isLeaderboardExpenses
       ? await getAuthorizedAdmin("members:orders")
+      : memberView === "trend"
+      ? await getAuthorizedUser()
       : await getAuthorizedUserAny("dashboard:read", "marketing:read");
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -330,8 +336,12 @@ export async function GET(request: NextRequest) {
     }
 
     const requestedUserId = String(request.nextUrl.searchParams.get("userId") || request.nextUrl.searchParams.get("targetUserId") || "").trim();
-    const canManageMembers = hasAdminAccess(user, "members:orders") || hasAdminAccess(user, "members:manage") || user.role === "SUPER_ADMIN";
-    const targetUserId = (canManageMembers && requestedUserId) ? requestedUserId : user.id;
+    const canReadLegacyTarget = hasAdminAccess(user, "members:orders") || hasAdminAccess(user, "members:manage");
+    const targetUserId = ((memberView || isLeaderboardExpenses || canReadLegacyTarget) && requestedUserId) || user.id;
+    const isMemberTrend = !isLeaderboardExpenses && (memberView === "trend" || targetUserId !== user.id);
+    if (isMemberTrend && !canAccessMemberOrderTab(user, "trend")) {
+      return NextResponse.json({ error: "无权查看该麦芽田页面" }, { status: 403 });
+    }
     if (!await mayReadMemberData(user, targetUserId)) {
       return NextResponse.json({ error: "该成员数据已隐藏" }, { status: 403 });
     }
@@ -349,7 +359,7 @@ export async function GET(request: NextRequest) {
       : {};
     const integrationConfig = normalizeAutoPickIntegrationConfig(permissionsObj.autoPickIntegration);
 
-    const isMarketingView = request.nextUrl.searchParams.get("view") === "marketing";
+    const isMarketingView = !isMemberTrend && request.nextUrl.searchParams.get("view") === "marketing";
     const [storage, settings, allUserShops] = await Promise.all([
       getStorageStrategy(),
       isMarketingView ? Promise.resolve(null) : prisma.systemSetting.findFirst({ where: { userId: targetUserId } }),
@@ -1403,6 +1413,34 @@ export async function GET(request: NextRequest) {
         totalCount: current.trueOrderCount + current.brushOrderCount,
       };
     });
+    const platformMatrix = {
+      columns: platformMatrixColumns,
+      trueOrderTotal: platformMatrixColumns.reduce((sum, item) => sum + item.trueOrderCount, 0),
+      brushOrderTotal: platformMatrixColumns.reduce((sum, item) => sum + item.brushOrderCount, 0),
+      grandTotal: platformMatrixColumns.reduce((sum, item) => sum + item.totalCount, 0),
+    };
+    const visibleBusinessTrend = canViewProductCosts ? businessTrend : businessTrend.map(({ productCost: _productCost, ...point }) => point);
+    const visiblePlatformBusinessTrend = canViewProductCosts ? platformBusinessTrend : Object.fromEntries(
+      Object.entries(platformBusinessTrend).map(([platform, points]) => [platform, points.map(({ productCost: _productCost, ...point }) => point)]),
+    );
+    if (isMemberTrend) {
+      return NextResponse.json({
+        rangeDays: businessTrend.length,
+        userPaid,
+        platformCommission,
+        companyCommission,
+        deliveryExpense,
+        productCost: canViewProductCosts ? productCost : null,
+        promotionExpense,
+        brushExpense,
+        operatingExpense,
+        otherExpense,
+        netProfit,
+        platformMatrix,
+        businessTrend: visibleBusinessTrend,
+        platformBusinessTrend: visiblePlatformBusinessTrend,
+      }, { headers: perf.headers() });
+    }
 
     const customerDailyMap = new Map(
       dateSeries.map((item) => [
@@ -1836,11 +1874,6 @@ export async function GET(request: NextRequest) {
       daily: Array.from(productSalesDailyMap.values()),
     };
 
-    const visibleBusinessTrend = canViewProductCosts ? businessTrend : businessTrend.map(({ productCost: _productCost, ...point }) => point);
-    const visiblePlatformBusinessTrend = canViewProductCosts ? platformBusinessTrend : Object.fromEntries(
-      Object.entries(platformBusinessTrend).map(([platform, points]) => [platform, points.map(({ productCost: _productCost, ...point }) => point)]),
-    );
-
     if (isMarketingView) {
       perf.lap("response-build");
       perf.log("GET /api/stats marketing", { rangeDays: businessTrend.length, autoPickOrders: filteredAutoPickOrdersInRange.length });
@@ -1850,12 +1883,7 @@ export async function GET(request: NextRequest) {
         rangeDays: businessTrend.length,
         userPaid,
         promotionExpense,
-        platformMatrix: {
-          columns: platformMatrixColumns,
-          trueOrderTotal: platformMatrixColumns.reduce((sum, item) => sum + item.trueOrderCount, 0),
-          brushOrderTotal: platformMatrixColumns.reduce((sum, item) => sum + item.brushOrderCount, 0),
-          grandTotal: platformMatrixColumns.reduce((sum, item) => sum + item.totalCount, 0),
-        },
+        platformMatrix,
         customerAnalysis,
         productSales,
         businessTrend: visibleBusinessTrend,
@@ -1988,12 +2016,7 @@ export async function GET(request: NextRequest) {
       operatingExpense,
       otherExpense,
       netProfit,
-      platformMatrix: {
-        columns: platformMatrixColumns,
-        trueOrderTotal: platformMatrixColumns.reduce((sum, item) => sum + item.trueOrderCount, 0),
-        brushOrderTotal: platformMatrixColumns.reduce((sum, item) => sum + item.brushOrderCount, 0),
-        grandTotal: platformMatrixColumns.reduce((sum, item) => sum + item.totalCount, 0),
-      },
+      platformMatrix,
       customerAnalysis,
       productSales,
       orderTimeDistribution: orderTimeAnalysis.buckets,

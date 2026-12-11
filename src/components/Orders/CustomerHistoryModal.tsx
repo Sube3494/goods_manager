@@ -30,6 +30,7 @@ export function CustomerHistoryModal({
   isOpen, onClose, phoneTail, currentOrderId, maskedPhone,
 }: CustomerHistoryModalProps) {
   const orderList = useContext(OrderListContext);
+  const todayOnly = orderList?.memberView === "today";
   const dialogRef = useRef<HTMLDivElement>(null);
   const [total, setTotal] = useState<number | null>(null);
   const handleDataLoad = useCallback<AllOrdersViewProps["onDataLoad"]>((data) => {
@@ -72,7 +73,7 @@ export function CustomerHistoryModal({
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><History size={20} /></div>
               <div className="min-w-0">
-                <h3 id="customer-history-title" className="text-base font-bold">老客历史订单</h3>
+                <h3 id="customer-history-title" className="text-base font-bold">{todayOnly ? "老客今日订单" : "老客历史订单"}</h3>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1"><Phone size={12} />真实尾号 <strong className="font-mono text-foreground">{phoneTail}</strong></span>
                   {maskedPhone ? <span>{maskedPhone}</span> : null}
@@ -94,7 +95,7 @@ export function CustomerHistoryModal({
             ) : <p className="py-12 text-center text-muted-foreground">当前订单信息缺失，请关闭后重试。</p>}
           </div>
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border/50 px-4 py-3 text-xs text-muted-foreground sm:px-6">
-            <span>仅查看本店本平台该顾客的历史订单，包含刷单、取消及退款。</span>
+            <span>仅查看本店本平台该顾客的{todayOnly ? "今日订单" : "历史订单"}，包含刷单、取消及退款。</span>
             <button type="button" onClick={onClose} className="shrink-0 rounded-xl border border-border bg-background px-4 py-2 text-foreground transition hover:bg-muted">关闭</button>
           </div>
         </motion.div>

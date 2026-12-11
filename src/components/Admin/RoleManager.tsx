@@ -25,6 +25,7 @@ import {
   PAGE_PERMISSION_TREE,
   PagePermissionGroup,
   PagePermissionNode,
+  expandMemberOrderPermissions,
   expandSetupPurchasePermissions,
 } from "@/lib/permissions";
 import { useToast } from "@/components/ui/Toast";
@@ -150,7 +151,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
     setEditingRole({
       name: `${role.name} 副本`,
       description: role.description || "",
-      permissions: { ...(role.permissions || {}) },
+      permissions: expandMemberOrderPermissions(role.permissions),
       isSystem: false,
     });
     resetEditorPosition();
@@ -245,7 +246,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
   const openRole = (role: RoleProfile) => {
     setEditingRole({
       ...role,
-      permissions: { ...(role.permissions || {}) },
+      permissions: expandMemberOrderPermissions(role.permissions),
     });
     resetEditorPosition();
   };
@@ -278,7 +279,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
 
   const toggleAction = (page: PagePermissionNode, actionKey: string) => {
     updatePermissions((permissions) => {
-      const nextValue = !permissions[actionKey];
+      const nextValue = !expandMemberOrderPermissions(permissions)[actionKey];
       if (page.key === "setup_purchases") {
         page.actions.forEach((action) => {
           if (permissions[action.key] === undefined) permissions[action.key] = false;
@@ -361,14 +362,15 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
   }, [roles, filterType, searchQuery]);
 
   const { group: activeGroup, page: activePage } = findPage(activeGroupKey, activePageKey);
-  const activeStats = getPermissionStats(editingRole?.permissions);
-  const activeGroupStats = getGroupStats(activeGroup, editingRole?.permissions);
+  const displayedPermissions = expandMemberOrderPermissions(editingRole?.permissions);
+  const activeStats = getPermissionStats(displayedPermissions);
+  const activeGroupStats = getGroupStats(activeGroup, displayedPermissions);
   const activeGroupAllEnabled =
     activeGroupStats.totalPages > 0 &&
     activeGroupStats.enabledPages === activeGroupStats.totalPages &&
     activeGroupStats.enabledActions === activeGroupStats.totalActions;
   const activePageEnabled = !!editingRole?.permissions?.[activePage.accessKey];
-  const activePageActionCount = activePage.actions.filter((action) => editingRole?.permissions?.[action.key]).length;
+  const activePageActionCount = activePage.actions.filter((action) => displayedPermissions[action.key]).length;
   const activePageTotal = getPageKeys(activePage).length;
   const activePageSelected = Number(activePageEnabled) + activePageActionCount;
 
@@ -604,7 +606,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {filteredRoles.map((role) => {
-            const stats = getPermissionStats(role.permissions);
+            const stats = getPermissionStats(expandMemberOrderPermissions(role.permissions));
             const coveragePct =
               stats.totalPages > 0 ? Math.round((stats.enabledPages / stats.totalPages) * 100) : 0;
 
@@ -836,7 +838,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
 
                   <div className="mt-4 flex-1 space-y-1.5 overflow-y-auto custom-scrollbar pr-0.5">
                     {PAGE_PERMISSION_TREE.map((group) => {
-                      const stats = getGroupStats(group, editingRole.permissions);
+                      const stats = getGroupStats(group, displayedPermissions);
                       const isActive = !permSearch.trim() && group.key === activeGroup.key;
                       return (
                         <button
@@ -970,7 +972,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
                     <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
                       {displayedPages.map(({ groupKey, groupLabel, page }) => {
                         const enabled = !!editingRole.permissions?.[page.accessKey];
-                        const actionCount = page.actions.filter((action) => editingRole.permissions?.[action.key]).length;
+                        const actionCount = page.actions.filter((action) => displayedPermissions[action.key]).length;
                         const isActive = page.key === activePage.key;
                         return (
                           <div key={`${groupKey}-${page.key}`} className={cn(isActive && "col-span-2 lg:col-span-1")}>
@@ -1056,7 +1058,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
 
                                 {page.actions.length > 0 ? (
                                   page.actions.map((action) => {
-                                    const checked = !!editingRole.permissions?.[action.key];
+                                    const checked = !!displayedPermissions[action.key];
                                     return (
                                       <button
                                         key={action.key}
@@ -1155,7 +1157,7 @@ export const RoleManager = forwardRef<RoleManagerHandle>((_props, ref) => {
 
                     {activePage.actions.length > 0 ? (
                       activePage.actions.map((action) => {
-                        const checked = !!editingRole.permissions?.[action.key];
+                        const checked = !!displayedPermissions[action.key];
                         return (
                           <button
                             key={action.key}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { UserManager } from "@/components/Admin/UserManager";
 import { useUser } from "@/hooks/useUser";
-import { hasAdminAccess, SessionUser } from "@/lib/permissions";
+import { canAccessAnyMemberOrderTab, hasAdminAccess, SessionUser } from "@/lib/permissions";
 
 export default function MembersPage() {
   const { user, isLoading: isUserLoading } = useUser();
@@ -13,7 +13,7 @@ export default function MembersPage() {
     hasAdminAccess(sessionUser, "members:read") ||
     hasAdminAccess(sessionUser, "members:manage") ||
     hasAdminAccess(sessionUser, "members:status") ||
-    hasAdminAccess(sessionUser, "members:orders") ||
+    canAccessAnyMemberOrderTab(sessionUser) ||
     hasAdminAccess(sessionUser, "members:libraries") ||
     hasAdminAccess(sessionUser, "whitelist:manage");
 

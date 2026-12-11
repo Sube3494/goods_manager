@@ -1,12 +1,13 @@
 import { mayReadMemberData } from "@/lib/memberDataVisibilityServer";
 import { NextResponse } from "next/server";
-import { getAuthorizedAdmin } from "@/lib/auth";
+import { getAuthorizedUser } from "@/lib/auth";
+import { canAccessAnyMemberOrderTab } from "@/lib/permissions";
 import { getAutoPickIntegrationConfigByUserId, testMaiyatianCookieConnection } from "@/lib/autoPickOrders";
 import { checkMaiyatianCookieStatus } from "@/lib/maiyatianCookieStatus";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
-  const session = await getAuthorizedAdmin("members:orders");
-  if (!session) {
+  const session = await getAuthorizedUser();
+  if (!session || !canAccessAnyMemberOrderTab(session)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const { id } = await context.params;

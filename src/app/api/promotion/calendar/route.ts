@@ -2,7 +2,7 @@ import { mayReadMemberData } from "@/lib/memberDataVisibilityServer";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getAuthorizedUser } from "@/lib/auth";
-import { hasAdminAccess } from "@/lib/permissions";
+import { canAccessMemberOrderTab, hasAdminAccess, isMemberOrderTab } from "@/lib/permissions";
 import { isAutoPickOrderCancelledStatus, isAutoPickOrderDeletedStatus } from "@/lib/autoPickOrderStatus";
 import { resolveAutoPickMatchedShopName } from "@/lib/autoPickOrders";
 import { getEffectivePromotionExpenses } from "@/services/promotionService";
@@ -35,9 +35,16 @@ function readMainSystemSelfDeliveryFlag(rawPayload: unknown) {
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getAuthorizedUser("order:manage");
+    const memberView = request.nextUrl.searchParams.get("memberView");
+    if (memberView !== null && !isMemberOrderTab(memberView)) {
+      return NextResponse.json({ error: "无效的麦芽田页面" }, { status: 400 });
+    }
+    const user = await getAuthorizedUser(memberView ? undefined : "order:manage");
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (memberView && !canAccessMemberOrderTab(user, memberView)) {
+      return NextResponse.json({ error: "无权查看该麦芽田页面" }, { status: 403 });
     }
 
     const requestedUserId = String(request.nextUrl.searchParams.get("userId") || "").trim();
@@ -46,9 +53,10 @@ export async function GET(request: NextRequest) {
       || hasAdminAccess(user, "members:status")
       || hasAdminAccess(user, "whitelist:manage")
       || hasAdminAccess(user, "roles:manage")
+      || memberView !== null
       || String(user.roleProfile?.name || "").includes("管理");
     const targetUserId = requestedUserId && canManageMembers ? requestedUserId : user.id;
-  if (!await mayReadMemberData(user, targetUserId)) return NextResponse.json({ error: "该成员数据已隐藏" }, { status: 403 });
+    if (!await mayReadMemberData(user, targetUserId)) return NextResponse.json({ error: "该成员数据已隐藏" }, { status: 403 });
 
     const startDateStr = request.nextUrl.searchParams.get("startDate");
     const endDateStr = request.nextUrl.searchParams.get("endDate");

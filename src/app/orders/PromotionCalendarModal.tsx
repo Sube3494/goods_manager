@@ -146,6 +146,7 @@ interface PromotionCalendarModalProps {
   initialDate: string;
   localShops?: Array<{ id: string; name: string; address: string }>;
   userId?: string;
+  memberView?: "today" | "all" | "trend";
   userName?: string;
   onClose: () => void;
   readOnly?: boolean;
@@ -162,6 +163,7 @@ export function PromotionCalendarModal({
   initialDate,
   localShops,
   userId,
+  memberView,
   userName,
   onClose,
   readOnly = false,
@@ -320,8 +322,9 @@ export function PromotionCalendarModal({
     const endDateStr = formatDate(gridDays[gridDays.length - 1]);
     const shopParam = shopFilter ? `&shopName=${encodeURIComponent(shopFilter)}` : "";
     const userParam = userId ? `&userId=${encodeURIComponent(userId)}` : "";
+    const memberViewParam = userId && memberView ? `&memberView=${memberView}` : "";
     try {
-      const res = await fetch(`/api/promotion/calendar?startDate=${startDateStr}&endDate=${endDateStr}${shopParam}${userParam}`, { cache: "no-store" });
+      const res = await fetch(`/api/promotion/calendar?startDate=${startDateStr}&endDate=${endDateStr}${shopParam}${userParam}${memberViewParam}`, { cache: "no-store" });
       if (res.ok) {
         const body = await res.json();
         if (body.success && body.data) {
@@ -336,7 +339,7 @@ export function PromotionCalendarModal({
     } finally {
       setIsLoading(false);
     }
-  }, [gridDays, userId, showToast]);
+  }, [gridDays, userId, memberView, showToast]);
 
   useEffect(() => {
     fetchCalendarData();
@@ -358,8 +361,9 @@ export function PromotionCalendarModal({
     setIsDetailLoading(true);
     try {
       const userParam = userId ? `&userId=${encodeURIComponent(userId)}` : "";
+      const memberViewParam = userId && memberView ? `&memberView=${memberView}` : "";
       const endpoint = entryMode === "fixed" ? "/api/promotion/fixed" : "/api/promotion";
-      const res = await fetch(`${endpoint}?date=${dateStr}${userParam}`, { cache: "no-store" });
+      const res = await fetch(`${endpoint}?date=${dateStr}${userParam}${memberViewParam}`, { cache: "no-store" });
       if (!res.ok) throw new Error("无法加载推广费明细");
       if (res.ok) {
         const body = await res.json();
@@ -420,7 +424,7 @@ export function PromotionCalendarModal({
     } finally {
       if (requestId === detailRequestRef.current) setIsDetailLoading(false);
     }
-  }, [availableShops, userId, entryMode, showToast]);
+  }, [availableShops, userId, memberView, entryMode, showToast]);
 
   // 当选择日期变化时，异步拉取该日期各店铺的明细
   useEffect(() => {

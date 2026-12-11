@@ -7,7 +7,7 @@ import { isManualDeliveryPlaceholderOrderItem, isOrderItemIgnoredOutbound, readM
 import { resolveRememberedCustomerTypes } from "@/lib/customerMemoryStore";
 import { resolveCustomerHistoryScope } from "@/lib/customerHistory";
 import { getAuthorizedAdmin, getAuthorizedUser, getAuthorizedUserAny } from "@/lib/auth";
-import { canViewProfitLeaderboard, hasAdminAccess, hasPermission } from "@/lib/permissions";
+import { canAccessMemberOrderTab, canViewProfitLeaderboard } from "@/lib/permissions";
 import { checkMaiyatianCookieStatus } from "@/lib/maiyatianCookieStatus";
 import {
   doesShopProductMatchAutoPickStableKey,
@@ -33,7 +33,7 @@ import {
   resolveShopBrushCommission,
 } from "@/lib/shopCommission";
 import { processDueAutoCompleteJobs } from "@/lib/autoPickAutoComplete";
-import { parseAsShanghaiTime } from "@/lib/dateUtils";
+import { formatLocalDate, parseAsShanghaiTime } from "@/lib/dateUtils";
 import { doesAutoPickOrderRequirePickConfirmation, isAutoPickOrderCancelledStatus, isAutoPickOrderDeletedStatus, isAutoPickOtherPickupOrder, isAutoPickPickCompleted, isAutoPickPickupOrder, readMainSystemSelfDeliveryFlag, resolveAutoPickBusinessStatus } from "@/lib/autoPickOrderStatus";
 import { createRequestPerfTracker } from "@/lib/perf";
 import { getStorageStrategy } from "@/lib/storage";
@@ -731,8 +731,14 @@ export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const isMarketingLookup = searchParams.get("_marketing") === "1";
   const isLeaderboard = searchParams.get("_leaderboard") === "1";
+  const memberView = searchParams.get("memberView");
+  if (memberView !== null && memberView !== "today" && memberView !== "all") {
+    return NextResponse.json({ error: "无效的麦芽田订单页面" }, { status: 400 });
+  }
   const session = isLeaderboard
     ? await getAuthorizedAdmin("members:orders")
+    : memberView
+    ? await getAuthorizedUser()
     : isMarketingLookup
     ? await getAuthorizedUserAny("order:manage", "marketing:read")
     : await getAuthorizedUser("order:manage");
@@ -741,6 +747,9 @@ export async function GET(request: NextRequest) {
   }
   if (isLeaderboard && !canViewProfitLeaderboard(session)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (memberView && !canAccessMemberOrderTab(session, memberView)) {
+    return NextResponse.json({ error: "无权查看该麦芽田页面" }, { status: 403 });
   }
 
   const requestedOrderIds = Array.from(new Set(
@@ -772,20 +781,16 @@ export async function GET(request: NextRequest) {
     const productCostStatusFilter = status === "pending-outbound" || status === "pending-backfill"
       ? status
       : "";
-    const startDate = String(searchParams.get("startDate") || "").trim();
-    const endDate = String(searchParams.get("endDate") || "").trim();
+    const today = memberView === "today" ? formatLocalDate(new Date()) : null;
+    const startDate = today ?? (searchParams.get("startDate")?.trim() || "");
+    const endDate = today ?? (searchParams.get("endDate")?.trim() || "");
     const hasDelivery = toBooleanFilter(searchParams.get("hasDelivery"));
     const mainSystemSelfDelivery = toBooleanFilter(searchParams.get("mainSystemSelfDelivery"));
 
     const requestedUserId = String(searchParams.get("userId") || "").trim();
-    const canManageMembers = isLeaderboard || session.role === "SUPER_ADMIN"
-      || hasAdminAccess(session, "members:manage")
-      || hasAdminAccess(session, "members:status")
-      || hasAdminAccess(session, "whitelist:manage")
-      || hasAdminAccess(session, "roles:manage")
-      || String(session.roleProfile?.name || "").includes("管理")
-      || hasPermission(session, "order:manage");
+    const canManageMembers = isLeaderboard || memberView !== null || canAccessMemberOrderTab(session, "all");
     const targetUserId = (canManageMembers && requestedUserId) ? requestedUserId : session.id;
+
     if (!await mayReadMemberData(session, targetUserId)) {
       return NextResponse.json({ error: "该成员数据已隐藏" }, { status: 403 });
     }
@@ -875,7 +880,7 @@ export async function GET(request: NextRequest) {
       ...(startDate || endDate ? {
         orderTime: {
           ...(startDate ? { gte: parseAsShanghaiTime(startDate) } : {}),
-          ...(endDate ? { lte: parseAsShanghaiTime(`${endDate} 23:59:59`) } : {}),
+          ...(endDate ? { lte: parseAsShanghaiTime(`${endDate} 23:59:59.999`) } : {}),
         },
       } : {}),
       ...(query ? {

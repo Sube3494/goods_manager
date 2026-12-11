@@ -161,6 +161,7 @@ export interface AllOrdersViewProps {
   readOnly?: boolean;
   canExpandDetails?: boolean;
   canViewProductCosts?: boolean;
+  memberView?: "today" | "all";
   mode?: "all" | "appointments";
   customerHistoryOrderId?: string;
 }
@@ -187,14 +188,15 @@ export function AllOrdersView({
   canViewProductCosts = true,
   mode = "all",
   customerHistoryOrderId,
+  memberView,
 }: AllOrdersViewProps) {
   const orderListContext = useMemo(() => ({
     refreshTrigger, targetRefreshOrder, onClearProfitUpdating, onOpenCostBackfill,
     onOpenMatchEditor, onRemoveBundleComponent, onOpenPurchaseDraft, profitUpdatingOrderIds,
-    localShops, userId, readOnly, canExpandDetails, canViewProductCosts,
+    localShops, userId, readOnly, canExpandDetails, canViewProductCosts, memberView,
   }), [refreshTrigger, targetRefreshOrder, onClearProfitUpdating, onOpenCostBackfill,
     onOpenMatchEditor, onRemoveBundleComponent, onOpenPurchaseDraft, profitUpdatingOrderIds,
-    localShops, userId, readOnly, canExpandDetails, canViewProductCosts]);
+    localShops, userId, readOnly, canExpandDetails, canViewProductCosts, memberView]);
   const { showToast } = useToast();
   const [orders, setOrders] = useState<AutoPickOrder[]>([]);
   const [meta, setMeta] = useState({
@@ -334,6 +336,7 @@ export function AllOrdersView({
       if (endDate) params.set("endDate", endDate);
       if (shop !== "all") params.set("shop", shop);
       if (userId) params.set("userId", userId);
+      if (userId && memberView) params.set("memberView", memberView);
       if (customerHistoryOrderId) params.set("customerHistoryOrderId", customerHistoryOrderId);
       if (mode === "appointments") params.set("subscription", "pending");
       if (!silent || options?.refreshMetrics) {
@@ -400,7 +403,7 @@ export function AllOrdersView({
         setIsLoadingMore(false);
       }
     }
-  }, [platform, debouncedQuery, startDate, endDate, status, shop, showToast, userId, mode, customerHistoryOrderId]);
+  }, [platform, debouncedQuery, startDate, endDate, status, shop, showToast, userId, mode, customerHistoryOrderId, memberView]);
 
   // 外部刷新信号监听
   useEffect(() => {
@@ -489,7 +492,13 @@ export function AllOrdersView({
 
     patchOrder(orderId, (order) => ({ ...order, detailLoading: true }));
     try {
-      const response = await fetch(`/api/orders/${orderId}`, { cache: "no-store" });
+      const detailParams = new URLSearchParams();
+      if (userId) {
+        detailParams.set("userId", userId);
+        if (memberView) detailParams.set("memberView", memberView);
+      }
+      const query = detailParams.size ? `?${detailParams.toString()}` : "";
+      const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}${query}`, { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data?.order) {
         throw new Error(data?.error || "读取订单详情失败");
@@ -505,7 +514,7 @@ export function AllOrdersView({
       patchOrder(orderId, (order) => ({ ...order, detailLoading: false }));
       showToast(error instanceof Error ? error.message : "读取订单详情失败", "error");
     }
-  }, [orders, patchOrder, showToast]);
+  }, [memberView, orders, patchOrder, showToast, userId]);
 
   const refreshSingleOrder = useCallback(async (orderId: string) => {
     try {
@@ -515,6 +524,7 @@ export function AllOrdersView({
         pageSize: "1",
       });
       if (userId) params.set("userId", userId);
+      if (userId && memberView) params.set("memberView", memberView);
       if (customerHistoryOrderId) params.set("customerHistoryOrderId", customerHistoryOrderId);
       const response = await fetch(`/api/orders?${params.toString()}`, { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
@@ -548,6 +558,7 @@ export function AllOrdersView({
       if (endDate) params.set("endDate", endDate);
       if (shop !== "all") params.set("shop", shop);
       if (userId) params.set("userId", userId);
+      if (userId && memberView) params.set("memberView", memberView);
       if (customerHistoryOrderId) params.set("customerHistoryOrderId", customerHistoryOrderId);
       if (mode === "appointments") params.set("subscription", "pending");
 
@@ -560,7 +571,7 @@ export function AllOrdersView({
     } catch {
       // 忽略指标静默更新失败
     }
-  }, [debouncedQuery, endDate, mode, onClearProfitUpdating, patchOrder, platform, shop, startDate, status, userId, customerHistoryOrderId]);
+  }, [debouncedQuery, endDate, mode, onClearProfitUpdating, patchOrder, platform, shop, startDate, status, userId, customerHistoryOrderId, memberView]);
 
   const lastHandledRefreshRef = useRef<number>(0);
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthorizedUserAny } from "@/lib/auth";
+import { getMemberOrderReadScope } from "@/lib/memberOrderReadScope";
 import prisma from "@/lib/prisma";
 import { Prisma } from "@/../prisma/generated-client";
 import {
@@ -10,12 +11,14 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getAuthorizedUserAny("order:manage", "members:orders");
-    if (!user) {
+    const memberScope = await getMemberOrderReadScope(request.nextUrl.searchParams);
+    if (memberScope instanceof NextResponse) return memberScope;
+    const user = memberScope ? null : await getAuthorizedUserAny("order:manage", "members:orders");
+    if (!memberScope && !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -23,7 +26,7 @@ export async function GET(
     const order = await prisma.autoPickOrder.findFirst({
       where: {
         id,
-        ...(user.role === "SUPER_ADMIN" ? {} : { userId: user.id }),
+        ...(memberScope ?? (user?.role === "SUPER_ADMIN" ? {} : { userId: user?.id })),
       },
       select: {
         id: true,

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { useMemberOrderQuery } from "./OrderListContext";
 import {
   Camera,
   RefreshCw,
@@ -204,6 +205,7 @@ export function CourierPhotosViewer({
   autoLoad?: boolean;
   className?: string;
 }) {
+  const memberOrderQuery = useMemberOrderQuery();
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<CourierPhotosResponse | null>(null);
   const [hasFetched, setHasFetched] = useState(false);
@@ -213,7 +215,7 @@ export function CourierPhotosViewer({
     if (isSelfDelivery) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/orders/${orderId}/courier-photos`, {
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/courier-photos${memberOrderQuery}`, {
         cache: "no-store",
       });
       if (!res.ok) {
@@ -239,7 +241,7 @@ export function CourierPhotosViewer({
       setLoading(false);
       setHasFetched(true);
     }
-  }, [orderId, isSelfDelivery]);
+  }, [orderId, isSelfDelivery, memberOrderQuery]);
 
   useEffect(() => {
     if (autoLoad && !hasFetched && !isSelfDelivery) {

@@ -1,24 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getAuthorizedUserAny } from "@/lib/auth";
-import { hasAdminAccess } from "@/lib/permissions";
+import { canAccessMemberOrderTab } from "@/lib/permissions";
+import { getMemberOrderReadScope } from "@/lib/memberOrderReadScope";
+import { mayReadMemberData } from "@/lib/memberDataVisibilityServer";
 import { fetchMaiyatianCourierPhotos } from "@/lib/autoPickOrders";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const session = await getAuthorizedUserAny("order:manage", "members:orders");
-  if (!session) return NextResponse.json({ error: "无权查看配送照片" }, { status: 403 });
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const memberScope = await getMemberOrderReadScope(request.nextUrl.searchParams);
+  if (memberScope instanceof NextResponse) return memberScope;
+  const session = memberScope ? null : await getAuthorizedUserAny("order:manage", "members:orders");
+  if (!memberScope && !session) return NextResponse.json({ error: "无权查看配送照片" }, { status: 403 });
 
   const { id } = await context.params;
-  const isAdmin = hasAdminAccess(session, "members:orders");
+  const canReadAll = canAccessMemberOrderTab(session, "all");
 
   const order = await prisma.autoPickOrder.findFirst({
-    where: { id, ...(isAdmin ? {} : { userId: session.id }) },
+    where: { id, ...(memberScope ?? (canReadAll ? {} : { userId: session?.id })) },
     select: { userId: true, deliveryId: true, rawPayload: true },
   });
 
   if (!order) return NextResponse.json({ error: "订单不存在或无权查看" }, { status: 404 });
+  if (session && !await mayReadMemberData(session, order.userId)) {
+    return NextResponse.json({ error: "该成员数据已隐藏" }, { status: 403 });
+  }
 
   const raw = order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload)
     ? (order.rawPayload as Record<string, unknown>)

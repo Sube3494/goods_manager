@@ -9,6 +9,8 @@ import { cancelAutoCompleteJob } from "@/lib/autoPickAutoComplete";
 import { hasOrderRefundState } from "@/lib/orderFinancials";
 import { repairBrushInventoryReturnNote } from "@/lib/outboundReturnMeta";
 import { isAutoPickOrderCancelledStatus, isAutoPickOrderDeletedStatus, readMainSystemSelfDeliveryFlag } from "@/lib/autoPickOrderStatus";
+import { mayReadMemberData } from "@/lib/memberDataVisibilityServer";
+import { getMemberOrderReadScope } from "@/lib/memberOrderReadScope";
 import {
   getAutoPickIntegrationConfigByUserId,
   normalizeAutoPickOrderPayload,
@@ -33,12 +35,14 @@ import {
 } from "@/lib/autoPickOrders";
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getAuthorizedUserAny("order:manage", "members:orders");
-    if (!user) {
+    const memberScope = await getMemberOrderReadScope(request.nextUrl.searchParams);
+    if (memberScope instanceof NextResponse) return memberScope;
+    const user = memberScope ? null : await getAuthorizedUserAny("order:manage", "members:orders");
+    if (!memberScope && !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -46,7 +50,7 @@ export async function GET(
     const order = await prisma.autoPickOrder.findFirst({
       where: {
         id,
-        ...(user.role === "SUPER_ADMIN" ? {} : { userId: user.id }),
+        ...(memberScope ?? (user?.role === "SUPER_ADMIN" ? {} : { userId: user?.id })),
       },
       select: {
         id: true,
@@ -64,6 +68,9 @@ export async function GET(
 
     if (!order) {
       return NextResponse.json({ error: "订单不存在" }, { status: 404 });
+    }
+    if (user && !await mayReadMemberData(user, order.userId)) {
+      return NextResponse.json({ error: "该成员数据已隐藏" }, { status: 403 });
     }
     const autoOutboundMeta = readAutoPickSystemMeta(order.rawPayload)?.autoOutbound;
     const outboundOrderId = String(autoOutboundMeta?.outboundOrderId || "").trim() || null;

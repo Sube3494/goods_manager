@@ -19,7 +19,6 @@ import {
   Layers,
   ArrowUpRight,
 } from "lucide-react";
-import { format } from "date-fns";
 import { formatLocalDate } from "@/lib/dateUtils";
 import { cn } from "@/lib/utils";
 import { BusinessOverviewPanel, BusinessTrendPanel, OrderScopeToggle } from "@/components/Dashboard/DataOverview";
@@ -48,6 +47,9 @@ interface UserOrdersModalProps {
   roleName?: string | null;
   canViewProductCosts?: boolean;
   canManageOrders?: boolean;
+  canViewTodayOrders: boolean;
+  canViewAllOrders: boolean;
+  canViewProfitTrend: boolean;
 }
 
 const USER_ORDER_TABS = [
@@ -102,6 +104,7 @@ function UserProfitTrendView({
       if (selectedShopName) query.set("shopName", selectedShopName);
       if (selectedPlatform !== "all") query.set("platform", selectedPlatform);
 
+      query.set("memberView", "trend");
       const res = await fetch(`/api/stats?${query.toString()}`, { cache: "no-store", signal });
       if (res.ok) {
         const data = await res.json();
@@ -245,6 +248,9 @@ export function UserOrdersModal({
   roleName,
   canViewProductCosts = false,
   canManageOrders = false,
+  canViewTodayOrders,
+  canViewAllOrders,
+  canViewProfitTrend,
 }: UserOrdersModalProps) {
   const { showToast } = useToast();
   const [failedAvatarSrc, setFailedAvatarSrc] = useState<string>();
@@ -316,19 +322,27 @@ export function UserOrdersModal({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [isSpinning, setIsSpinning] = useState(false);
-  const [activeTab, setActiveTab] = useState<"today-orders" | "all-orders" | "profit-trend">("today-orders");
+  const [selectedTab, setSelectedTab] = useState<(typeof USER_ORDER_TABS)[number]["value"]>("today-orders");
+  const availableTabs = useMemo(
+    () => USER_ORDER_TABS.filter(({ value }) => (
+      value === "today-orders" ? canViewTodayOrders : value === "all-orders" ? canViewAllOrders : canViewProfitTrend
+    )),
+    [canViewTodayOrders, canViewAllOrders, canViewProfitTrend],
+  );
+  const activeTab = availableTabs.find((tab) => tab.value === selectedTab)?.value ?? availableTabs[0]?.value;
+  const memberView = activeTab === "profit-trend" ? "trend" : activeTab === "all-orders" ? "all" : "today";
   const activeTabPillId = useId();
   const reduceMotion = useReducedMotion();
   const [allOrdersMounted, setAllOrdersMounted] = useState(false);
 
-  const todayDate = useMemo(() => format(new Date(), "yyyy-MM-dd"), []);
+  const todayDate = useMemo(() => formatLocalDate(new Date()), []);
   const [promotionAmount, setPromotionAmount] = useState(0);
   const [isPromotionModalOpen, setIsPromotionModalOpen] = useState(false);
 
   const fetchPromotionExpense = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || !activeTab || memberView === "trend") return;
     try {
-      const res = await fetch(`/api/promotion?date=${todayDate}&userId=${encodeURIComponent(userId)}`, { cache: "no-store" });
+      const res = await fetch(`/api/promotion?date=${todayDate}&userId=${encodeURIComponent(userId)}&memberView=${memberView}`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setPromotionAmount(Number(data.amount) || 0);
@@ -336,7 +350,7 @@ export function UserOrdersModal({
     } catch (err) {
       console.warn("Failed to fetch user promotion expense:", err);
     }
-  }, [userId, todayDate]);
+  }, [userId, todayDate, activeTab, memberView]);
 
   useEffect(() => {
     if (isOpen && userId) {
@@ -526,10 +540,10 @@ export function UserOrdersModal({
   }, []);
 
   useEffect(() => {
-    if (!isOpen || !userId) return;
+    if (!isOpen || !userId || !activeTab) return;
     const fetchShops = async () => {
       try {
-        const res = await fetch(`/api/orders/integration/local-shops?userId=${encodeURIComponent(userId)}`);
+        const res = await fetch(`/api/orders/integration/local-shops?userId=${encodeURIComponent(userId)}&memberView=${memberView}`);
         const data = await res.json().catch(() => ({}));
         if (Array.isArray(data?.shops)) {
           setLocalShops(data.shops);
@@ -539,13 +553,13 @@ export function UserOrdersModal({
       }
     };
     void fetchShops();
-  }, [isOpen, userId]);
+  }, [isOpen, userId, activeTab, memberView]);
 
   if (typeof document === "undefined") return null;
 
   return createPortal(
     <AnimatePresence>
-      {isOpen && (
+      {isOpen && activeTab && (
         <>
           <motion.div
             initial={{ opacity: 0 }}
@@ -641,18 +655,18 @@ export function UserOrdersModal({
 
               {/* 核心 Tab 切换与桌面端操作按钮组 */}
               <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 justify-between sm:justify-end">
-                {/* 视图 Tab 切换：移动端全宽等分三列，桌面端行内胶囊 */}
-                <div className="grid grid-cols-3 w-full sm:w-auto sm:flex sm:items-center rounded-full border border-black/8 bg-black/3 p-1 dark:border-white/10 dark:bg-white/4 gap-1">
-                  {USER_ORDER_TABS.map(({ value, label, icon: Icon }) => {
+                {/* 移动端等分可见标签，桌面端按内容排列 */}
+                <div className="flex w-full sm:w-auto sm:items-center rounded-full border border-black/8 bg-black/3 p-1 dark:border-white/10 dark:bg-white/4 gap-1">
+                  {availableTabs.map(({ value, label, icon: Icon }) => {
                     const active = activeTab === value;
                     return (
                       <button
                         key={value}
                         type="button"
-                        onClick={() => setActiveTab(value)}
+                        onClick={() => setSelectedTab(value)}
                         aria-pressed={active}
                         className={cn(
-                          "relative isolate flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring sm:gap-1.5 sm:px-3",
+                          "relative isolate flex flex-1 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring sm:flex-initial sm:gap-1.5 sm:px-3",
                           active ? "text-background dark:text-black" : "text-muted-foreground hover:text-foreground",
                         )}
                       >
@@ -1543,23 +1557,26 @@ export function UserOrdersModal({
                   </div>
 
                   {/* 今日订单视图 */}
-                  <div className={activeTab === "today-orders" ? "block pt-1 sm:pt-2" : "hidden"}>
-                    <TodayOrdersView
-                      userId={userId}
-                      refreshTrigger={refreshTrigger}
-                      onOpenCostBackfill={setBackfillTarget}
-                      onOpenMatchEditor={openMatchEditor}
-                      onRemoveBundleComponent={removeBundleComponent}
-                      onDataLoad={handleTodayDataLoad}
-                      localShops={localShops}
-                      readOnly={!canManageOrders}
-                      canExpandDetails={canViewProductCosts}
-                      canViewProductCosts={canViewProductCosts}
-                    />
-                  </div>
+                  {canViewTodayOrders && (
+                    <div className={activeTab === "today-orders" ? "block pt-1 sm:pt-2" : "hidden"}>
+                      <TodayOrdersView
+                        userId={userId}
+                        refreshTrigger={refreshTrigger}
+                        onOpenCostBackfill={setBackfillTarget}
+                        onOpenMatchEditor={openMatchEditor}
+                        onRemoveBundleComponent={removeBundleComponent}
+                        onDataLoad={handleTodayDataLoad}
+                        localShops={localShops}
+                        readOnly={!canManageOrders}
+                        canExpandDetails={canViewProductCosts}
+                        canViewProductCosts={canViewProductCosts}
+                        memberView="today"
+                      />
+                    </div>
+                  )}
 
                   {/* 全部订单视图 */}
-                  {allOrdersMounted && (
+                  {canViewAllOrders && (allOrdersMounted || activeTab === "all-orders") && (
                     <div className={activeTab === "all-orders" ? "block pt-1 sm:pt-2" : "hidden"}>
                       <AllOrdersView
                         userId={userId}
@@ -1572,6 +1589,7 @@ export function UserOrdersModal({
                         readOnly={!canManageOrders}
                         canExpandDetails={canViewProductCosts}
                         canViewProductCosts={canViewProductCosts}
+                        memberView="all"
                       />
                     </div>
                   )}
@@ -1604,11 +1622,12 @@ export function UserOrdersModal({
       )}
 
       {/* 查看成员的历史推广费日历与趋势弹窗 */}
-      {isPromotionModalOpen && (
+      {isPromotionModalOpen && activeTab && memberView !== "trend" && (
         <PromotionCalendarModal
           initialDate={todayDate}
           localShops={localShops}
           userId={userId || undefined}
+          memberView={memberView}
           userName={userName || undefined}
           readOnly={!canManageOrders}
           onClose={() => {

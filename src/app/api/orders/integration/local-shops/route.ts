@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getAuthorizedUser } from "@/lib/auth";
 import { getAddressDetail, isAddressDisabled } from "@/lib/addressBook";
 import prisma from "@/lib/prisma";
-import { hasAdminAccess } from "@/lib/permissions";
+import { canAccessMemberOrderTab, hasAdminAccess, isMemberOrderTab } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -18,17 +18,25 @@ type ShippingAddress = {
 };
 
 export async function GET(request: Request) {
-  const session = await getAuthorizedUser("order:manage");
+  const { searchParams } = new URL(request.url);
+  const memberView = searchParams.get("memberView");
+  if (memberView !== null && !isMemberOrderTab(memberView)) {
+    return NextResponse.json({ error: "无效的麦芽田页面" }, { status: 400 });
+  }
+  const session = await getAuthorizedUser(memberView ? undefined : "order:manage");
   if (!session) {
     return NextResponse.json({ error: "Permission denied" }, { status: 403 });
   }
+  if (memberView && !canAccessMemberOrderTab(session, memberView)) {
+    return NextResponse.json({ error: "无权查看该麦芽田页面" }, { status: 403 });
+  }
 
-  const { searchParams } = new URL(request.url);
   const requestedUserId = String(searchParams.get("userId") || "").trim();
   const isAdmin = Boolean(
     session.role === "SUPER_ADMIN" ||
     (session.role && String(session.role).includes("管理")) ||
     hasAdminAccess(session, "members:orders") ||
+    memberView !== null ||
     hasAdminAccess(session, "members:manage") ||
     (Array.isArray(session.permissions) && (session.permissions.includes("*") || session.permissions.includes("members:manage") || session.permissions.includes("admin")))
   );
