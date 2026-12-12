@@ -1884,6 +1884,7 @@ function OrderAmountPill({ label, value, onEdit }: { label: string; value: strin
 
 export function StatusBadge({ order, isProfitUpdating = false, canViewProductCosts = true }: { order: AutoPickOrder; isProfitUpdating?: boolean; canViewProductCosts?: boolean }) {
   const display = getDisplayStatus(order);
+  if (display === "已完成") return null;
   const tone = getStatusTone(display);
   const fullyRefunded = isOrderFullyRefunded(order);
   const isCancelled = display === "已取消" || isCancelledStatus(order.status) || fullyRefunded;
@@ -1893,9 +1894,9 @@ export function StatusBadge({ order, isProfitUpdating = false, canViewProductCos
       <span className={cn(orderHeaderBadgeClassName, tone.soft)}>
         {display === "已取货" ? (
           <Check size={13} className="shrink-0" aria-hidden="true" />
-        ) : display !== "已完成" ? (
+        ) : (
           <span className={cn("size-1.5 shrink-0 rounded-full", tone.dot)} aria-hidden="true" />
-        ) : null}
+        )}
         {display}
       </span>
     </OrderStatusProfitPreview>

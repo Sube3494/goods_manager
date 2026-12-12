@@ -292,13 +292,13 @@ function CompactTodayOrderCard({
                   onOpenCostBackfill={onOpenCostBackfill}
                   onEditExtraExpenses={readOnly || !onEditExtraExpenses ? undefined : () => onEditExtraExpenses(order)}
                 />
-              ) : (
+              ) : statusLabel !== "已完成" ? (
                 <OrderStatusProfitPreview order={order} isProfitUpdating={isProfitUpdating} canViewProductCosts={canViewProductCosts} cancelReason={cancelReason}>
                   <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClassName}`}>
                     {statusLabel}
                   </span>
                 </OrderStatusProfitPreview>
-              )}
+              ) : null}
             </div>
           </div>
 
