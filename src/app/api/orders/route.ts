@@ -2144,15 +2144,14 @@ export async function GET(request: NextRequest) {
               userId: targetUserId,
               status: "Received",
             },
-            costPrice: { gte: 0 },
             remainingQuantity: { gt: 0 },
             OR: [
               { shopProductId: { in: mappedShopProducts.map((item) => item.shopProductId) } },
               {
                 productId: {
-                  in: mappedShopProducts
-                    .map((item) => item.productId)
-                    .filter((id): id is string => Boolean(id)),
+                  in: mappedShopProducts.flatMap((item) => item.productId
+                    ? [item.shopProductId, item.productId]
+                    : [item.shopProductId]),
                 },
               },
             ],
@@ -2174,9 +2173,7 @@ export async function GET(request: NextRequest) {
               },
             },
           },
-          orderBy: {
-            purchaseOrder: { date: "asc" },
-          },
+          orderBy: [{ purchaseOrder: { date: "asc" } }, { id: "asc" }],
         })
       : [];
 
@@ -2184,10 +2181,11 @@ export async function GET(request: NextRequest) {
     const displayPurchaseCostsByShopProduct = new Map<string, DisplayPurchaseCost[]>();
     const displayPurchaseCostsByProduct = new Map<string, DisplayPurchaseCost[]>();
     displayPurchaseItems.forEach((item) => {
-      if (item.shopProductId) {
-        const entries = displayPurchaseCostsByShopProduct.get(item.shopProductId) || [];
+      const shopBatchKey = item.shopProductId || item.productId;
+      if (shopBatchKey) {
+        const entries = displayPurchaseCostsByShopProduct.get(shopBatchKey) || [];
         entries.push(item);
-        displayPurchaseCostsByShopProduct.set(item.shopProductId, entries);
+        displayPurchaseCostsByShopProduct.set(shopBatchKey, entries);
       }
       if (item.productId) {
         const entries = displayPurchaseCostsByProduct.get(item.productId) || [];
@@ -2201,32 +2199,18 @@ export async function GET(request: NextRequest) {
       productId?: string | null,
       targetShopId?: string | null
     ) => {
-      // 1. 优先按 shopProductId 查找所属店铺商品的可用采购批次
       if (shopProductId) {
         const shopCandidates = displayPurchaseCostsByShopProduct.get(shopProductId) || [];
-        const availableInShop = shopCandidates.find((item) => {
-          if (targetShopId && item.shopProduct?.shopId && item.shopProduct.shopId !== targetShopId) {
-            return false;
-          }
-          return true;
-        });
-        if (availableInShop) {
-          return availableInShop;
-        }
+        return shopCandidates.find((item) =>
+          !targetShopId || !item.shopProductId || item.shopProduct?.shopId === targetShopId
+        ) ?? null;
       }
 
-      // 2. 按 productId 兜底查找批次，必须严格进行店铺隔离，排除其他店铺的批次
       if (productId) {
         const productCandidates = displayPurchaseCostsByProduct.get(productId) || [];
-        const availableInProduct = productCandidates.find((item) => {
-          if (targetShopId) {
-            if (item.shopProduct?.shopId && item.shopProduct.shopId !== targetShopId) {
-              return false;
-            }
-          }
-          return true;
-        });
-        return availableInProduct ?? null;
+        return productCandidates.find((item) =>
+          !item.shopProductId || Boolean(targetShopId && item.shopProduct?.shopId === targetShopId)
+        ) ?? null;
       }
 
       return null;
@@ -2512,7 +2496,7 @@ export async function GET(request: NextRequest) {
             if (outboundCostItem?.hasBackfilled) {
               return { ...inventory, costPrice: roundCurrency(outboundCostItem.unitCost / 100), costSource: "outbound" as const };
             }
-            if (outboundBreakdown.length > 0) {
+            if (hasOutbound || outboundBreakdown.length > 0) {
               return { ...inventory, costPrice: null, costSource: undefined };
             }
             const batch = resolvePurchaseDisplayCost(shopProductId, productId, matchedShopId);

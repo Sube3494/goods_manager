@@ -312,11 +312,7 @@ export class InventoryService {
               },
             },
           },
-          orderBy: {
-            purchaseOrder: {
-              date: "asc",
-            },
-          },
+          orderBy: [{ purchaseOrder: { date: "asc" } }, { id: "asc" }],
         });
 
         for (const batch of batches) {

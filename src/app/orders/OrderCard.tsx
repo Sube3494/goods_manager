@@ -2979,7 +2979,7 @@ export function ProductStripItem({
   onAdoptPlatformImage,
   onPurchase,
 }: {
-  display: { name: string; sku: string; image: string | null; quantity: number; costPrice?: number | null; costSource?: "outbound" | "current"; stock?: number | null; stockShopName?: string | null; sourceId?: string; optionalMatch?: boolean };
+  display: { name: string; sku: string; image: string | null; quantity: number; costPrice?: number | null; estimatedPurchaseCost?: { unitCost: number; feeLabel: string }; costSource?: "outbound" | "current"; stock?: number | null; stockShopName?: string | null; sourceId?: string; optionalMatch?: boolean };
   platformProduct?: ReturnType<typeof getPlatformOrderItemDisplay>;
   matchedDetails?: MatchedProductDetail[];
   onEditMatch?: () => void;
@@ -3043,8 +3043,38 @@ export function ProductStripItem({
 
   const isPlatformPureId = Boolean(row.sku && /^\d{7,}$/.test(String(row.sku).trim()));
   const shouldShowItemSku = Boolean(row.sku && row.sku !== "-" && !isPlatformPureId);
-  const unitCost = display.costPrice;
+  const unitCost = display.estimatedPurchaseCost?.unitCost ?? display.costPrice;
+  const batchCost = canViewProductCosts && display.costSource === "current"
+    && typeof unitCost === "number" && Number.isFinite(unitCost) && unitCost >= 0
+    ? unitCost.toFixed(2)
+    : null;
+  const baseUnitCost = display.costPrice;
+  const estimatedCost = display.estimatedPurchaseCost;
+  const allocatedFee = batchCost !== null && estimatedCost && typeof baseUnitCost === "number"
+    ? Math.round(Number(batchCost) * 100) - Math.round(baseUnitCost * 100)
+    : 0;
   const itemBadgeClassName = "inline-flex h-4 items-center rounded-full px-1.5 font-semibold leading-none max-sm:text-[10px] sm:h-6 sm:px-2";
+  const batchCostBadgeClassName = cn(itemBadgeClassName, "shrink-0 whitespace-nowrap bg-emerald-500/10 tabular-nums text-emerald-700 focus-visible:outline-2 focus-visible:outline-current dark:text-emerald-400");
+  const batchCostDetails = batchCost !== null ? (
+    <dl className="space-y-2 tabular-nums">
+      {typeof baseUnitCost === "number" && Number.isFinite(baseUnitCost) ? (
+        <div className="flex items-baseline justify-between gap-2">
+          <dt className="text-muted-foreground">单件进价</dt>
+          <dd className="shrink-0 font-medium">¥{baseUnitCost.toFixed(2)}</dd>
+        </div>
+      ) : null}
+      {allocatedFee > 0 && estimatedCost ? (
+        <div className="flex items-baseline justify-between gap-2">
+          <dt className="text-muted-foreground">{estimatedCost.feeLabel}分摊</dt>
+          <dd className="shrink-0 font-medium">{toCurrency(allocatedFee)}</dd>
+        </div>
+      ) : null}
+      <div className="flex items-baseline justify-between gap-2 border-t border-foreground/10 pt-2">
+        <dt className="font-medium text-foreground">预计单件成本</dt>
+        <dd className="shrink-0 font-semibold text-emerald-700 dark:text-emerald-400">¥{batchCost}</dd>
+      </div>
+    </dl>
+  ) : null;
   const addAccessory = !isBundleComponent ? onAddBundleItem : undefined;
   const accessoryButtonColors = "bg-pink-500/10 text-pink-700 hover:bg-pink-500/20 focus-visible:outline-pink-500/70 max-sm:focus-visible:-outline-offset-1 max-sm:focus-visible:outline-1 dark:bg-pink-400/12 dark:text-pink-300 dark:hover:bg-pink-400/20 dark:focus-visible:outline-pink-300/60";
   const bundleToggle = bundleComponentCount !== undefined && bundleComponentCount > 0 && onToggleBundleExpand ? (
@@ -3147,14 +3177,55 @@ export function ProductStripItem({
               <span className={cn(itemBadgeClassName, "min-w-0 max-w-full bg-sky-500/10 font-mono text-sky-700 dark:bg-sky-400/12 dark:text-sky-300")} title={row.sku}><span className="truncate">{row.sku}</span></span>
             ) : null}
             <span className={cn(itemBadgeClassName, "shrink-0 bg-violet-500/10 tabular-nums text-violet-700 max-sm:px-1 max-sm:text-[9px] max-sm:font-medium dark:bg-violet-400/15 dark:text-violet-300")}>x{row.quantity}</span>
-            {canViewProductCosts && typeof unitCost === "number" && Number.isFinite(unitCost) && unitCost >= 0 ? (
-              <span
-                className={cn(itemBadgeClassName, "shrink-0 gap-1 whitespace-nowrap bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")}
-                title={display.costSource === "outbound" ? "出库单位成本" : "当前单位成本"}
-              >
-                <span className="font-medium">成本</span>
-                <span className="tabular-nums">¥{unitCost.toFixed(2)}</span>
-              </span>
+            {batchCost !== null ? (
+              <>
+                <HoverCard openDelay={180} closeDelay={120}>
+                  <HoverCardTrigger asChild>
+                    <span tabIndex={0} className={cn(batchCostBadgeClassName, "hidden cursor-help sm:inline-flex")}>
+                      <span className="sr-only">待出库批次单件成本 </span>¥{batchCost}
+                    </span>
+                  </HoverCardTrigger>
+                  <HoverCardContent
+                    side="top"
+                    align="start"
+                    sideOffset={8}
+                    collisionPadding={12}
+                    className="z-[96000] w-56 max-w-[calc(100vw-24px)] rounded-xl p-3 text-xs shadow-lg dark:bg-[#171d2a]"
+                  >
+                    <p className="font-semibold text-foreground">待出库批次成本</p>
+                    <div className="mt-2.5">{batchCostDetails}</div>
+                  </HoverCardContent>
+                </HoverCard>
+                <Dialog.Root>
+                  <Dialog.Trigger asChild>
+                    <button
+                      type="button"
+                      onClick={(event) => event.stopPropagation()}
+                      className={cn(batchCostBadgeClassName, "cursor-pointer sm:hidden")}
+                      aria-label={`查看待出库批次成本 ¥${batchCost}`}
+                    >
+                      ¥{batchCost}
+                    </button>
+                  </Dialog.Trigger>
+                  <DialogContent
+                    showCloseButton={false}
+                    aria-describedby={undefined}
+                    overlayClassName="z-[96000] bg-black/55"
+                    className="z-[96001] max-w-[min(20rem,calc(100%-2rem))] rounded-2xl p-4 shadow-xl dark:bg-[#171d2a]"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <DialogTitle className="text-sm">待出库批次成本</DialogTitle>
+                      <Dialog.Close asChild>
+                        <button type="button" aria-label="关闭" className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/8 focus-visible:outline-2 focus-visible:outline-current">
+                          <X size={16} aria-hidden="true" />
+                        </button>
+                      </Dialog.Close>
+                    </div>
+                    {batchCostDetails}
+                  </DialogContent>
+                </Dialog.Root>
+              </>
             ) : null}
             {originalOrderedName && platformProduct ? <span className="shrink-0 text-sky-700 dark:text-sky-300">本单换货</span> : null}
             {onReplaceForOrder ? (
