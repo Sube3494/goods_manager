@@ -1942,7 +1942,7 @@ export function ScheduledOrderBadge({ compact = false }: { compact?: boolean }) 
       compact
         ? "inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[10px] font-semibold leading-none"
         : orderHeaderBadgeClassName,
-      "bg-linear-to-r from-teal-500/16 to-teal-500/[0.07] text-teal-800 ring-1 ring-inset ring-teal-500/15 dark:from-teal-400/16 dark:to-teal-400/[0.07] dark:text-teal-300 dark:ring-teal-400/15",
+      "bg-teal-500/12 text-teal-700 dark:text-teal-300",
     )}>
       <CalendarClock aria-hidden="true" className={cn("shrink-0", compact ? "size-2.5" : "size-3 sm:size-3.5")} />
       预约单
@@ -5342,7 +5342,7 @@ export const OrderCard = memo(function OrderCard({
                 {completed ? (
                   <OrderTimingBadge
                     label={completionLabel}
-                    compact={Boolean(deliveryCompletion?.label)}
+                    compact={Boolean(deliveryCompletion?.duration)}
                     time={deliveryCompletion?.duration ?? footerCompletedAt}
                     tone={deliveryCompletion?.isLate ? "late" : "complete"}
                     actualDeliveryTime={deliveryCompletion?.duration ? footerCompletedAt : undefined}
