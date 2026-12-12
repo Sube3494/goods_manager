@@ -1171,61 +1171,70 @@ export function BusinessTrendPanel({
   const useCustomBarShape = unifiedTrend.length <= 90;
 
   return (
-    <section className="relative z-20 min-w-0 rounded-[28px] border border-black/8 bg-white/75 p-4 shadow-xs backdrop-blur-sm hover:z-[25] focus-within:z-[25] dark:border-white/10 dark:bg-white/4 sm:p-5">
+    <section className="@container relative z-20 min-w-0 rounded-[28px] border border-black/8 bg-white/75 p-4 shadow-xs backdrop-blur-sm hover:z-[25] focus-within:z-[25] dark:border-white/10 dark:bg-white/4 sm:p-5">
       {header}
       {!trendShopError && unifiedTrend.length > 0 && (
         <div className={cn(
-          "mb-3 grid gap-2 text-xs tabular-nums text-muted-foreground transition-opacity sm:grid-cols-2 sm:gap-3",
+          "mb-2.5 grid gap-2 text-xs tabular-nums text-muted-foreground transition-opacity @min-[18rem]:grid-cols-2 sm:mb-3 sm:gap-3",
           isTrendShopLoading && "opacity-55",
         )}>
           <div className={cn(
-            "min-w-0 rounded-2xl bg-linear-to-r to-transparent px-3 py-2.5 ring-1 ring-inset sm:px-4 sm:py-3",
+            "min-w-0 rounded-2xl bg-linear-to-r to-transparent px-2.5 py-2.5 ring-1 ring-inset sm:px-4 sm:py-3",
             profitSummary.total < 0 ? "from-rose-500/10 ring-rose-500/15" : "from-emerald-500/10 ring-emerald-500/15",
           )}>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="grid gap-y-1 @max-[18rem]:grid-cols-[auto_1fr] @max-[18rem]:items-baseline @max-[18rem]:gap-x-2 @min-[37rem]:flex @min-[37rem]:flex-wrap @min-[37rem]:items-center @min-[37rem]:gap-x-2 @min-[37rem]:gap-y-1">
               <span className="inline-flex items-center gap-1.5 font-medium">
-                <ChartSpline size={16} aria-hidden="true" className={profitSummary.total < 0 ? "text-rose-500" : "text-emerald-500"} />
+                <ChartSpline size={14} aria-hidden="true" className={profitSummary.total < 0 ? "text-rose-500" : "text-emerald-500"} />
                 净利润
               </span>
               <strong className={cn(
-                "font-mono text-lg font-bold tracking-tight wrap-anywhere sm:text-xl",
+                "font-mono text-[clamp(1rem,5cqw,1.25rem)] font-bold leading-tight tracking-tight wrap-anywhere sm:text-xl",
                 profitSummary.total < 0 ? "text-rose-600 dark:text-rose-400" : profitSummary.total > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-foreground",
               )}>{money(profitSummary.total)}</strong>
-              <span className="ml-auto inline-flex items-center gap-1">
+              <span className="col-span-full inline-flex flex-wrap items-center gap-x-1 text-[11px] @min-[37rem]:ml-auto @min-[37rem]:text-xs">
                 {unifiedTrend.length >= 2 && profitSummary.hasVariance && (
-                  <span aria-hidden="true" className={cn("w-4 border-t border-dashed", profitSummary.avg < 0 ? "border-rose-500" : "border-emerald-500")} />
+                  <span aria-hidden="true" className={cn("hidden w-4 shrink-0 border-t border-dashed @min-[37rem]:inline-block", profitSummary.avg < 0 ? "border-rose-500" : "border-emerald-500")} />
                 )}
                 日均 <b className="font-mono font-semibold text-foreground">{money(profitSummary.avg)}</b>
               </span>
             </div>
             {(profitSummary.peakIndex >= 0 || profitSummary.troughIndex >= 0) && (
-              <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+              <div className="mt-2 grid gap-y-1 border-t border-current/10 pt-1.5 text-[10px] @min-[37rem]:border-0 @min-[37rem]:pt-0 sm:text-[11px] @min-[37rem]:flex @min-[37rem]:flex-wrap @min-[37rem]:gap-x-3">
                 {profitSummary.peakIndex >= 0 && (
-                  <span>最高 <b className="font-mono text-emerald-700 dark:text-emerald-400">{money(profitSummary.max)}</b> · {unifiedTrend[profitSummary.peakIndex].label}</span>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-1.5">
+                    <span>最高 <b className="font-mono text-emerald-700 dark:text-emerald-400">{money(profitSummary.max)}</b></span>
+                    <span className="font-mono text-muted-foreground/85">{unifiedTrend[profitSummary.peakIndex].label}</span>
+                  </div>
                 )}
                 {profitSummary.troughIndex >= 0 && (
-                  <span>最低 <b className="font-mono text-rose-600 dark:text-rose-400">{money(profitSummary.min)}</b> · {unifiedTrend[profitSummary.troughIndex].label}</span>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-1.5">
+                    <span>最低 <b className="font-mono text-rose-600 dark:text-rose-400">{money(profitSummary.min)}</b></span>
+                    <span className="font-mono text-muted-foreground/85">{unifiedTrend[profitSummary.troughIndex].label}</span>
+                  </div>
                 )}
               </div>
             )}
           </div>
           <div className={cn(
-            "min-w-0 rounded-2xl bg-linear-to-r to-transparent px-3 py-2.5 ring-1 ring-inset sm:px-4 sm:py-3",
+            "min-w-0 rounded-2xl bg-linear-to-r to-transparent px-2.5 py-2.5 ring-1 ring-inset sm:px-4 sm:py-3",
             isTrueOrder ? "from-blue-500/10 ring-blue-500/15" : "from-sky-500/10 ring-sky-500/15",
           )}>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="grid gap-y-1 @max-[18rem]:grid-cols-[auto_1fr] @max-[18rem]:items-baseline @max-[18rem]:gap-x-2 @min-[37rem]:flex @min-[37rem]:flex-wrap @min-[37rem]:items-center @min-[37rem]:gap-x-2 @min-[37rem]:gap-y-1">
               <span className="inline-flex items-center gap-1.5 font-medium">
-                <ChartColumn size={16} aria-hidden="true" className={isTrueOrder ? "text-blue-500" : "text-sky-500"} />
+                <ChartColumn size={14} aria-hidden="true" className={isTrueOrder ? "text-blue-500" : "text-sky-500"} />
                 {isTrueOrder ? "真单量" : "订单量"}
               </span>
-              <strong className={cn("font-mono text-lg font-bold tracking-tight sm:text-xl", isTrueOrder ? "text-blue-600 dark:text-blue-400" : "text-sky-700 dark:text-sky-400")}>
+              <strong className={cn("font-mono text-[clamp(1rem,5cqw,1.25rem)] font-bold leading-tight tracking-tight wrap-anywhere sm:text-xl", isTrueOrder ? "text-blue-600 dark:text-blue-400" : "text-sky-700 dark:text-sky-400")}>
                 {int(orderSummary.total)}<span className="ml-1 font-sans text-xs font-medium">单</span>
               </strong>
-              <span className="ml-auto">日均 <b className="font-mono font-semibold text-foreground">{orderSummary.avg.toFixed(1)}</b> 单</span>
+              <span className="col-span-full text-[11px] @min-[37rem]:ml-auto @min-[37rem]:text-xs">日均 <b className="font-mono font-semibold text-foreground">{orderSummary.avg.toFixed(1)}</b> 单</span>
             </div>
             {orderSummary.peakIndex >= 0 && (
-              <div className="mt-1.5 text-[11px]">
-                最高 <b className={cn("font-mono", isTrueOrder ? "text-blue-600 dark:text-blue-400" : "text-sky-700 dark:text-sky-400")}>{int(orderSummary.max)} 单</b> · {unifiedTrend[orderSummary.peakIndex].label}
+              <div className="mt-2 border-t border-current/10 pt-1.5 text-[10px] @min-[37rem]:border-0 @min-[37rem]:pt-0 sm:text-[11px]">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-1.5 @min-[37rem]:justify-start">
+                  <span>最高 <b className={cn("font-mono", isTrueOrder ? "text-blue-600 dark:text-blue-400" : "text-sky-700 dark:text-sky-400")}>{int(orderSummary.max)} 单</b></span>
+                  <span className="font-mono text-muted-foreground/85">{unifiedTrend[orderSummary.peakIndex].label}</span>
+                </div>
               </div>
             )}
           </div>
