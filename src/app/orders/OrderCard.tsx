@@ -3088,21 +3088,21 @@ export function ProductStripItem({
     </dl>
   ) : null;
   const addAccessory = !isBundleComponent ? onAddBundleItem : undefined;
-  const accessoryButtonColors = "bg-pink-500/10 text-pink-700 hover:bg-pink-500/20 focus-visible:outline-pink-500/70 max-sm:focus-visible:-outline-offset-1 max-sm:focus-visible:outline-1 dark:bg-pink-400/12 dark:text-pink-300 dark:hover:bg-pink-400/20 dark:focus-visible:outline-pink-300/60";
+  const accessoryButtonColors = "bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 focus-visible:outline-amber-500/70 max-sm:focus-visible:-outline-offset-1 max-sm:focus-visible:outline-1 dark:bg-amber-400/12 dark:text-amber-300 dark:hover:bg-amber-400/20 dark:focus-visible:outline-amber-300/60";
   const bundleToggle = bundleComponentCount !== undefined && bundleComponentCount > 0 && onToggleBundleExpand ? (
     <button
       type="button"
       onClick={onToggleBundleExpand}
       aria-expanded={Boolean(isBundleExpanded)}
       aria-label={`${isBundleExpanded ? "收起" : "展开"} ${bundleComponentCount} 件配件`}
+      title={isBundleExpanded ? "收起配件" : "展开配件"}
       className={cn(
-        "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap px-2 text-[10px] font-semibold leading-none transition-colors focus-visible:z-10 focus-visible:outline-2 sm:text-xs",
-        accessoryButtonColors,
-        compact ? "h-7" : "h-7 sm:h-8",
-        addAccessory ? "rounded-r-full max-sm:w-4.5 max-sm:justify-start max-sm:pl-0.5 max-sm:pr-0 sm:pl-1.5" : "rounded-full",
+        "inline-flex shrink-0 cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[10px] font-semibold leading-none tabular-nums text-muted-foreground transition-colors hover:bg-foreground/12 hover:text-foreground focus-visible:outline-1 focus-visible:outline-current",
+        compact ? "h-4" : "h-5 sm:px-2 sm:text-[11px]",
+        isBundleExpanded ? "bg-foreground/12 text-foreground" : "bg-foreground/6",
       )}
     >
-      <span className={addAccessory ? "hidden sm:inline" : undefined}>{bundleComponentCount}件</span>
+      <span>{bundleComponentCount}件<span className="hidden sm:inline">配件</span></span>
       {isBundleExpanded ? <ChevronUp size={10} aria-hidden="true" /> : <ChevronDown size={10} aria-hidden="true" />}
     </button>
   ) : null;
@@ -3178,6 +3178,7 @@ export function ProductStripItem({
                 onEditMatch={showEditMatch ? onEditMatch : undefined}
               />
             ) : null}
+            {bundleToggle}
             <span className="min-w-0 flex-1 truncate" title={row.name}>{row.name}</span>
           </div>
           {originalOrderedName && !platformProduct ? <p className="truncate text-[10px] text-muted-foreground" title={originalOrderedName}>本单换货 · 原下单 {originalOrderedName}</p> : null}
@@ -3337,25 +3338,21 @@ export function ProductStripItem({
           </button>
         ) : null}
 
-        {addAccessory || bundleToggle ? (
-          <div className="order-1 inline-flex shrink-0 items-center">
-          {addAccessory ? <button
+        {addAccessory ? (
+          <button
             type="button"
             onClick={addAccessory}
             title="添加配件（如按需配发礼袋、赠品等）"
             aria-label="配件"
             className={cn(
-              "inline-flex shrink-0 cursor-pointer items-center justify-center p-0 font-semibold leading-none transition-colors focus-visible:z-10 focus-visible:outline-2",
+              "order-1 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full p-0 font-semibold leading-none transition-colors focus-visible:z-10 focus-visible:outline-2",
               accessoryButtonColors,
-              bundleToggle ? "rounded-l-full max-sm:w-6 max-sm:justify-end max-sm:pr-1 sm:pr-1.5" : "rounded-full",
               compact ? "size-7" : "size-7 sm:h-8 sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-xs"
             )}
           >
             <ShoppingBag size={compact ? 13 : 14} className="shrink-0" aria-hidden="true" />
             {!compact ? <span className="hidden sm:inline">配件</span> : null}
-          </button> : null}
-          {bundleToggle}
-          </div>
+          </button>
         ) : null}
 
         {isBundleComponent && onRemoveComponent ? (
