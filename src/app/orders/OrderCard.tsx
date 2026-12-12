@@ -3058,7 +3058,10 @@ function MatchedProductDetails({ products = [], ignored = false, onEditMatch }: 
           onPointerEnter={(event) => { if (event.pointerType === "mouse") clearTimeout(closeTimer.current); }}
           onPointerLeave={(event) => closeAfterHover(event.pointerType)}
           onClick={(event) => event.stopPropagation()}
-          className="z-[96000] w-[18.5rem] max-w-[calc(100vw-24px)] rounded-2xl border border-foreground/10 bg-white text-popover-foreground shadow-xl shadow-black/15 dark:bg-[#171d2a] dark:shadow-black/45 sm:w-80"
+          className={cn(
+            "z-[96000] w-[18.5rem] max-w-[calc(100vw-24px)] rounded-2xl border border-foreground/10 bg-white text-popover-foreground shadow-xl shadow-black/15 dark:bg-[#171d2a] dark:shadow-black/45",
+            hasMatch ? "sm:w-[28rem]" : "sm:w-80",
+          )}
         >
           <div className="flex items-center gap-2.5 border-b border-foreground/8 px-3 py-2.5">
             <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", statusClassName)}>
