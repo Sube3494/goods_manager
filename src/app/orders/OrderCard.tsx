@@ -3118,21 +3118,24 @@ export function ProductStripItem({
   const sku = platformProduct
     ? platformProduct.sku || (matchedDetails?.length === 1 ? readDisplaySku(matchedDetails[0].sku) : "")
     : /^\d{7,}$/.test(row.sku.trim()) ? "" : readDisplaySku(row.sku);
-  const unitCost = display.estimatedPurchaseCost?.unitCost ?? display.costPrice;
-  const batchCost = canViewProductCosts && display.costSource === "current"
+  const isOutboundCost = display.costSource === "outbound";
+  const estimatedCost = isOutboundCost ? undefined : display.estimatedPurchaseCost;
+  const unitCost = estimatedCost?.unitCost ?? display.costPrice;
+  const batchCost = canViewProductCosts && (isOutboundCost || display.costSource === "current")
     && typeof unitCost === "number" && Number.isFinite(unitCost) && unitCost >= 0
     ? unitCost.toFixed(2)
     : null;
   const baseUnitCost = display.costPrice;
-  const estimatedCost = display.estimatedPurchaseCost;
-  const allocatedFee = batchCost !== null && estimatedCost && typeof baseUnitCost === "number"
+  const showBaseUnitCost = !isOutboundCost && typeof baseUnitCost === "number" && Number.isFinite(baseUnitCost);
+  const allocatedFee = batchCost !== null && estimatedCost && showBaseUnitCost
     ? Math.round(Number(batchCost) * 100) - Math.round(baseUnitCost * 100)
     : 0;
+  const batchCostTitle = isOutboundCost ? "本单出库成本" : "待出库批次成本";
   const itemBadgeClassName = "inline-flex h-4 items-center rounded-full px-1.5 font-semibold leading-none max-sm:text-[10px] sm:h-6 sm:px-2";
   const batchCostBadgeClassName = cn(itemBadgeClassName, "shrink-0 whitespace-nowrap bg-emerald-500/10 tabular-nums text-emerald-700 focus-visible:outline-2 focus-visible:outline-current dark:text-emerald-400");
   const batchCostDetails = batchCost !== null ? (
     <dl className="space-y-2 tabular-nums">
-      {typeof baseUnitCost === "number" && Number.isFinite(baseUnitCost) ? (
+      {showBaseUnitCost ? (
         <div className="flex items-baseline justify-between gap-2">
           <dt className="text-muted-foreground">单件进价</dt>
           <dd className="shrink-0 font-medium">¥{baseUnitCost.toFixed(2)}</dd>
@@ -3144,8 +3147,8 @@ export function ProductStripItem({
           <dd className="shrink-0 font-medium">{toCurrency(allocatedFee)}</dd>
         </div>
       ) : null}
-      <div className="flex items-baseline justify-between gap-2 border-t border-foreground/10 pt-2">
-        <dt className="font-medium text-foreground">预计单件成本</dt>
+      <div className={cn("flex items-baseline justify-between gap-2", showBaseUnitCost && "border-t border-foreground/10 pt-2")}>
+        <dt className="font-medium text-foreground">{isOutboundCost ? "实际单件成本" : "预计单件成本"}</dt>
         <dd className="shrink-0 font-semibold text-emerald-700 dark:text-emerald-400">¥{batchCost}</dd>
       </div>
     </dl>
@@ -3258,7 +3261,7 @@ export function ProductStripItem({
                 <HoverCard openDelay={180} closeDelay={120}>
                   <HoverCardTrigger asChild>
                     <span tabIndex={0} className={cn(batchCostBadgeClassName, "hidden cursor-help sm:inline-flex")}>
-                      <span className="sr-only">待出库批次单件成本 </span>¥{batchCost}
+                      <span className="sr-only">{batchCostTitle} </span>¥{batchCost}
                     </span>
                   </HoverCardTrigger>
                   <HoverCardContent
@@ -3268,7 +3271,7 @@ export function ProductStripItem({
                     collisionPadding={12}
                     className="z-[96000] w-56 max-w-[calc(100vw-24px)] rounded-xl p-3 text-xs shadow-lg dark:bg-[#171d2a]"
                   >
-                    <p className="font-semibold text-foreground">待出库批次成本</p>
+                    <p className="font-semibold text-foreground">{batchCostTitle}</p>
                     <div className="mt-2.5">{batchCostDetails}</div>
                   </HoverCardContent>
                 </HoverCard>
@@ -3278,7 +3281,7 @@ export function ProductStripItem({
                       type="button"
                       onClick={(event) => event.stopPropagation()}
                       className={cn(batchCostBadgeClassName, "cursor-pointer sm:hidden")}
-                      aria-label={`查看待出库批次成本 ¥${batchCost}`}
+                      aria-label={`查看${batchCostTitle} ¥${batchCost}`}
                     >
                       ¥{batchCost}
                     </button>
@@ -3291,7 +3294,7 @@ export function ProductStripItem({
                     onClick={(event) => event.stopPropagation()}
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <DialogTitle className="text-sm">待出库批次成本</DialogTitle>
+                      <DialogTitle className="text-sm">{batchCostTitle}</DialogTitle>
                       <Dialog.Close asChild>
                         <button type="button" aria-label="关闭" className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/8 focus-visible:outline-2 focus-visible:outline-current">
                           <X size={16} aria-hidden="true" />
@@ -5611,9 +5614,9 @@ export const OrderCard = memo(function OrderCard({
             <div className="min-w-0 space-y-2.5 sm:space-y-3 dark:divide-y dark:divide-white/8">
               <section className={orderDetailSectionClassName}>
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold text-foreground">物流信息</h3>
-                  <span className="inline-flex max-w-[60%] items-center rounded-full border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium leading-none text-emerald-700 dark:text-emerald-300">
-                    <span className="truncate">{logisticPlatform}</span>
+                  <h3 className="shrink-0 text-xs font-semibold text-foreground">物流信息</h3>
+                  <span className="min-w-0 max-w-[70%] wrap-anywhere rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-0.5 text-right text-[11px] font-medium leading-4 text-emerald-700 dark:text-emerald-300">
+                    {logisticPlatform}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-x-4">
