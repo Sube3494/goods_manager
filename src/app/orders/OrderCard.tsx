@@ -7,6 +7,7 @@ import { Component, memo, type ReactNode, useCallback, useEffect, useLayoutEffec
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import {
+  CalendarClock,
   Check,
   ChevronDown,
   ChevronRight,
@@ -1934,6 +1935,20 @@ export function QueuedSelfDeliveryNotice({ order }: { order: AutoPickOrder }) {
 }
 
 const orderHeaderBadgeClassName = "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[11px] font-semibold leading-none sm:h-8 sm:px-2.5 sm:text-xs";
+
+export function ScheduledOrderBadge({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className={cn(
+      compact
+        ? "inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[10px] font-semibold leading-none"
+        : orderHeaderBadgeClassName,
+      "bg-linear-to-r from-teal-500/16 to-teal-500/[0.07] text-teal-800 ring-1 ring-inset ring-teal-500/15 dark:from-teal-400/16 dark:to-teal-400/[0.07] dark:text-teal-300 dark:ring-teal-400/15",
+    )}>
+      <CalendarClock aria-hidden="true" className={cn("shrink-0", compact ? "size-2.5" : "size-3 sm:size-3.5")} />
+      预约单
+    </span>
+  );
+}
 
 export function BrushOrderBadge({ compact = false }: { compact?: boolean }) {
   return (
@@ -4998,11 +5013,7 @@ export const OrderCard = memo(function OrderCard({
                       <span className="truncate">{sourceLabel || "+ 绑定门店"}</span>
                     </button>
                   )}
-                  {orderTypeLabel ? (
-                    <span className="inline-flex h-7 items-center rounded-full border border-teal-500/20 bg-teal-500/10 px-2 text-[11px] font-semibold leading-none text-teal-700 dark:text-teal-300 sm:h-8 sm:px-2.5 sm:text-[13px]">
-                      {orderTypeLabel}
-                    </span>
-                  ) : null}
+                  {order.isSubscribe ? <ScheduledOrderBadge /> : null}
                   {pickup && !displayAsOfflineOrder ? (
                     <span className="inline-flex h-7 items-center rounded-full border border-sky-500/15 bg-sky-500/10 px-2 text-[11px] font-medium leading-none text-sky-700 dark:text-sky-400 sm:h-8 sm:px-2.5 sm:text-[13px]">
                       到店自取
@@ -5326,14 +5337,21 @@ export const OrderCard = memo(function OrderCard({
 
         <div className="mt-2.5 flex flex-col gap-2 border-t border-black/6 pt-2.5 dark:border-white/6 lg:flex-row lg:items-center lg:justify-between lg:pt-3.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-3">
-            {completed ? (
-              <OrderTimingBadge
-                label={completionLabel}
-                compact={Boolean(deliveryCompletion?.label)}
-                time={deliveryCompletion?.duration ?? footerCompletedAt}
-                tone={deliveryCompletion?.isLate ? "late" : "complete"}
-                actualDeliveryTime={deliveryCompletion?.duration ? footerCompletedAt : undefined}
-              />
+            {completed || deadlineDisplay !== "-" ? (
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
+                {completed ? (
+                  <OrderTimingBadge
+                    label={completionLabel}
+                    compact={Boolean(deliveryCompletion?.label)}
+                    time={deliveryCompletion?.duration ?? footerCompletedAt}
+                    tone={deliveryCompletion?.isLate ? "late" : "complete"}
+                    actualDeliveryTime={deliveryCompletion?.duration ? footerCompletedAt : undefined}
+                  />
+                ) : null}
+                {deadlineDisplay !== "-" ? (
+                  <OrderTimingBadge label={footerDeadlineLabel} time={footerDeadlineTime} title={`${footerDeadlineLabel} ${deadlineDisplay}`} />
+                ) : null}
+              </div>
             ) : null}
             {cancelled ? (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400 sm:text-xs">
@@ -5348,9 +5366,6 @@ export const OrderCard = memo(function OrderCard({
               </span>
             ) : null}
             <AutoCompleteStatusBadge order={order} pickup={pickup} />
-            {deadlineDisplay !== "-" ? (
-              <OrderTimingBadge label={footerDeadlineLabel} time={footerDeadlineTime} title={`${footerDeadlineLabel} ${deadlineDisplay}`} />
-            ) : null}
             {showPlatformActions && !displayAsOfflineOrder && !deleted && !completed && !readOnly && !order.isSubscribe && !isLockedSubscribe ? (
               <ActionButton
                 label={selfDeliveryLabel}

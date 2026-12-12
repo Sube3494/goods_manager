@@ -51,7 +51,7 @@ import {
   formatCompactDateTime,
   removeYear,
   OrderTimingBadge,
-  getOrderTypeLabel,
+  ScheduledOrderBadge,
   getPlatformBadgeMeta,
   getProductCostStatusText,
   getStatusTone,
@@ -219,7 +219,6 @@ function CompactTodayOrderCard({
   const customerPhoneTail = extractCustomerPhoneTail(order);
   const customerType = order.customerType || (getCustomerMemoryPlatform(order.platform) ? "new" : null);
   const usefulCustomerRemark = cleanCustomerRemark(order.customerRemark);
-  const orderTypeLabel = getOrderTypeLabel(order);
   const showBrushMarker = isTodayBrushOrder(order);
   const hasPureProfit = typeof order.pureProfit === "number" && Number.isFinite(order.pureProfit);
   const canShowPureProfit = hasPureProfit && (
@@ -266,7 +265,7 @@ function CompactTodayOrderCard({
               <span title={shopName} className="inline-flex h-5 min-w-0 max-w-24 items-center rounded-full border border-black/8 bg-black/3 px-1.5 text-[10px] font-semibold text-muted-foreground dark:border-white/10 dark:bg-white/5">
                 <span className="truncate">{shopName}</span>
               </span>
-              {orderTypeLabel ? <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-teal-500/20 bg-teal-500/10 px-1.5 text-[10px] font-semibold leading-none text-teal-700 dark:text-teal-300">{orderTypeLabel}</span> : null}
+              {order.isSubscribe ? <ScheduledOrderBadge compact /> : null}
               {showBrushMarker ? <BrushOrderBadge compact /> : null}
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
@@ -405,7 +404,7 @@ function CompactTodayOrderCard({
           </div>
         </div>
 
-        <div className="mt-auto flex min-w-0 flex-wrap items-center justify-between gap-1.5 pt-2.5">
+        <div className="mt-auto flex min-w-0 flex-wrap items-center gap-1 pt-2.5">
             {deliveryCompletion?.label ? (
               <OrderTimingBadge
                 label={deliveryCompletion.label}
@@ -415,7 +414,7 @@ function CompactTodayOrderCard({
                 actualDeliveryTime={deliveryCompletion.duration ? completionTime : undefined}
               />
             ) : null}
-            <div className="ml-auto min-w-0">
+            <div className={deliveryCompletion?.label ? "min-w-0" : "ml-auto min-w-0"}>
               {deadlineDisplay !== "-" ? (
                 <OrderTimingBadge label={pickup ? "取货时间" : order.isSubscribe ? "预约时间" : "最晚送达"} time={formatCompactDateTime(deadlineDisplay, true)} title={deadlineDisplay} />
               ) : <OrderTimingBadge label="时效待同步" />}
