@@ -24,6 +24,7 @@ export type MatchedCatalogProduct = {
   orderOnlyReplacement?: boolean;
   matchMethod?: "manual" | "id" | "sku" | "outbound";
   isCompositeMatch?: boolean;
+  compositeAccessoriesOverride?: boolean;
   compositeItems?: MatchedOrderComponent[];
   quantity?: number;
   isBundle?: boolean;
@@ -79,6 +80,7 @@ export function readManualMatchedProduct(rawPayload: unknown): MatchedCatalogPro
         ? record.matchMethod
         : "manual",
     isCompositeMatch: record.isCompositeMatch === true,
+    compositeAccessoriesOverride: record.compositeAccessoriesOverride === true,
     compositeItems: Array.isArray(record.compositeItems) ? record.compositeItems : undefined,
     quantity: Number(record.quantity || 0) > 0 ? Math.max(1, Number(record.quantity || 1) || 1) : undefined,
     isBundle: typeof record.isBundle === "boolean" ? record.isBundle : (Array.isArray(record.bundleItems) ? record.bundleItems.length > 0 : undefined),

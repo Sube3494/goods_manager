@@ -207,6 +207,7 @@ type AutoPickManualMatchedProductMeta = {
   orderOnlyReplacement?: boolean;
   matchMethod?: "manual" | "id" | "sku" | "outbound";
   isCompositeMatch?: boolean;
+  compositeAccessoriesOverride?: boolean;
   compositeItems?: any[];
   isBundle?: boolean;
   bundleItems?: any[];
@@ -5157,6 +5158,7 @@ function readManualMatchedProductFromOrderItemRawPayload(rawPayload: unknown) {
           ? "manual"
           : undefined,
     isCompositeMatch: manual.isCompositeMatch === true,
+    compositeAccessoriesOverride: manual.compositeAccessoriesOverride === true,
     compositeItems: Array.isArray(manual.compositeItems) ? manual.compositeItems : undefined,
     quantity: Number((manual as any).quantity || 0) > 0 ? Math.max(1, Number((manual as any).quantity || 1) || 1) : undefined,
     isBundle: typeof manual.isBundle === "boolean" ? manual.isBundle : undefined,
@@ -7044,7 +7046,7 @@ async function resolveOutboundItemsForAutoPickOrder(
     shopId?: string | null;
     isBundle?: boolean;
     bundleItems?: any;
-  } | null, quantity: number, itemPriceShare: number, hasExplicitBundleConfig = false) => {
+  } | null, quantity: number, itemPriceShare: number, hasExplicitBundleConfig = false, isCatalogAccessory = false) => {
     if (!target) return;
     let isBundle = Boolean(target.isBundle);
     let bundleItems = Array.isArray(target.bundleItems) ? target.bundleItems : null;
@@ -7135,6 +7137,7 @@ async function resolveOutboundItemsForAutoPickOrder(
         shopProductId: target.id || null,
         quantity: Math.max(1, Math.trunc(Number(quantity) || 1)),
         price: itemPriceShare,
+        ...(isCatalogAccessory ? { salesQuantity: 0 } : {}),
       });
     }
   };
@@ -7161,7 +7164,8 @@ async function resolveOutboundItemsForAutoPickOrder(
       const storedBundleItems = Array.isArray(manualMatchedProduct.bundleItems)
         ? normalizeOrderBundleItems(manualMatchedProduct.bundleItems, item.quantity)
         : [];
-      const isLegacyCompositeBundle = compositeIds.length > 1
+      const isLegacyCompositeBundle = !manualMatchedProduct.compositeAccessoriesOverride
+        && compositeIds.length > 1
         && storedBundleItems.length === compositeIds.length
         && storedBundleItems.every((bundleItem: any) => {
           const bundleId = String(bundleItem?.shopProductId || bundleItem?.id || "").trim();
@@ -7177,7 +7181,7 @@ async function resolveOutboundItemsForAutoPickOrder(
         const entryPrice = FinanceMath.divide(priceShare, Math.max(1, outboundEntries.length));
         const orderItemQuantity = Math.max(1, Number(item.quantity || 1) || 1);
 
-        const pushCompositeOrAccessory = (entry: any, quantity: number, orderOnlyReplacement = false) => {
+        const pushCompositeOrAccessory = (entry: any, quantity: number, orderOnlyReplacement = false, suppressCatalogBundle = false) => {
           const entryShopProductId = String(entry?.shopProductId || entry?.id || "").trim();
           const candidates = shopProducts.filter((product) =>
             (!internalShop?.id && !mappedShopNameText)
@@ -7196,19 +7200,28 @@ async function resolveOutboundItemsForAutoPickOrder(
           if (!matchedEntry) {
             throw new Error(`商品【${entry?.name || entry?.sku || entryShopProductId || "未命名商品"}】无法唯一关联当前店铺商品，请重新匹配`);
           }
-          expandAndPushOutboundItem(matchedEntry, quantity, entryPrice);
+          const isCatalogAccessory = entry.catalogAccessory === true;
+          const target = suppressCatalogBundle || isCatalogAccessory
+            ? { ...matchedEntry, isBundle: false, bundleItems: [] }
+            : matchedEntry;
+          expandAndPushOutboundItem(target, quantity, entryPrice, suppressCatalogBundle || isCatalogAccessory, isCatalogAccessory);
         };
 
         // 组合匹配选择的是最终实际数量，不再乘订单项数量。
         for (const entry of compositeItems) {
           if (Number(entry?.quantity) === 0) continue;
-          pushCompositeOrAccessory(entry, Math.max(1, Number(entry?.quantity || 1) || 1), manualMatchedProduct.orderOnlyReplacement);
+          pushCompositeOrAccessory(
+            entry,
+            Math.max(1, Number(entry?.quantity || 1) || 1),
+            manualMatchedProduct.orderOnlyReplacement,
+            manualMatchedProduct.compositeAccessoriesOverride,
+          );
         }
         // 配件数量仍是每份商品的配置，保持按订单项数量展开。
         for (const entry of accessoryItems) {
           pushCompositeOrAccessory(
             entry,
-            Math.max(1, Number(entry?.quantity || 1) || 1) * orderItemQuantity,
+            getOrderBundleItemQuantity(entry, orderItemQuantity),
           );
         }
         continue;

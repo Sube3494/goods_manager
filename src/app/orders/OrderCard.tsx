@@ -3109,6 +3109,7 @@ export function ProductStripItem({
   display,
   platformProduct,
   matchedDetails,
+  compositeCost,
   onEditMatch,
   onReplaceForOrder,
   originalOrderedName,
@@ -3137,6 +3138,7 @@ export function ProductStripItem({
   display: { name: string; sku: string; image: string | null; quantity: number; costPrice?: number | null; estimatedPurchaseCost?: { unitCost: number; feeLabel: string }; costSource?: "outbound" | "current"; stock?: number | null; stockShopName?: string | null; sourceId?: string; optionalMatch?: boolean };
   platformProduct?: ReturnType<typeof getPlatformOrderItemDisplay>;
   matchedDetails?: MatchedProductDetail[];
+  compositeCost?: { amount: number; source: "outbound" | "current" } | null;
   onEditMatch?: () => void;
   onReplaceForOrder?: () => void;
   originalOrderedName?: string;
@@ -3198,19 +3200,20 @@ export function ProductStripItem({
 
   const isPlatformPureId = Boolean(row.sku && /^\d{7,}$/.test(String(row.sku).trim()));
   const shouldShowItemSku = Boolean(row.sku && row.sku !== "-" && !isPlatformPureId);
-  const isOutboundCost = display.costSource === "outbound";
-  const estimatedCost = isOutboundCost ? undefined : display.estimatedPurchaseCost;
-  const unitCost = estimatedCost?.unitCost ?? display.costPrice;
-  const batchCost = canViewProductCosts && (isOutboundCost || display.costSource === "current")
+  const costSource = compositeCost === undefined ? display.costSource : compositeCost?.source;
+  const isOutboundCost = costSource === "outbound";
+  const estimatedCost = !isOutboundCost && compositeCost === undefined ? display.estimatedPurchaseCost : undefined;
+  const unitCost = compositeCost === undefined ? estimatedCost?.unitCost ?? display.costPrice : compositeCost?.amount;
+  const batchCost = canViewProductCosts && (isOutboundCost || costSource === "current")
     && typeof unitCost === "number" && Number.isFinite(unitCost) && unitCost >= 0
     ? unitCost.toFixed(2)
     : null;
   const baseUnitCost = display.costPrice;
-  const showBaseUnitCost = !isOutboundCost && typeof baseUnitCost === "number" && Number.isFinite(baseUnitCost);
+  const showBaseUnitCost = compositeCost === undefined && !isOutboundCost && typeof baseUnitCost === "number" && Number.isFinite(baseUnitCost);
   const allocatedFee = batchCost !== null && estimatedCost && showBaseUnitCost
     ? Math.round(Number(batchCost) * 100) - Math.round(baseUnitCost * 100)
     : 0;
-  const batchCostTitle = isOutboundCost ? "本单出库成本" : "待出库批次成本";
+  const batchCostTitle = compositeCost ? "匹配商品合计成本" : isOutboundCost ? "本单出库成本" : "待出库批次成本";
   const itemBadgeClassName = "inline-flex h-4 items-center rounded-full px-1.5 font-semibold leading-none max-sm:text-[10px] sm:h-6 sm:px-2";
   const batchCostBadgeClassName = cn(itemBadgeClassName, "shrink-0 whitespace-nowrap bg-emerald-500/10 tabular-nums text-emerald-700 focus-visible:outline-2 focus-visible:outline-current dark:text-emerald-400");
   const batchCostDetails = batchCost !== null ? (
@@ -3228,7 +3231,7 @@ export function ProductStripItem({
         </div>
       ) : null}
       <div className={cn("flex items-baseline justify-between gap-2", showBaseUnitCost && "border-t border-foreground/10 pt-2")}>
-        <dt className="font-medium text-foreground">{isOutboundCost ? "实际单件成本" : "预计单件成本"}</dt>
+        <dt className="font-medium text-foreground">{compositeCost ? (isOutboundCost ? "实际出库成本" : "预计出库成本") : isOutboundCost ? "实际单件成本" : "预计单件成本"}</dt>
         <dd className="shrink-0 font-semibold text-emerald-700 dark:text-emerald-400">¥{batchCost}</dd>
       </div>
     </dl>
@@ -3720,6 +3723,16 @@ export function OrderItemBundleGroup({
       ? explicitlyTypedAccessoryDisplays
       : displays.slice(compositeDisplays.length);
     const shownDisplays = platformProduct ? compositeDisplays.slice(0, 1) : compositeDisplays;
+    const groupCostSource = compositeDisplays[0]?.costSource;
+    const costs = compositeDisplays.map((entry) => {
+      const cost = entry.costSource === "current" ? entry.estimatedPurchaseCost?.unitCost ?? entry.costPrice : entry.costPrice;
+      return entry.costSource === groupCostSource && typeof cost === "number" && Number.isFinite(cost) && cost >= 0
+        ? Math.round(cost * 100) * entry.quantity
+        : null;
+    });
+    const groupCost = groupCostSource && costs.every((cost) => cost !== null)
+      ? { amount: costs.reduce<number>((sum, cost) => sum + (cost ?? 0), 0) / 100, source: groupCostSource }
+      : null;
     const compositeDetails = platformProduct ? compositeDisplays.map((display) => ({
       name: display.name,
       sku: display.shopProductSku || "",
@@ -3741,6 +3754,7 @@ export function OrderItemBundleGroup({
             onPurchase={platformProduct ? undefined : purchaseAction(display)}
             platformProduct={platformProduct}
             matchedDetails={compositeDetails}
+            compositeCost={platformProduct ? groupCost : undefined}
             bundleComponentCount={compositeIndex === 0 ? accessoryDisplays.length : undefined}
             isBundleExpanded={isExpanded}
             onToggleBundleExpand={compositeIndex === 0 ? () => setIsExpanded((expanded) => !expanded) : undefined}

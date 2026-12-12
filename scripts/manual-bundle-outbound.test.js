@@ -393,3 +393,57 @@ test("当前店铺有多个同来源副本时，要求重新选择具体商品",
   expect(deducted).toBeNull();
   expect(created).toBeNull();
 });
+
+test("组合匹配编辑后沿用各商品带入的配件数量，移除项不再扣减", async () => {
+  order.status = "待配送";
+  products.push({
+    id: "second", shopId: "shop-1", productName: "第二款", sku: "second", stock: 20,
+    shop: { id: "shop-1", name: "测试店" },
+  });
+  expect((await replaceItems([{ id: "main", quantity: 2 }, { id: "second", quantity: 1 }])).status).toBe(200);
+  const inheritedItems = [accessory("kept"), accessory("removed")].map((item) => ({
+    ...item, quantity: 4, quantityMode: "total", catalogAccessory: true,
+  }));
+  expect((await remove(inheritedItems)).status).toBe(200);
+  const match = order.items[0].rawPayload.manualMatchedProduct;
+  expect(match.compositeAccessoriesOverride).toBe(true);
+  expect(match.bundleItems.map(({ shopProductId, quantity, quantityMode }) => ({ shopProductId, quantity, quantityMode }))).toEqual([
+    { shopProductId: "kept", quantity: 4, quantityMode: "total" },
+  ]);
+  expect(await createOutboundFromAutoPickOrder("user-1", "order-1")).toMatchObject({ ok: true });
+  expect(deducted.map(({ shopProductId, quantity }) => ({ shopProductId, quantity }))).toEqual([
+    { shopProductId: "main", quantity: 2 },
+    { shopProductId: "second", quantity: 1 },
+    { shopProductId: "kept", quantity: 4 },
+  ]);
+  expect(created.items.create.find((item) => item.shopProductId === "kept").costSnapshot.salesQuantity).toBe(0);
+});
+
+test("两款商品各自带配件时，添加新配件会保留原有配件且不重复扣减", async () => {
+  order.status = "待配送";
+  const shop = { id: "shop-1", name: "测试店" };
+  products.push(
+    { id: "second", shopId: shop.id, productName: "第二款", sku: "second", stock: 20, shop, isBundle: true, bundleItems: [accessory("second-addon")] },
+    { id: "second-addon", shopId: shop.id, productName: "第二款配件", sku: "second-addon", stock: 20, shop },
+    { id: "gift", shopId: shop.id, productName: "额外配件", sku: "gift", stock: 20, shop },
+  );
+  products[0].bundleItems = [accessory("kept")];
+  expect((await replaceItems([{ id: "main", quantity: 2 }, { id: "second", quantity: 1 }])).status).toBe(200);
+  const inheritedItems = [
+    { ...accessory("kept"), quantity: 4, quantityMode: "total", catalogAccessory: true },
+    { ...accessory("second-addon"), quantityMode: "total", catalogAccessory: true },
+  ];
+  const response = await PATCH(new Request("http://localhost/api/orders/order-1/items/item-1/match", {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ isAddingComponent: true, productId: "gift", quantity: 1, currentBundleItems: inheritedItems }),
+  }), { params: Promise.resolve({ id: "order-1", itemId: "item-1" }) });
+  expect(response.status).toBe(200);
+  expect(await createOutboundFromAutoPickOrder("user-1", "order-1")).toMatchObject({ ok: true });
+  expect(deducted.map(({ shopProductId, quantity }) => ({ shopProductId, quantity }))).toEqual([
+    { shopProductId: "main", quantity: 2 },
+    { shopProductId: "second", quantity: 1 },
+    { shopProductId: "kept", quantity: 4 },
+    { shopProductId: "second-addon", quantity: 2 },
+    { shopProductId: "gift", quantity: 1 },
+  ]);
+});

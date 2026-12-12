@@ -2664,6 +2664,7 @@ export async function GET(request: NextRequest) {
             : [];
           const compositeIdSet = new Set(compositeMatchIds);
           const isLegacyCompositeBundle = isCompositeMatch
+            && !manualMatchedProduct?.compositeAccessoriesOverride
             && compositeMatchIds.length > 1
             && storedManualBundleItems.length === compositeMatchIds.length
             && storedManualBundleItems.every((bundleItem: any) => {
@@ -2680,12 +2681,33 @@ export async function GET(request: NextRequest) {
                 || (manualMatchedProduct as any).isBundle === false
               ))
           );
-          const rawBundleItems = hasExplicitManualBundleConfig
+          const inheritedAccessories = isCompositeMatch && !manualMatchedProduct?.compositeAccessoriesOverride
+            ? rawCompositeItems.flatMap((entry) => {
+                const id = String(entry.shopProductId || entry.id || "").trim();
+                const component = mappedShopProducts.find((product) => product.id === id);
+                const accessories = component?.bundleItems;
+                if (!Array.isArray(accessories)) return [];
+                return accessories.flatMap((accessory) => {
+                  if (!accessory || typeof accessory !== "object" || Array.isArray(accessory)) return [];
+                  return [{
+                    ...accessory,
+                    quantity: getOrderBundleItemQuantity(accessory, Number(entry.quantity) || 1),
+                    quantityMode: "total",
+                    catalogAccessory: true,
+                  }];
+                });
+              })
+            : [];
+          const rawBundleItems = isCompositeMatch
+            ? [...inheritedAccessories, ...(isLegacyCompositeBundle ? [] : storedManualBundleItems)]
+            : hasExplicitManualBundleConfig
             ? (isLegacyCompositeBundle ? [] : storedManualBundleItems)
             : (manualMatchedProduct?.bundleItems
                 || (activeMatched as any)?.bundleItems
                 || (targetShopProduct as any)?.bundleItems);
-          const isBundleProduct = hasExplicitManualBundleConfig
+          const isBundleProduct = isCompositeMatch
+            ? Array.isArray(rawBundleItems) && rawBundleItems.length > 0
+            : hasExplicitManualBundleConfig
             ? Boolean((manualMatchedProduct as any)?.isBundle || (Array.isArray(rawBundleItems) && rawBundleItems.length > 0))
             : Boolean(
                 (activeMatched as any)?.isBundle
@@ -2701,7 +2723,7 @@ export async function GET(request: NextRequest) {
           }
           if (matchedProduct && isCompositeMatch) {
             (matchedProduct as MatchedCatalogProduct).isCompositeMatch = true;
-            if (isLegacyCompositeBundle) {
+            if (!bundleItems) {
               (matchedProduct as MatchedCatalogProduct).isBundle = false;
               (matchedProduct as MatchedCatalogProduct).bundleItems = [];
             }
@@ -2733,9 +2755,9 @@ export async function GET(request: NextRequest) {
                   foundBShopProduct?.productId,
                 );
                 return {
-                  name: bItem.name || "未命名配件",
-                  productId: foundBShopProduct?.productId,
-                  shopProductId: foundBShopProduct?.shopProductId,
+                  name: bItem.name || foundBShopProduct?.name || "未命名配件",
+                  productId: foundBShopProduct?.productId || bItem.productId,
+                  shopProductId: foundBShopProduct?.shopProductId || bItem.shopProductId,
                   shopName: foundBShopProduct?.shopName,
                   sku: (
                     isJDPlatform(order.platform)

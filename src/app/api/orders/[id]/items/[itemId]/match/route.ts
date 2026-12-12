@@ -455,6 +455,7 @@ export async function PATCH(
           shopProductId: c.shopProductId || c.id,
           quantity: c.quantity || 1,
           quantityMode: c.quantityMode,
+          ...(c.catalogAccessory === true ? { catalogAccessory: true } : {}),
         }));
       }
 
@@ -467,7 +468,8 @@ export async function PATCH(
           .filter(Boolean);
         const currentCompositeIdSet = new Set(currentCompositeIds);
         const currentStoredBundleItems = Array.isArray(currentManual.bundleItems) ? currentManual.bundleItems : [];
-        const isLegacyCompositeBundle = currentCompositeIds.length > 1
+        const isLegacyCompositeBundle = currentManual.compositeAccessoriesOverride !== true
+          && currentCompositeIds.length > 1
           && currentStoredBundleItems.length === currentCompositeIds.length
           && currentStoredBundleItems.every((bundleItem: any) => {
             const bundleId = String(bundleItem?.shopProductId || bundleItem?.id || "").trim();
@@ -486,6 +488,9 @@ export async function PATCH(
           ...(currentManual.orderOnlyReplacement === true ? { orderOnlyReplacement: true } : {}),
           matchMethod: currentManual.matchMethod || (currentManual.isManual === false ? "id" : "manual"),
           isCompositeMatch: currentManual.isCompositeMatch === true || currentCompositeIds.length > 1,
+          compositeAccessoriesOverride: currentManual.compositeAccessoriesOverride === true
+            || ((currentManual.isCompositeMatch === true || currentCompositeIds.length > 1)
+              && Array.isArray(body?.currentBundleItems) && body.currentBundleItems.length > 0),
           compositeItems: Array.isArray(currentManual.compositeItems)
             ? currentManual.compositeItems
             : (isLegacyCompositeBundle ? currentStoredBundleItems : undefined),
