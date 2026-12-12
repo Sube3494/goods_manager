@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Area,
   AreaChart,
@@ -178,7 +179,7 @@ function TopCapBarShape({
   capColor: string;
   peakCapColor: string;
 }) {
-  if (value <= 0 || width <= 0 || height <= 0) return null;
+  if (width <= 0 || height <= 0) return null;
 
   const isPeak = peakCount > 0 && value === peakCount;
   const ratio = peakCount > 0 ? Math.min(1, value / peakCount) : 0;
@@ -440,6 +441,7 @@ export function OrderTimeAnalysis({
 }) {
   const [scope, setScope] = useState<OrderTimeScope>("real");
   const [chartMode, setChartMode] = useState<"bar" | "area">("bar");
+  const animateChart = useReducedMotion() === false;
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [onlyActiveHours, setOnlyActiveHours] = useState(false);
   const [isRuleOpen, setIsRuleOpen] = useState(false);
@@ -886,233 +888,250 @@ export function OrderTimeAnalysis({
           </div>
 
           {hasOrders ? (
-            <div className="h-56 w-full min-w-0 sm:h-68 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:transition-none! [&_*:focus]:outline-none">
-              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                {chartMode === "bar" ? (
-                  <BarChart
-                    data={buckets}
-                    accessibilityLayer={false}
-                    margin={{ top: 24, right: 8, left: -10, bottom: 2 }}
-                    barCategoryGap="24%"
-                  >
-                    <defs>
-                      <linearGradient id={`${uid}-bar-mist-${scope}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={meta.capColor} stopOpacity={0.34} />
-                        <stop offset="52%" stopColor={meta.accent} stopOpacity={0.14} />
-                        <stop offset="100%" stopColor={meta.accent} stopOpacity={0.02} />
-                      </linearGradient>
-                      <linearGradient id={`${uid}-peak-mist-${scope}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={meta.peakCap} stopOpacity={0.38} />
-                        <stop offset="52%" stopColor={meta.peakFill} stopOpacity={0.16} />
-                        <stop offset="100%" stopColor={meta.peakFill} stopOpacity={0.025} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid
-                      vertical={false}
-                      strokeDasharray="2 5"
-                      stroke="rgba(148,163,184,0.14)"
-                    />
-                    <XAxis
-                      dataKey="hour"
-                      ticks={CHART_TICKS}
-                      tickFormatter={(hour: number) => `${String(hour).padStart(2, "0")}时`}
-                      tickLine={false}
-                      axisLine={{ stroke: "rgba(148,163,184,0.18)", strokeWidth: 1 }}
-                      tick={{
-                        fill: "var(--muted-foreground)",
-                        fillOpacity: 0.7,
-                        fontSize: 10.5,
-                        fontFamily: "var(--font-mono)",
-                      }}
-                      minTickGap={10}
-                      tickMargin={10}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      tickLine={false}
-                      axisLine={false}
-                      width={36}
-                      tickMargin={4}
-                      tick={{
-                        fill: "var(--muted-foreground)",
-                        fillOpacity: 0.7,
-                        fontSize: 10.5,
-                        fontFamily: "var(--font-mono)",
-                      }}
-                    />
-                    {hourlyAvg > 0 ? (
-                      <ReferenceLine
-                        y={hourlyAvg}
-                        stroke={meta.avgStroke}
-                        strokeDasharray="3 4"
-                        strokeWidth={1}
-                      />
-                    ) : null}
-                    <Tooltip
-                      cursor={{ fill: "rgba(148,163,184,0.05)", radius: 4 }}
-                      isAnimationActive={false}
-                      animationDuration={0}
-                      wrapperStyle={{ zIndex: 1000, outline: "none", pointerEvents: "none", transition: "none" }}
-                      content={
-                        <HourTooltip
-                          total={total}
-                          days={days}
-                          scope={scope}
-                          peakCount={summary.peakCount}
-                          hourlyAvg={hourlyAvg}
+            <div className="relative h-56 w-full min-w-0 sm:h-68 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:transition-none! [&_*:focus]:outline-none">
+              <AnimatePresence initial={false}>
+                <motion.div
+                  key={chartMode}
+                  className="absolute inset-0 min-w-0"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, pointerEvents: "none" }}
+                  transition={{ duration: animateChart ? 0.22 : 0 }}
+                >
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                    {chartMode === "bar" ? (
+                      <BarChart
+                        data={buckets}
+                        accessibilityLayer={false}
+                        margin={{ top: 24, right: 8, left: -10, bottom: 2 }}
+                        barCategoryGap="24%"
+                      >
+                        <defs>
+                          <linearGradient id={`${uid}-bar-mist-${scope}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={meta.capColor} stopOpacity={0.34} />
+                            <stop offset="52%" stopColor={meta.accent} stopOpacity={0.14} />
+                            <stop offset="100%" stopColor={meta.accent} stopOpacity={0.02} />
+                          </linearGradient>
+                          <linearGradient id={`${uid}-peak-mist-${scope}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={meta.peakCap} stopOpacity={0.38} />
+                            <stop offset="52%" stopColor={meta.peakFill} stopOpacity={0.16} />
+                            <stop offset="100%" stopColor={meta.peakFill} stopOpacity={0.025} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid
+                          vertical={false}
+                          strokeDasharray="2 5"
+                          stroke="rgba(148,163,184,0.14)"
                         />
-                      }
-                    />
-                    <Bar
-                      dataKey={scope}
-                      name={meta.label}
-                      maxBarSize={28}
-                      isAnimationActive={false}
-                      shape={(barProps) => {
-                        const bucket = barProps.payload as OrderTimeBucket | undefined;
-                        return (
-                          <TopCapBarShape
-                            x={typeof barProps.x === "number" ? barProps.x : Number(barProps.x ?? 0)}
-                            y={typeof barProps.y === "number" ? barProps.y : Number(barProps.y ?? 0)}
-                            width={typeof barProps.width === "number" ? barProps.width : Number(barProps.width ?? 0)}
-                            height={typeof barProps.height === "number" ? barProps.height : Number(barProps.height ?? 0)}
-                            value={bucket ? bucket[scope] : 0}
-                            peakCount={summary.peakCount}
-                            mistFillUrl={`url(#${uid}-bar-mist-${scope})`}
-                            peakMistFillUrl={`url(#${uid}-peak-mist-${scope})`}
-                            capColor={meta.capColor}
-                            peakCapColor={meta.peakCap}
+                        <XAxis
+                          dataKey="hour"
+                          ticks={CHART_TICKS}
+                          tickFormatter={(hour: number) => `${String(hour).padStart(2, "0")}时`}
+                          tickLine={false}
+                          axisLine={{ stroke: "rgba(148,163,184,0.18)", strokeWidth: 1 }}
+                          tick={{
+                            fill: "var(--muted-foreground)",
+                            fillOpacity: 0.7,
+                            fontSize: 10.5,
+                            fontFamily: "var(--font-mono)",
+                          }}
+                          minTickGap={10}
+                          tickMargin={10}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          tickLine={false}
+                          axisLine={false}
+                          width={36}
+                          tickMargin={4}
+                          tick={{
+                            fill: "var(--muted-foreground)",
+                            fillOpacity: 0.7,
+                            fontSize: 10.5,
+                            fontFamily: "var(--font-mono)",
+                          }}
+                        />
+                        {hourlyAvg > 0 ? (
+                          <ReferenceLine
+                            y={hourlyAvg}
+                            stroke={meta.avgStroke}
+                            strokeDasharray="3 4"
+                            strokeWidth={1}
                           />
-                        );
-                      }}
-                    >
-                      <LabelList
-                        dataKey={scope}
-                        content={(labelProps) => (
-                          <PeakBarLabel
-                            x={labelProps.x}
-                            y={labelProps.y}
-                            width={labelProps.width}
-                            value={typeof labelProps.value === "number" || typeof labelProps.value === "string" ? labelProps.value : undefined}
-                            peakCount={summary.peakCount}
-                            className={meta.peakLabelClass}
+                        ) : null}
+                        <Tooltip
+                          cursor={{ fill: "rgba(148,163,184,0.05)", radius: 4 }}
+                          isAnimationActive={false}
+                          animationDuration={0}
+                          wrapperStyle={{ zIndex: 1000, outline: "none", pointerEvents: "none", transition: "none" }}
+                          content={
+                            <HourTooltip
+                              total={total}
+                              days={days}
+                              scope={scope}
+                              peakCount={summary.peakCount}
+                              hourlyAvg={hourlyAvg}
+                            />
+                          }
+                        />
+                        <Bar
+                          dataKey={scope}
+                          name={meta.label}
+                          maxBarSize={28}
+                          isAnimationActive={animateChart}
+                          animationBegin={0}
+                          animationDuration={420}
+                          animationEasing="ease-out"
+                          shape={(barProps) => {
+                            const bucket = barProps.payload as OrderTimeBucket | undefined;
+                            return (
+                              <TopCapBarShape
+                                x={typeof barProps.x === "number" ? barProps.x : Number(barProps.x ?? 0)}
+                                y={typeof barProps.y === "number" ? barProps.y : Number(barProps.y ?? 0)}
+                                width={typeof barProps.width === "number" ? barProps.width : Number(barProps.width ?? 0)}
+                                height={typeof barProps.height === "number" ? barProps.height : Number(barProps.height ?? 0)}
+                                value={bucket ? bucket[scope] : 0}
+                                peakCount={summary.peakCount}
+                                mistFillUrl={`url(#${uid}-bar-mist-${scope})`}
+                                peakMistFillUrl={`url(#${uid}-peak-mist-${scope})`}
+                                capColor={meta.capColor}
+                                peakCapColor={meta.peakCap}
+                              />
+                            );
+                          }}
+                        >
+                          <LabelList
+                            dataKey={scope}
+                            content={(labelProps) => (
+                              <PeakBarLabel
+                                x={labelProps.x}
+                                y={labelProps.y}
+                                width={labelProps.width}
+                                value={typeof labelProps.value === "number" || typeof labelProps.value === "string" ? labelProps.value : undefined}
+                                peakCount={summary.peakCount}
+                                className={meta.peakLabelClass}
+                              />
+                            )}
                           />
-                        )}
-                      />
-                    </Bar>
-                  </BarChart>
-                ) : (
-                  <AreaChart
-                    data={buckets}
-                    accessibilityLayer={false}
-                    margin={{ top: 26, right: 12, left: -10, bottom: 2 }}
-                  >
-                    <defs>
-                      <linearGradient id={`${uid}-area-stroke-${scope}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={meta.strokePeak} stopOpacity={1} />
-                        <stop offset="45%" stopColor={meta.capColor} stopOpacity={1} />
-                        <stop offset="100%" stopColor={meta.accent} stopOpacity={0.92} />
-                      </linearGradient>
-                      <linearGradient id={`${uid}-area-fill-${scope}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={meta.capColor} stopOpacity={0.3} />
-                        <stop offset="50%" stopColor={meta.accent} stopOpacity={0.12} />
-                        <stop offset="85%" stopColor={meta.accent} stopOpacity={0.03} />
-                        <stop offset="100%" stopColor={meta.accent} stopOpacity={0} />
-                      </linearGradient>
-                      <filter id={`${uid}-area-glow-${scope}`} x="-8%" y="-60%" width="116%" height="220%">
-                        <feDropShadow
-                          dx="0"
-                          dy="4"
-                          stdDeviation="3"
-                          floodColor={meta.accent}
-                          floodOpacity="0.24"
+                        </Bar>
+                      </BarChart>
+                    ) : (
+                      <AreaChart
+                        data={buckets}
+                        accessibilityLayer={false}
+                        margin={{ top: 26, right: 12, left: -10, bottom: 2 }}
+                      >
+                        <defs>
+                          <linearGradient id={`${uid}-area-stroke-${scope}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={meta.strokePeak} stopOpacity={1} />
+                            <stop offset="45%" stopColor={meta.capColor} stopOpacity={1} />
+                            <stop offset="100%" stopColor={meta.accent} stopOpacity={0.92} />
+                          </linearGradient>
+                          <linearGradient id={`${uid}-area-fill-${scope}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={meta.capColor} stopOpacity={0.3} />
+                            <stop offset="50%" stopColor={meta.accent} stopOpacity={0.12} />
+                            <stop offset="85%" stopColor={meta.accent} stopOpacity={0.03} />
+                            <stop offset="100%" stopColor={meta.accent} stopOpacity={0} />
+                          </linearGradient>
+                          <filter id={`${uid}-area-glow-${scope}`} x="-8%" y="-60%" width="116%" height="220%">
+                            <feDropShadow
+                              dx="0"
+                              dy="4"
+                              stdDeviation="3"
+                              floodColor={meta.accent}
+                              floodOpacity="0.24"
+                            />
+                          </filter>
+                        </defs>
+                        <CartesianGrid
+                          vertical={false}
+                          strokeDasharray="2 5"
+                          stroke="rgba(148,163,184,0.14)"
                         />
-                      </filter>
-                    </defs>
-                    <CartesianGrid
-                      vertical={false}
-                      strokeDasharray="2 5"
-                      stroke="rgba(148,163,184,0.14)"
-                    />
-                    <XAxis
-                      dataKey="hour"
-                      ticks={CHART_TICKS}
-                      tickFormatter={(hour: number) => `${String(hour).padStart(2, "0")}时`}
-                      tickLine={false}
-                      axisLine={{ stroke: "rgba(148,163,184,0.18)", strokeWidth: 1 }}
-                      tick={{
-                        fill: "var(--muted-foreground)",
-                        fillOpacity: 0.7,
-                        fontSize: 10.5,
-                        fontFamily: "var(--font-mono)",
-                      }}
-                      minTickGap={10}
-                      tickMargin={10}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      tickLine={false}
-                      axisLine={false}
-                      width={36}
-                      tickMargin={4}
-                      tick={{
-                        fill: "var(--muted-foreground)",
-                        fillOpacity: 0.7,
-                        fontSize: 10.5,
-                        fontFamily: "var(--font-mono)",
-                      }}
-                    />
-                    {hourlyAvg > 0 ? (
-                      <ReferenceLine
-                        y={hourlyAvg}
-                        stroke={meta.avgStroke}
-                        strokeDasharray="3 4"
-                        strokeWidth={1}
-                      />
-                    ) : null}
-                    <Tooltip
-                      cursor={{ stroke: "rgba(148,163,184,0.36)", strokeWidth: 1, strokeDasharray: "3 4" }}
-                      isAnimationActive={false}
-                      animationDuration={0}
-                      wrapperStyle={{ zIndex: 1000, outline: "none", pointerEvents: "none", transition: "none" }}
-                      content={
-                        <HourTooltip
-                          total={total}
-                          days={days}
-                          scope={scope}
-                          peakCount={summary.peakCount}
-                          hourlyAvg={hourlyAvg}
+                        <XAxis
+                          dataKey="hour"
+                          ticks={CHART_TICKS}
+                          tickFormatter={(hour: number) => `${String(hour).padStart(2, "0")}时`}
+                          tickLine={false}
+                          axisLine={{ stroke: "rgba(148,163,184,0.18)", strokeWidth: 1 }}
+                          tick={{
+                            fill: "var(--muted-foreground)",
+                            fillOpacity: 0.7,
+                            fontSize: 10.5,
+                            fontFamily: "var(--font-mono)",
+                          }}
+                          minTickGap={10}
+                          tickMargin={10}
                         />
-                      }
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey={scope}
-                      name={meta.label}
-                      isAnimationActive={false}
-                      stroke={`url(#${uid}-area-stroke-${scope})`}
-                      fill={`url(#${uid}-area-fill-${scope})`}
-                      strokeWidth={2.25}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      filter={`url(#${uid}-area-glow-${scope})`}
-                      dot={(dotProps) => (
-                        <HourAreaPeakDot
-                          key={dotProps.key}
-                          cx={dotProps.cx}
-                          cy={dotProps.cy}
-                          payload={dotProps.payload as OrderTimeBucket | undefined}
-                          scope={scope}
-                          peakCount={summary.peakCount}
-                          peakCap={meta.peakCap}
-                          labelClass={meta.peakLabelClass}
+                        <YAxis
+                          allowDecimals={false}
+                          tickLine={false}
+                          axisLine={false}
+                          width={36}
+                          tickMargin={4}
+                          tick={{
+                            fill: "var(--muted-foreground)",
+                            fillOpacity: 0.7,
+                            fontSize: 10.5,
+                            fontFamily: "var(--font-mono)",
+                          }}
                         />
-                      )}
-                      activeDot={<HourAreaActiveDot color={meta.accent} halo={meta.capColor} />}
-                    />
-                  </AreaChart>
-                )}
-              </ResponsiveContainer>
+                        {hourlyAvg > 0 ? (
+                          <ReferenceLine
+                            y={hourlyAvg}
+                            stroke={meta.avgStroke}
+                            strokeDasharray="3 4"
+                            strokeWidth={1}
+                          />
+                        ) : null}
+                        <Tooltip
+                          cursor={{ stroke: "rgba(148,163,184,0.36)", strokeWidth: 1, strokeDasharray: "3 4" }}
+                          isAnimationActive={false}
+                          animationDuration={0}
+                          wrapperStyle={{ zIndex: 1000, outline: "none", pointerEvents: "none", transition: "none" }}
+                          content={
+                            <HourTooltip
+                              total={total}
+                              days={days}
+                              scope={scope}
+                              peakCount={summary.peakCount}
+                              hourlyAvg={hourlyAvg}
+                            />
+                          }
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey={scope}
+                          name={meta.label}
+                          isAnimationActive={animateChart}
+                          animationBegin={0}
+                          animationDuration={420}
+                          animationEasing="ease-out"
+                          stroke={`url(#${uid}-area-stroke-${scope})`}
+                          fill={`url(#${uid}-area-fill-${scope})`}
+                          strokeWidth={2.25}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          filter={`url(#${uid}-area-glow-${scope})`}
+                          dot={(dotProps) => (
+                            <HourAreaPeakDot
+                              key={dotProps.key}
+                              cx={dotProps.cx}
+                              cy={dotProps.cy}
+                              payload={dotProps.payload as OrderTimeBucket | undefined}
+                              scope={scope}
+                              peakCount={summary.peakCount}
+                              peakCap={meta.peakCap}
+                              labelClass={meta.peakLabelClass}
+                            />
+                          )}
+                          activeDot={<HourAreaActiveDot color={meta.accent} halo={meta.capColor} />}
+                        />
+                      </AreaChart>
+                    )}
+                  </ResponsiveContainer>
+                </motion.div>
+              </AnimatePresence>
             </div>
           ) : (
             <div
