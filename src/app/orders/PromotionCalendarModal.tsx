@@ -591,11 +591,14 @@ export function PromotionCalendarModal({
       <div className="absolute inset-0 bg-black/55 animate-modal-overlay" onClick={onClose} />
       
       {/* 弹窗主体 */}
-      <div className="relative flex h-auto max-h-[95dvh] md:h-[90dvh] md:max-h-[700px] w-full max-w-5xl flex-col overflow-y-auto overscroll-contain md:overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] md:flex-row animate-modal-content">
+      <div className={cn(
+        "relative flex w-full max-w-5xl flex-col overflow-y-auto overscroll-contain rounded-[24px] border border-black/10 bg-white shadow-2xl dark:border-white/12 dark:bg-[#111622] md:flex-row md:overflow-hidden animate-modal-content",
+        activeTab === "calendar" ? "max-h-[95dvh] md:h-[min(90dvh,36rem)]" : "max-h-[95dvh] md:h-[min(90dvh,700px)]",
+      )}>
         
         {/* 左侧日历主栏 */}
         <div className={`flex flex-col shrink-0 md:shrink p-3 sm:p-6 ${
-          activeTab === "calendar" ? "md:flex-1 md:min-h-0" : "flex-1 min-h-[260px] md:min-h-0"
+          activeTab === "calendar" ? "min-w-0 md:flex-1 md:min-h-0 md:overflow-y-auto" : "flex-1 min-h-[260px] md:min-h-0"
         } ${
           activeTab === "calendar" ? "md:border-r md:border-border/60" : ""
         }`}>
@@ -680,7 +683,7 @@ export function PromotionCalendarModal({
               </div>
 
               {/* 日历网格 */}
-              <div className="relative mt-1 sm:mt-2 grid grid-cols-7 gap-1 sm:gap-1.5 md:flex-1 bg-transparent dark:bg-transparent">
+              <div className="relative mt-1 grid grid-cols-7 content-start gap-1 sm:mt-2 sm:gap-2">
                 {isLoading && (
                   <div className="absolute inset-0 z-20 flex items-center justify-center rounded-xl bg-white/60 dark:bg-[#111622]/60">
                     <Loader2 size={24} className="animate-spin text-primary" />
@@ -703,21 +706,31 @@ export function PromotionCalendarModal({
                   return (
                     <div
                       key={`${dayStr}-${idx}`}
-                      onClick={() => isCurrentMonth && setSelectedDateStr(dayStr)}
                       onMouseEnter={() => isCurrentMonth && promoAmount > 0 && setHoveredDateStr(dayStr)}
                       onMouseLeave={() => setHoveredDateStr(null)}
-                      className={`group relative flex h-9 sm:h-16 min-h-[36px] sm:min-h-[64px] cursor-pointer flex-col items-center justify-center rounded-lg sm:rounded-xl border p-0.5 sm:p-2 transition-all duration-150 ${
+                      className="relative min-w-0"
+                    >
+                    <button
+                      type="button"
+                      disabled={!isCurrentMonth || isLoading}
+                      aria-pressed={isSelected}
+                      aria-current={isToday ? "date" : undefined}
+                      aria-label={`${dayStr}${promoAmount > 0 ? `，推广费 ¥${promoAmount.toFixed(2)}` : ""}`}
+                      onClick={() => setSelectedDateStr(dayStr)}
+                      onFocus={() => promoAmount > 0 && setHoveredDateStr(dayStr)}
+                      onBlur={() => setHoveredDateStr(null)}
+                      className={`flex h-11 w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-orange-500 focus-visible:-outline-offset-2 disabled:cursor-default sm:h-14 sm:items-start sm:rounded-xl sm:px-2.5 ${
                         !isCurrentMonth
                           ? "pointer-events-none border-transparent text-slate-200 dark:text-slate-800 opacity-20"
                           : isSelected
                           ? "border-orange-500 bg-orange-50 dark:border-orange-500 dark:bg-orange-950/20 shadow-sm"
                           : isToday
                           ? "border-orange-500/50 bg-orange-50/50 dark:border-orange-500/30 dark:bg-orange-500/4 shadow-2xs"
-                          : "border-black/6 bg-white/72 hover:bg-white dark:border-white/8 dark:bg-white/[0.045] dark:hover:bg-white/[0.075]"
+                          : "border-black/6 bg-black/[0.025] hover:bg-black/[0.05] dark:border-white/8 dark:bg-white/[0.04] dark:hover:bg-white/[0.075]"
                       }`}
                     >
                       {/* 顶部：日期数字 */}
-                      <div className="flex items-center justify-center gap-0.5 sm:gap-1">
+                      <span className="flex items-center gap-0.5 sm:gap-1">
                         <span className={`text-[11px] sm:text-sm font-semibold leading-none ${
                           isSelected
                             ? "text-orange-600 dark:text-orange-400"
@@ -732,28 +745,29 @@ export function PromotionCalendarModal({
                         {isToday && isCurrentMonth && (
                           <span className="h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full shrink-0 bg-orange-500 dark:bg-orange-400" />
                         )}
-                      </div>
+                      </span>
 
                       {/* 中下部 data：精致居中的推广费用 */}
                       {isCurrentMonth && promoAmount > 0 && (
-                        <div className="mt-0.5 sm:mt-1 flex items-center justify-center text-[8px] sm:text-[10px] text-center w-full leading-none">
+                        <span className="flex max-w-full items-center text-[9px] leading-none sm:text-[11px]">
                           <span className="text-orange-600 dark:text-orange-400 shrink-0 tabular-nums hidden sm:inline">
                             -¥{promoAmount.toFixed(2)}
                           </span>
                           <span className="text-orange-600 dark:text-orange-400 shrink-0 tabular-nums sm:hidden">
                             -¥{promoAmount >= 1000 ? `${(promoAmount / 1000).toFixed(1)}k` : promoAmount.toFixed(0)}
                           </span>
-                        </div>
+                        </span>
                       )}
+                    </button>
 
                       {/* Hover 气泡：各店铺推广明细（仅多店铺时展示分店信息） */}
                       {isHovered && isCurrentMonth && promoAmount > 0 && (
                         <div
-                          className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-max max-w-[180px] -translate-x-1/2 rounded-2xl border border-black/10 bg-white px-3 py-2.5 shadow-xl dark:border-white/12 dark:bg-[#171d2b]"
-                          style={{ filter: "drop-shadow(0 4px 16px rgba(0,0,0,0.14))" }}
+                          className={cn(
+                            "pointer-events-none absolute bottom-full z-50 mb-1.5 hidden w-max max-w-[180px] rounded-xl border border-foreground/10 bg-popover px-3 py-2.5 text-popover-foreground shadow-lg sm:block",
+                            idx % 7 < 2 ? "left-0" : idx % 7 > 4 ? "right-0" : "left-1/2 -translate-x-1/2",
+                          )}
                         >
-                          {/* 尖角 */}
-                          <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0" style={{ borderLeft: "6px solid transparent", borderRight: "6px solid transparent", borderTop: "6px solid rgba(255,255,255,0.95)" }} />
                           <p className="text-[9px] uppercase tracking-wider text-muted-foreground mb-1.5">{dayStr} 推广费</p>
                           {hasMultiShop ? (
                             <div className="space-y-1">
@@ -914,11 +928,10 @@ export function PromotionCalendarModal({
         </div>
 
         {/* 右侧编辑侧边栏 */}
-        {/* 右侧编辑侧边栏 */}
         {activeTab === "calendar" && (
-          <div className="flex w-full flex-col md:w-[340px] md:h-full md:max-h-full border-t border-border/60 bg-zinc-50/65 dark:bg-white/[0.035] md:border-t-0 overflow-hidden">
+          <div className="flex w-full flex-col overflow-hidden border-t border-border/60 bg-zinc-50/65 dark:bg-white/[0.035] md:h-full md:w-[328px] md:shrink-0 md:border-t-0">
           
-            <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-5 md:p-6 space-y-3 sm:space-y-5 custom-scrollbar">
+            <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 sm:p-5">
             {/* 选中日期标题与关闭按钮 */}
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -1009,7 +1022,8 @@ export function PromotionCalendarModal({
                       <button
                         type="button"
                         onClick={() => toggleShopExpand(shop.name)}
-                        className="flex w-full items-center justify-between p-3 sm:px-3.5 text-left transition-colors cursor-pointer"
+                        aria-expanded={isExpanded}
+                        className="flex w-full cursor-pointer items-center justify-between px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
                       >
                         <div className="flex items-center gap-2.5 min-w-0 pr-2">
                           <div
@@ -1054,15 +1068,15 @@ export function PromotionCalendarModal({
                         )}
                       >
                         <div className="overflow-hidden">
-                          <div className="border-t border-border/50 bg-zinc-50/70 p-3 pt-2.5 space-y-2 dark:border-white/5 dark:bg-black/20">
+                          <div className="divide-y divide-border/50 border-t border-border/50 px-3 dark:divide-white/8 dark:border-white/8">
                             {PROMOTION_PLATFORM_ROWS.map((row) => (
                               <label
                                 key={row.key}
                                 className={cn(
-                                  "flex items-center gap-2.5 rounded-full border border-border/70 bg-white px-3 transition-all dark:border-white/10 dark:bg-white/[0.06] shadow-2xs",
+                                  "flex items-center gap-2.5 py-0.5 transition-colors",
                                   readOnly
                                     ? "cursor-default opacity-85"
-                                    : "focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary/50 cursor-text hover:border-border dark:hover:bg-white/[0.08]"
+                                    : "cursor-text focus-within:text-primary"
                                 )}
                               >
                                 {/* 平台 Logo */}
@@ -1075,21 +1089,22 @@ export function PromotionCalendarModal({
                                   }}
                                 />
                                 <span className="w-8 shrink-0 text-[11px] font-bold text-foreground">{row.label}</span>
-                                <span className="text-[11px] text-muted-foreground font-mono">¥</span>
+                                <span aria-hidden="true" className="ml-auto text-[11px] font-mono text-muted-foreground">¥</span>
                                 <input
                                   type="text"
+                                  aria-label={`${shop.name} ${row.label}推广费`}
                                   inputMode="decimal"
                                   pattern="^\d*(\.\d{0,2})?$"
                                   placeholder="0.00"
                                   value={inputs[row.key]}
                                   onChange={(e) => !readOnly && handleFieldChange(shop.name, row.key, e.target.value)}
-                                  disabled={isSaving || isDetailLoading || !isDetailReady || readOnly}
+                                  disabled={!isExpanded || isSaving || isDetailLoading || !isDetailReady || readOnly}
                                   readOnly={readOnly}
                                   onKeyDown={(e) => {
                                     if (!readOnly && e.key === "Enter") handleSave();
                                   }}
                                   className={cn(
-                                    "h-8 flex-1 bg-transparent text-xs font-mono font-bold text-foreground outline-none placeholder:text-muted-foreground/30 tabular-nums",
+                                    "h-8 w-24 min-w-0 bg-transparent px-1.5 text-right font-mono text-xs font-bold text-foreground tabular-nums outline-none placeholder:text-muted-foreground/45",
                                     readOnly && "cursor-default"
                                   )}
                                 />

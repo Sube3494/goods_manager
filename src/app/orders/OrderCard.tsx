@@ -2756,6 +2756,7 @@ function MatchedProductDetails({ products = [], ignored = false, onEditMatch }: 
   onEditMatch?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const openedOnHover = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -2824,6 +2825,7 @@ function MatchedProductDetails({ products = [], ignored = false, onEditMatch }: 
               className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
               onClick={() => {
                 setOpen(false);
+                setMobileOpen(false);
                 product.onPurchase?.();
               }}
             >
@@ -2841,8 +2843,78 @@ function MatchedProductDetails({ products = [], ignored = false, onEditMatch }: 
     </div>
   );
 
+  const triggerLabel = editUnmatchedDirectly
+    ? "未匹配，去匹配"
+    : `${statusLabel}，查看系统匹配商品${onEditMatch ? "或改匹配" : ""}`;
+  const triggerClassName = cn(
+    "size-[1lh] shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-current",
+    hasMatch ? "bg-green-500/12 text-green-700 hover:bg-green-500/22 dark:text-green-400"
+      : ignored ? "text-muted-foreground hover:bg-muted"
+      : "bg-yellow-500/10 text-amber-700 hover:bg-yellow-500/20 dark:text-yellow-300",
+  );
+  const matchAction = onEditMatch ? (
+    <button
+      type="button"
+      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-sky-500/10 px-2.5 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 focus-visible:outline-2 focus-visible:outline-current dark:text-sky-300"
+      onClick={() => {
+        setOpen(false);
+        setMobileOpen(false);
+        onEditMatch();
+      }}
+    >
+      <Pencil size={13} aria-hidden="true" />
+      改匹配
+    </button>
+  ) : (
+    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", statusClassName)}>{statusLabel}</span>
+  );
+
   return (
     <>
+    <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+      <Dialog.Trigger asChild>
+        <button
+          type="button"
+          aria-label={triggerLabel}
+          className={cn(triggerClassName, "inline-flex sm:hidden")}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (!editUnmatchedDirectly) return;
+            event.preventDefault();
+            onEditMatch?.();
+          }}
+        >
+          <MatchIcon viewBox="1 1 22 22" size={11} aria-hidden="true" />
+        </button>
+      </Dialog.Trigger>
+      <DialogContent
+        aria-describedby={undefined}
+        showCloseButton={false}
+        overlayClassName="z-[96000] bg-black/55"
+        className="z-[96001] max-w-[min(22rem,calc(100%-2rem))] gap-0 overflow-hidden rounded-2xl p-0 shadow-xl dark:bg-[#171d2a]"
+        onClick={(event) => event.stopPropagation()}
+        onInteractOutside={(event) => { if (previewImage) event.preventDefault(); }}
+        onEscapeKeyDown={(event) => {
+          if (!previewImage) return;
+          event.preventDefault();
+          setPreviewImage(null);
+        }}
+      >
+        <div className="flex items-center gap-2 border-b border-foreground/8 px-3 py-2.5">
+          <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", statusClassName)}>
+            <MatchIcon size={15} aria-hidden="true" />
+          </span>
+          <DialogTitle className="min-w-0 flex-1 text-sm">系统匹配商品</DialogTitle>
+          {matchAction}
+          <Dialog.Close asChild>
+            <button type="button" aria-label="关闭" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/8 focus-visible:outline-2 focus-visible:outline-current">
+              <X size={16} aria-hidden="true" />
+            </button>
+          </Dialog.Close>
+        </div>
+        <div className="max-h-[min(60dvh,24rem)] overflow-y-auto overscroll-contain">{details}</div>
+      </DialogContent>
+    </Dialog.Root>
     <Popover.Root open={open} onOpenChange={(next) => {
       clearTimeout(closeTimer.current);
       openedOnHover.current = false;
@@ -2852,15 +2924,8 @@ function MatchedProductDetails({ products = [], ignored = false, onEditMatch }: 
         <button
           type="button"
           title={editUnmatchedDirectly ? "未匹配，点击去匹配" : statusLabel}
-          aria-label={editUnmatchedDirectly
-            ? "未匹配，去匹配"
-            : `${statusLabel}，查看系统匹配商品${onEditMatch ? "或改匹配" : ""}`}
-          className={cn(
-            "inline-flex size-[1lh] shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-current",
-            hasMatch ? "bg-green-500/12 text-green-700 hover:bg-green-500/22 dark:text-green-400"
-              : ignored ? "text-muted-foreground hover:bg-muted"
-              : "bg-yellow-500/10 text-amber-700 hover:bg-yellow-500/20 dark:text-yellow-300",
-          )}
+          aria-label={triggerLabel}
+          className={cn(triggerClassName, "hidden sm:inline-flex")}
           onClick={(event) => {
             event.stopPropagation();
             const pointerType = "pointerType" in event.nativeEvent ? event.nativeEvent.pointerType : "mouse";
@@ -2911,21 +2976,7 @@ function MatchedProductDetails({ products = [], ignored = false, onEditMatch }: 
               <MatchIcon size={15} aria-hidden="true" />
             </span>
             <p className="min-w-0 flex-1 text-xs font-semibold">系统匹配商品</p>
-            {onEditMatch ? (
-              <button
-                type="button"
-                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-sky-500/10 px-2.5 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 focus-visible:outline-2 focus-visible:outline-current dark:text-sky-300"
-                onClick={() => {
-                  setOpen(false);
-                  onEditMatch();
-                }}
-              >
-                <Pencil size={13} aria-hidden="true" />
-                改匹配
-              </button>
-            ) : (
-              <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", statusClassName)}>{statusLabel}</span>
-            )}
+            {matchAction}
           </div>
           <div className="max-h-[clamp(3rem,calc(var(--radix-popover-content-available-height)-3.375rem),16rem)] overflow-y-auto overscroll-contain">{details}</div>
           <Popover.Arrow width={12} height={6} className="fill-white dark:fill-[#171d2a]" />
@@ -2934,7 +2985,7 @@ function MatchedProductDetails({ products = [], ignored = false, onEditMatch }: 
     </Popover.Root>
     {previewImage && typeof document !== "undefined" ? createPortal(
       <div
-        className="fixed inset-0 z-[200000] flex items-center justify-center bg-black/82 p-4"
+        className="pointer-events-auto fixed inset-0 z-[200000] flex items-center justify-center bg-black/82 p-4"
         onClick={() => setPreviewImage(null)}
       >
         <button
