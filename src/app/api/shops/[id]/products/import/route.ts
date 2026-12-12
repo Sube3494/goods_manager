@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import prisma from "@/lib/catalogPrisma";
-import historyPrisma from "@/lib/prisma";
+import prisma from "@/lib/prisma";
 import { getAuthorizedUser } from "@/lib/auth";
 import { getStorageStrategy } from "@/lib/storage";
 import { normalizeJdSkuIds, replaceProductJdSkuMappings } from "@/lib/productJdSku";
@@ -11,7 +10,7 @@ import { pinyin } from "pinyin-pro";
 async function getOwnedShop(shopId: string, userId: string, isAdmin: boolean) {
   return prisma.shop.findFirst({
     where: isAdmin ? { id: shopId } : { id: shopId, userId },
-    select: { id: true, name: true, userId: true },
+    select: { userId: true, libraryId: true },
   });
 }
 
@@ -44,30 +43,26 @@ function generatePinyinSearchText(name: string) {
   return `${fullPinyin} ${firstLetters}`.toLowerCase();
 }
 
-async function ensureCategory(userId: string | null | undefined, categoryName: string) {
-  if (!userId) return null;
+async function ensureCategory(tx: Prisma.TransactionClient, userId: string, categoryName: string) {
   const name = normalizeText(categoryName) || "未分类";
-  const existing = await prisma.category.findFirst({
-    where: { userId, name },
-    select: { id: true, name: true },
-  });
-  if (existing) return existing;
-  return prisma.category.create({
-    data: { userId, name },
+  return tx.category.upsert({
+    where: { name_userId: { name, userId } },
+    create: { userId, name },
+    update: { name },
     select: { id: true, name: true },
   });
 }
 
-async function ensureSupplier(userId: string | null | undefined, supplierName: string) {
+async function ensureSupplier(tx: Prisma.TransactionClient, userId: string | null, supplierName: string) {
   if (!userId) return null;
   const name = normalizeText(supplierName);
   if (!name) return null;
-  const existing = await prisma.supplier.findFirst({
+  const existing = await tx.supplier.findFirst({
     where: { userId, name },
     select: { id: true, name: true },
   });
   if (existing) return existing;
-  return prisma.supplier.create({
+  return tx.supplier.create({
     data: {
       userId,
       name,
@@ -80,6 +75,18 @@ async function ensureSupplier(userId: string | null | undefined, supplierName: s
   });
 }
 
+function getRowFailure(error: unknown) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    const target = error.meta?.target;
+    if (Array.isArray(target) && target.includes("shopId")) {
+      if (target.includes("jdSkuId")) return "京东 SKU ID 已被店内其他商品使用";
+      if (target.includes("sku")) return "店内码已被占用（可能是已删除的商品）";
+    }
+    return "商品与已有记录冲突，请核对店内码及平台商品 ID";
+  }
+  return null;
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -87,20 +94,16 @@ export async function POST(
   try {
     const user = await getAuthorizedUser("product:update");
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized or insufficient permissions" }, { status: 401 });
+      return NextResponse.json({ error: "请登录并确认账号有店铺商品导入权限" }, { status: 401 });
     }
 
     const { id: shopId } = await params;
     const shop = await getOwnedShop(shopId, user.id, user.role === "SUPER_ADMIN");
     if (!shop) {
-      return NextResponse.json({ error: "Shop not found" }, { status: 404 });
+      return NextResponse.json({ error: "店铺不存在或无权访问" }, { status: 404 });
     }
-    const shopData = await prisma.shop.findUnique({
-      where: { id: shopId },
-      select: { libraryId: true }
-    });
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     const rows = Array.isArray(body)
       ? body
       : Array.isArray(body?.rows)
@@ -114,14 +117,19 @@ export async function POST(
     const storage = await getStorageStrategy();
     const results = {
       success: 0,
-      updated: 0,
+      skipped: 0,
       failed: 0,
       errors: [] as string[],
     };
 
     for (let index = 0; index < rows.length; index += 1) {
-      const row = rows[index] as Record<string, unknown>;
+      const row = rows[index] as Record<string, unknown> | null;
       const rowNumber = index + 1;
+      if (!row || typeof row !== "object" || Array.isArray(row)) {
+        results.failed += 1;
+        results.errors.push(`第 ${rowNumber} 条数据：商品数据格式无效`);
+        continue;
+      }
       const rawSku = normalizeText(extractRowValue(row, ["SKU/店内码", "SKU", "sku", "店内码", "店内编码", "货号"]));
       const jdSkuText = normalizeText(extractRowValue(row, ["JD SKU ID", "JD SKU", "JDSKU", "jdSkuId", "jdSkuIds", "京东编码", "京东SKU", "京东商品ID", "京东ID"]));
       let meituanSkuText = normalizeText(extractRowValue(row, [
@@ -160,154 +168,152 @@ export async function POST(
 
       if (!sku && !name) {
         results.failed += 1;
-        results.errors.push(`第 ${rowNumber} 行：缺少商品名称或 SKU`);
+        results.errors.push(`第 ${rowNumber} 条数据：缺少商品名称或 SKU`);
         continue;
       }
 
-      const existing = await prisma.shopProduct.findFirst({
-        where: {
-          shopId,
-          OR: [
-            ...(sku ? [{ sku }] : []),
-            ...(name ? [{ productName: name }] : []),
-          ],
-        },
-        select: { id: true, productId: true, sourceProductId: true },
-      });
+      try {
+        const outcome = await prisma.$transaction(async (tx) => {
+          const existing = await tx.shopProduct.findFirst({
+            where: {
+              shopId,
+              OR: [
+                ...(sku ? [{ sku }] : []),
+                ...(name ? [{ productName: name, deletedAt: null }] : []),
+              ],
+            },
+            select: { id: true },
+          });
+          if (existing) return "skipped";
 
-      const category = await ensureCategory(shop.userId, categoryName);
-      const supplier = await ensureSupplier(shop.userId, supplierName);
-      const normalizedImage = image ? storage.stripUrl(image) || image : null;
+          const publicProducts = { deletedAt: null, isPublic: true };
+          const sourceSelect = {
+            id: true, sku: true, name: true, isPublic: true, isDiscontinued: true,
+            category: { select: { name: true } }, supplier: { select: { name: true } },
+            costPrice: true, remark: true, specs: true, isShelfLife: true, shelfLifeDays: true,
+          };
+          const sourceBySku = sku ? await tx.product.findFirst({
+            where: { ...publicProducts, sku },
+            select: sourceSelect,
+          }) : null;
+          const sourceProduct = sourceBySku ?? (name ? await tx.product.findFirst({
+            where: { ...publicProducts, name },
+            select: sourceSelect,
+          }) : null);
 
-      if (existing) {
-        await prisma.shopProduct.update({
-          where: { id: existing.id },
-          data: {
-            sku: sku || null,
-            jdSkuId: jdSkuText || undefined,
-            productName: name || undefined,
-            pinyin: generatePinyinSearchText(name || ""),
-            categoryId: category?.id || null,
-            categoryName: category?.name || "未分类",
-            supplierId: supplier?.id || null,
-            productImage: normalizedImage,
-            costPrice: Number.isFinite(costPrice) ? costPrice : 0,
-            // stock 不在此处更新，库存只能通过采购入库
-            remark: remark || null,
-          },
-        });
+          const ownerId = shop.userId || user.id;
+          if (sourceProduct) {
+            const sourceSku = sourceProduct.sku || "";
+            const shopSku = (!isPlatformId(sourceSku) && sourceSku) || sku || null;
+            const existingSource = await tx.shopProduct.findFirst({
+              where: {
+                shopId,
+                OR: [
+                  // 同一主库商品的历史记录也占用店铺关联。
+                  { productId: sourceProduct.id },
+                  { sourceProductId: sourceProduct.id, deletedAt: null },
+                  ...(shopSku ? [{ sku: shopSku }] : []),
+                ],
+              },
+              select: { id: true },
+            });
+            if (existingSource) return "skipped";
 
-        const targetProductId = existing.productId || existing.sourceProductId;
-        if (targetProductId) {
+            const category = shop.userId ? await ensureCategory(tx, shop.userId, sourceProduct.category.name) : null;
+            const supplier = await ensureSupplier(tx, shop.userId, sourceProduct.supplier?.name || "");
+            await tx.shopProduct.create({
+              data: {
+                shopId,
+                productId: sourceProduct.id,
+                sourceProductId: sourceProduct.id,
+                sku: shopSku,
+                productName: sourceProduct.name,
+                pinyin: generatePinyinSearchText(sourceProduct.name),
+                categoryId: category?.id || null,
+                categoryName: category?.name || sourceProduct.category.name,
+                supplierId: supplier?.id || null,
+                costPrice: sourceProduct.costPrice,
+                stock: 0,
+                isPublic: sourceProduct.isPublic,
+                isDiscontinued: sourceProduct.isDiscontinued,
+                isShelfLife: sourceProduct.isShelfLife,
+                shelfLifeDays: sourceProduct.shelfLifeDays,
+                remark: sourceProduct.remark,
+                specs: sourceProduct.specs ?? Prisma.JsonNull,
+              },
+            });
+            return "success";
+          }
+
+          const category = shop.userId ? await ensureCategory(tx, shop.userId, categoryName) : null;
+          const supplier = await ensureSupplier(tx, shop.userId, supplierName);
+          const sourceCategory = category ?? await ensureCategory(tx, ownerId, "未分类");
+          const normalizedImage = image ? storage.stripUrl(image) || image : null;
+          const price = Number.isFinite(costPrice) ? costPrice : 0;
+          const pinyinText = generatePinyinSearchText(name);
+          // 主库编码全局唯一，检查范围包含已删除的历史商品。
+          const skuTaken = sku && await tx.product.findUnique({ where: { sku }, select: { id: true } });
+          const newSku = !sku
+            ? `AUTO-${Date.now()}-${Math.floor(Math.random() * 10000)}`
+            : skuTaken ? `${sku}-${Date.now()}-${Math.floor(Math.random() * 1000)}` : sku;
+
+          const newProduct = await tx.product.create({
+            data: {
+              sku: newSku,
+              jdSkuId: jdSkuText || null,
+              name,
+              pinyin: pinyinText,
+              categoryId: sourceCategory.id,
+              supplierId: supplier?.id || null,
+              image: normalizedImage,
+              costPrice: price,
+              isPublic: true,
+              isDiscontinued: false,
+              userId: ownerId,
+              libraryId: shop.libraryId,
+            },
+            select: { id: true },
+          });
+
+          await tx.shopProduct.create({
+            data: {
+              shopId,
+              productId: newProduct.id,
+              sourceProductId: newProduct.id,
+              sku: sku || null,
+              jdSkuId: jdSkuText || null,
+              productName: name,
+              pinyin: pinyinText,
+              categoryId: category?.id || null,
+              categoryName: category?.name || "未分类",
+              supplierId: supplier?.id || null,
+              costPrice: price,
+              stock: 0,
+              remark: remark || null,
+              specs: Prisma.JsonNull,
+            },
+          });
           if (jdSkuText) {
-            await replaceProductJdSkuMappings(prisma, targetProductId, shop.userId || user.id, normalizeJdSkuIds(jdSkuText));
+            await replaceProductJdSkuMappings(tx, newProduct.id, ownerId, normalizeJdSkuIds(jdSkuText));
           }
           if (meituanSkuText) {
-            await replaceProductMeituanSkuMappings(prisma, targetProductId, shop.userId || user.id, normalizeMeituanSkuIds(meituanSkuText));
+            await replaceProductMeituanSkuMappings(tx, newProduct.id, ownerId, normalizeMeituanSkuIds(meituanSkuText));
           }
-        }
 
-        results.updated += 1;
-        continue;
-      }
-
-      const sourceProduct = await prisma.product.findFirst({
-        where: {
-          isPublic: true,
-          OR: [
-            ...(sku ? [{ sku }] : []),
-            ...(name ? [{ name }] : []),
-          ],
-        },
-        select: {
-          id: true,
-          name: true,
-          image: true,
-          isPublic: true,
-          isDiscontinued: true,
-        },
-      });
-
-      let finalSourceProduct = sourceProduct;
-      if (!finalSourceProduct) {
-        // 如果主库中没有匹配的商品，则自动先在主库中创建这个公开商品
-        let newSku = sku || null;
-        if (!newSku) {
-          newSku = `AUTO-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
-        } else {
-          const isSkuDup = await historyPrisma.product.findUnique({
-            where: { sku: newSku }
-          });
-          if (isSkuDup) {
-            newSku = `${newSku}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-          }
-        }
-
-        let finalCategoryId = category?.id;
-        if (!finalCategoryId) {
-          const backupCategory = await ensureCategory(shop.userId || user.id, "未分类");
-          finalCategoryId = backupCategory?.id || '';
-        }
-
-        finalSourceProduct = await prisma.product.create({
-          data: {
-            sku: newSku,
-            jdSkuId: jdSkuText || null,
-            name: name,
-            pinyin: generatePinyinSearchText(name),
-            categoryId: finalCategoryId,
-            supplierId: supplier?.id || null,
-            image: normalizedImage,
-            costPrice: Number.isFinite(costPrice) ? costPrice : 0,
-            isPublic: true,
-            isDiscontinued: false,
-            userId: shop.userId || user.id,
-            libraryId: shopData?.libraryId || null,
-          },
-          select: {
-            id: true,
-            name: true,
-            image: true,
-            isPublic: true,
-            isDiscontinued: true,
-          }
+          return "success";
         });
+        results[outcome] += 1;
+      } catch (error) {
+        const reason = getRowFailure(error);
+        if (!reason) console.error("Failed to import shop product row:", { shopId, rowNumber, error });
+        results.failed += 1;
+        results.errors.push(`第 ${rowNumber} 条数据：${reason || "保存失败，请联系管理员查看日志"}`);
       }
-
-      if (jdSkuText) {
-        await replaceProductJdSkuMappings(prisma, finalSourceProduct.id, shop.userId || user.id, normalizeJdSkuIds(jdSkuText));
-      }
-      if (meituanSkuText) {
-        await replaceProductMeituanSkuMappings(prisma, finalSourceProduct.id, shop.userId || user.id, normalizeMeituanSkuIds(meituanSkuText));
-      }
-
-      await prisma.shopProduct.create({
-        data: {
-          shopId,
-          productId: finalSourceProduct.id,
-          sourceProductId: finalSourceProduct.id,
-          sku: sku || null,
-          jdSkuId: jdSkuText || null,
-          productName: name || finalSourceProduct.name,
-          pinyin: generatePinyinSearchText(name || finalSourceProduct.name),
-          productImage: normalizedImage && normalizedImage !== finalSourceProduct.image ? normalizedImage : null,
-          categoryId: category?.id || null,
-          categoryName: category?.name || "未分类",
-          supplierId: supplier?.id || null,
-          costPrice: Number.isFinite(costPrice) ? costPrice : 0,
-          stock: 0, // 新建店铺商品库存初始为 0，需通过采购入库批次
-          isPublic: finalSourceProduct.isPublic,
-          isDiscontinued: finalSourceProduct.isDiscontinued,
-          remark: remark || null,
-          specs: Prisma.JsonNull,
-        },
-      });
-      results.success += 1;
     }
 
     return NextResponse.json(results);
   } catch (error) {
     console.error("Failed to import shop products:", error);
-    return NextResponse.json({ error: "Failed to import shop products" }, { status: 500 });
+    return NextResponse.json({ error: "店铺商品导入失败，请联系管理员查看日志" }, { status: 500 });
   }
 }

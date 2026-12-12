@@ -2634,8 +2634,8 @@ export default function ShopGoodsPage() {
         setImportErrors(data.errors);
       }
 
-      const summary = [data?.success ? `新增 ${data.success} 条` : "", data?.updated ? `更新 ${data.updated} 条` : "", data?.failed ? `失败 ${data.failed} 条` : ""].filter(Boolean).join("，");
-      showToast(summary || "导入完成", data?.failed ? "info" : "success");
+      const summary = [data?.success ? `新增 ${data.success} 条` : "", data?.skipped ? `跳过重复商品 ${data.skipped} 条` : "", data?.failed ? `失败 ${data.failed} 条` : ""].filter(Boolean).join("，");
+      showToast(summary || "导入完成", data?.failed || !data?.success ? "info" : "success");
     } catch (error) {
       console.error("Failed to import shop products:", error);
       showToast("导入失败", "error");
@@ -3039,7 +3039,7 @@ export default function ShopGoodsPage() {
         defaultViewMode="list"
         defaultLibraryId={selectedShop?.libraryId || undefined}
       />
-      <ImportModal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} onImport={handleImport} title={selectedShop ? `导入到 ${selectedShop.name}` : "导入店铺商品"} description="导入结果只会落到当前选中的目标店铺。已存在的店铺商品会更新，未存在的会按公开商品匹配后加入该店铺。" templateFileName="店铺商品导入模板.xlsx" templateData={[{ "*商品名称": "示例商品", "SKU/店内码": "SHOP-001", "JD SKU ID": "100234,100235 (选填)", "美团商品 ID": "MT-001,MT-002 (选填)", "*分类": "默认分类", 供应商: "默认供应商", 进货单价: 19.9, 主图: "https://example.com/cover.jpg", 备注: "店铺自定义备注" }]} />
+      <ImportModal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} onImport={handleImport} title={selectedShop ? `导入到 ${selectedShop.name}` : "导入店铺商品"} description="跳过店铺已有商品。匹配到主库公开商品时使用主库资料，未匹配时使用表格资料新增。" templateFileName="店铺商品导入模板.xlsx" templateData={[{ "*商品名称": "示例商品", "SKU/店内码": "SHOP-001", "JD SKU ID": "100234,100235 (选填)", "美团商品 ID": "MT-001,MT-002 (选填)", "*分类": "默认分类", 供应商: "默认供应商", 进货单价: 19.9, 主图: "https://example.com/cover.jpg", 备注: "店铺自定义备注" }]} />
       {isImportFromShopOpen && selectedShop && (
         <ImportFromShopDialog
           key={selectedShop.id}
