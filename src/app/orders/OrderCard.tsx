@@ -895,6 +895,11 @@ function getPushedOrderItemName(raw: Record<string, unknown>) {
     || raw.item_title || raw.auction_title || "").trim();
 }
 
+function readDisplaySku(value: unknown) {
+  const sku = String(value ?? "").trim();
+  return /^[-—]+$/.test(sku) ? "" : sku;
+}
+
 function getPlatformOrderItemDisplay(item: AutoPickOrderItem, platform: string) {
   if (isManualDeliveryPlaceholderItem(item)) return undefined;
   const raw = item.rawPayload && typeof item.rawPayload === "object" && !Array.isArray(item.rawPayload)
@@ -908,9 +913,15 @@ function getPlatformOrderItemDisplay(item: AutoPickOrderItem, platform: string) 
   const thumbnail = item.platformImage
     ? (item.thumb || item.platformImage)
     : item.platformImage === null ? null : (originalThumb || readPushedOrderItemImage(raw));
+  const pushedSku = readDisplaySku(raw.sku_code) || readDisplaySku(raw.skuCode);
+  const productNo = readDisplaySku(item.productNo);
+  const platformIds = [item.platformSkuId, raw.source_id, raw.sourceId, raw.sku_id, raw.skuId];
+  const legacySku = /^\d{7,}$/.test(productNo) || platformIds.some((id) => readDisplaySku(id) === productNo)
+    ? ""
+    : productNo;
   return {
     name: getPushedOrderItemName(raw) || item.productName || "未命名商品",
-    sku: String(raw.sku_code || raw.skuCode || item.productNo || "").trim(),
+    sku: pushedSku || legacySku,
     quantity: Math.max(1, Number(item.quantity) || 1),
     image: thumbnail,
     originalImage: item.platformImage || thumbnail,
@@ -3104,8 +3115,9 @@ export function ProductStripItem({
     return null;
   })();
 
-  const isPlatformPureId = Boolean(row.sku && /^\d{7,}$/.test(String(row.sku).trim()));
-  const shouldShowItemSku = Boolean(row.sku && row.sku !== "-" && !isPlatformPureId);
+  const sku = platformProduct
+    ? platformProduct.sku || (matchedDetails?.length === 1 ? readDisplaySku(matchedDetails[0].sku) : "")
+    : /^\d{7,}$/.test(row.sku.trim()) ? "" : readDisplaySku(row.sku);
   const unitCost = display.estimatedPurchaseCost?.unitCost ?? display.costPrice;
   const batchCost = canViewProductCosts && display.costSource === "current"
     && typeof unitCost === "number" && Number.isFinite(unitCost) && unitCost >= 0
@@ -3237,8 +3249,8 @@ export function ProductStripItem({
             "mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 font-medium text-muted-foreground sm:gap-x-1.5",
             compact ? "text-[10px]" : "text-[11px] sm:mt-1"
           )}>
-            {shouldShowItemSku ? (
-              <span className={cn(itemBadgeClassName, "min-w-0 max-w-full bg-sky-500/10 font-mono text-sky-700 dark:bg-sky-400/12 dark:text-sky-300")} title={row.sku}><span className="truncate">{row.sku}</span></span>
+            {sku ? (
+              <span className={cn(itemBadgeClassName, "min-w-0 max-w-full bg-sky-500/10 font-mono text-sky-700 dark:bg-sky-400/12 dark:text-sky-300")} title={sku}><span className="truncate">{sku}</span></span>
             ) : null}
             <span className={cn(itemBadgeClassName, "shrink-0 bg-violet-500/10 tabular-nums text-violet-700 max-sm:px-1 max-sm:text-[9px] max-sm:font-medium dark:bg-violet-400/15 dark:text-violet-300")}>x{row.quantity}</span>
             {batchCost !== null ? (
