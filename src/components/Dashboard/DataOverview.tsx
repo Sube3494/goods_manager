@@ -1152,6 +1152,7 @@ export function BusinessTrendPanel({
   loading?: boolean;
   onRetry?: () => void;
 }) {
+  const reduceMotion = useReducedMotion();
   const chartUid = useId().replace(/:/g, "");
   const [chartWidth, setChartWidth] = useState(0);
   // Reserve the two value axes and chart margins before measuring space per day.
@@ -1175,7 +1176,7 @@ export function BusinessTrendPanel({
       {header}
       {!trendShopError && unifiedTrend.length > 0 && (
         <div className={cn(
-          "mb-2.5 grid gap-2 text-xs tabular-nums text-muted-foreground transition-opacity @min-[18rem]:grid-cols-2 sm:mb-3 sm:gap-3",
+          "mb-2.5 grid gap-2 text-xs tabular-nums text-muted-foreground motion-safe:transition-opacity @min-[18rem]:grid-cols-2 sm:mb-3 sm:gap-3",
           isTrendShopLoading && "opacity-55",
         )}>
           <div className={cn(
@@ -1260,7 +1261,7 @@ export function BusinessTrendPanel({
       ) : (
         <div
           className={cn(
-            "h-72 w-full transition-opacity duration-150 sm:h-84 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:transition-none! [&_*:focus]:outline-none",
+            "h-72 w-full motion-safe:transition-opacity duration-150 sm:h-84 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_.recharts-tooltip-wrapper]:transition-none! [&_*:focus]:outline-none",
             isTrendShopLoading && "pointer-events-none opacity-55",
           )}
         >
@@ -1396,7 +1397,10 @@ export function BusinessTrendPanel({
                 yAxisId="order"
                 dataKey={orderSeriesKey}
                 name={orderSeriesKey}
-                isAnimationActive={false}
+                isAnimationActive={reduceMotion === false}
+                animationBegin={0}
+                animationDuration={420}
+                animationEasing="ease-out"
                 maxBarSize={26}
                 fill={`url(#${barFillId})`}
                 radius={useCustomBarShape ? undefined : [1.5, 1.5, 0, 0]}
@@ -1420,7 +1424,10 @@ export function BusinessTrendPanel({
                 type="monotone"
                 dataKey="netProfit"
                 name="netProfit"
-                isAnimationActive={false}
+                isAnimationActive={reduceMotion === false}
+                animationBegin={0}
+                animationDuration={420}
+                animationEasing="ease-out"
                 stroke={profitSummary.hasVariance ? `url(#${chartUid}-profit-stroke)` : (profitSummary.max < 0 ? "#f43f5e" : "#10b981")}
                 fill={`url(#${chartUid}-profit-fill)`}
                 strokeWidth={unifiedTrend.length > 60 ? 1.65 : 2.35}
