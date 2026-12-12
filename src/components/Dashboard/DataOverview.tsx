@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { Area, Bar, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { XAxisTickContentProps } from "recharts";
 import { DashboardBusinessTrendPoint, Shop, StatsData } from "@/lib/types";
 import { PromotionCalendarModal } from "@/app/orders/PromotionCalendarModal";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -357,6 +358,17 @@ function PlatformTinyLogo({
   );
 }
 
+const trendWeekdayFormatter = new Intl.DateTimeFormat("zh-CN", {
+  weekday: "long",
+  timeZone: "UTC",
+});
+
+function formatTrendWeekday(date?: string): string {
+  if (!date) return "";
+  const day = new Date(date + "T00:00:00Z");
+  return Number.isNaN(day.getTime()) ? "" : trendWeekdayFormatter.format(day);
+}
+
 function ChartTooltip({
   active,
   payload,
@@ -373,6 +385,7 @@ function ChartTooltip({
     color?: string;
     payload?: {
       date?: string;
+      label?: string;
       pureProfit?: number;
       platformPureProfit?: Record<string, number>;
       platformOrderCount?: Record<string, number>;
@@ -397,6 +410,7 @@ function ChartTooltip({
   platformBrushByDate?: Map<string, Record<string, number>>;
 }) {
   const dataPoint = payload?.[0]?.payload;
+  const weekday = formatTrendWeekday(dataPoint?.date);
   const shopProfits = dataPoint?.shopPureProfit || {};
   const shopEntries = Object.entries(shopProfits)
     .filter(([, val]) => Math.abs(Number(val || 0)) >= 0.005 || Object.keys(shopProfits).length <= 1)
@@ -503,7 +517,8 @@ function ChartTooltip({
               isNetPos ? "bg-emerald-500" : isNetNeg ? "bg-rose-500" : "bg-slate-400",
             )}
           />
-          <span className="font-mono font-bold text-slate-800 tabular-nums dark:text-slate-100">{label}</span>
+          <span className="font-mono font-bold text-slate-800 tabular-nums dark:text-slate-100">{dataPoint?.label ?? label}</span>
+          {weekday && <span className="shrink-0 font-medium text-slate-600 dark:text-slate-300">{weekday}</span>}
           <span className="font-medium text-slate-400 dark:text-slate-500">
             {includeOrders ? "盈亏与单量" : "盈亏明细"}
           </span>
@@ -1138,9 +1153,17 @@ export function BusinessTrendPanel({
   onRetry?: () => void;
 }) {
   const chartUid = useId().replace(/:/g, "");
+  const [chartWidth, setChartWidth] = useState(0);
+  // Reserve the two value axes and chart margins before measuring space per day.
+  const plotWidth = Math.max(0, chartWidth - 98);
+  const showAxisWeekday = chartWidth >= 640 || plotWidth >= unifiedTrend.length * 40;
   const profitSummary = useMemo(() => computeProfitSummary(unifiedTrend), [unifiedTrend]);
   const orderSeriesKey = orderScope === "true" ? "trueOrderCount" : "orderCount";
   const orderSummary = useMemo(() => computeOrderSummary(unifiedTrend, orderSeriesKey), [unifiedTrend, orderSeriesKey]);
+  const dateLabels = useMemo(
+    () => new Map(unifiedTrend.map(({ date, label }) => [date, label])),
+    [unifiedTrend],
+  );
   const isTrueOrder = orderScope === "true";
   const barColor = isTrueOrder ? "#3b82f6" : "#0ea5e9";
   const barCapColor = isTrueOrder ? "#60a5fa" : "#38bdf8";
@@ -1232,7 +1255,7 @@ export function BusinessTrendPanel({
             isTrendShopLoading && "pointer-events-none opacity-55",
           )}
         >
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" onResize={setChartWidth}>
             <ComposedChart
               accessibilityLayer={false}
               data={unifiedTrend}
@@ -1288,12 +1311,28 @@ export function BusinessTrendPanel({
               </defs>
               <CartesianGrid vertical={false} strokeDasharray="2 5" stroke="rgba(148,163,184,0.16)" />
               <XAxis
-                dataKey="label"
+                dataKey="date"
                 tickLine={false}
                 axisLine={false}
-                minTickGap={28}
-                tickMargin={10}
-                tick={{ fill: "var(--muted-foreground)", fillOpacity: 0.72, fontSize: 10.5, fontFamily: "var(--font-mono)" }}
+                height={showAxisWeekday ? 42 : 26}
+                minTickGap={16}
+                tickMargin={9}
+                tickFormatter={(date: string) => dateLabels.get(date) ?? date.slice(5)}
+                tick={({ x, y, payload }: XAxisTickContentProps) => {
+                  const date = String(payload.value);
+                  return (
+                    <text x={x} y={y} textAnchor="middle" dominantBaseline="hanging" fill="var(--muted-foreground)">
+                      <tspan x={x} fontSize={10.5} fontFamily="var(--font-mono)">
+                        {dateLabels.get(date) ?? date.slice(5)}
+                      </tspan>
+                      {showAxisWeekday && (
+                        <tspan x={x} dy={14} fontSize={10} opacity={0.78}>
+                          {formatTrendWeekday(date)}
+                        </tspan>
+                      )}
+                    </text>
+                  );
+                }}
               />
               <YAxis
                 yAxisId="profit"
