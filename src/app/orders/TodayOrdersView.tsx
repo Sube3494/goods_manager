@@ -212,6 +212,9 @@ function CompactTodayOrderCard({
   const shopName = order.matchedShopName || order.rawShopName || order.shopId || "未匹配店铺";
   const deadlineDisplay = getDeadlineDisplay(order);
   const deliveryCompletion = completed && !pickup ? getDeliveryCompletion(order, deadlineDisplay) : null;
+  const completionTime = deliveryCompletion?.completedAt
+    ? removeYear(formatLocalDateTime(deliveryCompletion.completedAt, true))
+    : undefined;
   const deliveryFee = getDeliveryFee(order.delivery, order);
   const customerPhoneTail = extractCustomerPhoneTail(order);
   const customerType = order.customerType || (getCustomerMemoryPlatform(order.platform) ? "new" : null);
@@ -406,8 +409,10 @@ function CompactTodayOrderCard({
             {deliveryCompletion?.label ? (
               <OrderTimingBadge
                 label={deliveryCompletion.label}
-                time={deliveryCompletion.completedAt ? removeYear(formatLocalDateTime(deliveryCompletion.completedAt, true)) : undefined}
-                tone={deliveryCompletion.label === "超时送达" ? "late" : "complete"}
+                time={deliveryCompletion.duration ?? completionTime}
+                tone={deliveryCompletion.isLate ? "late" : "complete"}
+                actualDeliveryTime={deliveryCompletion.duration && !deliveryCompletion.isLate ? completionTime : undefined}
+                title={deliveryCompletion.isLate && completionTime ? "实际送达 " + completionTime : undefined}
               />
             ) : null}
             <div className="ml-auto min-w-0">

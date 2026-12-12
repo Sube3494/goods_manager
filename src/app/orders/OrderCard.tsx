@@ -265,16 +265,17 @@ export function toCurrency(value: number | null | undefined) {
   return `¥${amount.toFixed(2)}`;
 }
 
-export function OrderTimingBadge({ label, time, tone = "neutral", title, icon, className }: {
+export function OrderTimingBadge({ label, time, tone = "neutral", title, actualDeliveryTime, icon, className }: {
   label: ReactNode;
   time?: string | null;
   tone?: "neutral" | "complete" | "late" | "pending";
   title?: string;
+  actualDeliveryTime?: string | null;
   icon?: ReactNode;
   className?: string;
 }) {
-  return (
-    <span title={title} className={cn(
+  const [open, setOpen] = useState(false);
+  const badgeClassName = cn(
       "inline-flex min-h-6 min-w-0 max-w-full gap-1.5 rounded-full px-2 py-1 text-[11px] leading-4",
       icon ? "items-center" : "items-baseline",
       tone === "late"
@@ -285,11 +286,56 @@ export function OrderTimingBadge({ label, time, tone = "neutral", title, icon, c
             ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
             : "bg-foreground/5 text-muted-foreground",
       className,
-    )}>
+  );
+  const content = (
+    <>
       {icon ? <span className="shrink-0" aria-hidden="true">{icon}</span> : null}
       <span className={cn("shrink-0", tone !== "neutral" && "font-semibold")}>{label}</span>
       {time ? <span className="font-medium tabular-nums">{time}</span> : null}
-    </span>
+    </>
+  );
+
+  if (!actualDeliveryTime) {
+    return <span title={title} className={badgeClassName}>{content}</span>;
+  }
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
+          className={cn(badgeClassName, "cursor-pointer motion-safe:transition-colors hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500")}
+          onPointerEnter={(event) => {
+            if (event.pointerType === "mouse") setOpen(true);
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") setOpen(false);
+          }}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (event.detail > 0 && event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "mouse") {
+              event.preventDefault();
+            }
+          }}
+        >
+          {content}
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          aria-label="实际送达时间"
+          side="top"
+          sideOffset={6}
+          collisionPadding={12}
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          className="pointer-events-none z-[100002] flex flex-wrap items-baseline gap-x-2 rounded-xl border border-black/10 bg-white px-3 py-2 text-xs text-foreground shadow-lg dark:border-white/10 dark:bg-[#171d2a]"
+        >
+          <span className="text-muted-foreground">实际送达</span>
+          <span className="font-mono font-semibold tabular-nums">{actualDeliveryTime}</span>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -1499,7 +1545,7 @@ export function getDeliveryCompletion(order: DeliveryTimingOrder, deadlineDispla
     raw?.delivery?.finished_time, raw?.delivery?.finishedTime, order.delivery?.completedTime,
     raw?.finished_time, raw?.finishedTime,
   );
-  if (!completedAt || order.isPickup) return { completedAt, label: null };
+  if (!completedAt || order.isPickup) return { completedAt, label: null, duration: null, isLate: false };
 
   const reference = readOrderTimestamp(order.orderTime, order.createdAt) || completedAt;
   const range = parseDeliveryRangeSegments(deadlineDisplay);
@@ -1507,11 +1553,30 @@ export function getDeliveryCompletion(order: DeliveryTimingOrder, deadlineDispla
   const deadline = range
     ? parseDeliveryClock(range.end, start?.date || reference, true)
     : parseDeliveryClock(deadlineDisplay, reference, true);
-  if (!deadline) return { completedAt, label: null };
+  if (!deadline) return { completedAt, label: null, duration: null, isLate: false };
 
-  const precisionMs = deadline.hasSeconds ? 1_000 : 60_000;
-  const late = Math.floor(completedAt.getTime() / precisionMs) > Math.floor(deadline.date.getTime() / precisionMs);
-  return { completedAt, label: late ? "超时送达" : "准时送达" };
+  const completedMs = completedAt.getTime();
+  const compareTo = (boundary: NonNullable<ReturnType<typeof parseDeliveryClock>>) => {
+    const precisionMs = boundary.hasSeconds ? 1_000 : 60_000;
+    return Math.floor(completedMs / precisionMs) - Math.floor(boundary.date.getTime() / precisionMs);
+  };
+
+  const deadlineDifference = compareTo(deadline);
+  const windowStart = start || deadline;
+  const beforeWindow = Boolean(order.isSubscribe) && compareTo(windowStart) < 0;
+  const isLate = deadlineDifference > 0 || beforeWindow;
+  if (!isLate && (order.isSubscribe || deadlineDifference === 0)) {
+    return { completedAt, label: "准时送达", duration: null, isLate: false };
+  }
+
+  const boundary = beforeWindow ? windowStart : deadline;
+  const totalMinutes = Math.floor(Math.abs(completedMs - boundary.date.getTime()) / 60_000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  const duration = hours > 0
+    ? hours + "小时" + minutes + "分钟"
+    : totalMinutes > 0 ? minutes + "分钟" : "不足1分钟";
+  return { completedAt, label: isLate ? "超时送达" : "提前送达", duration, isLate };
 }
 
 export function MetricCard({
@@ -5253,7 +5318,13 @@ export const OrderCard = memo(function OrderCard({
         <div className="mt-2.5 flex flex-col gap-2 border-t border-black/6 pt-2.5 dark:border-white/6 lg:flex-row lg:items-center lg:justify-between lg:pt-3.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-3">
             {completed ? (
-              <OrderTimingBadge label={completionLabel} time={footerCompletedAt} tone={deliveryCompletion?.label === "超时送达" ? "late" : "complete"} />
+              <OrderTimingBadge
+                label={completionLabel}
+                time={deliveryCompletion?.duration ?? footerCompletedAt}
+                tone={deliveryCompletion?.isLate ? "late" : "complete"}
+                actualDeliveryTime={deliveryCompletion?.duration && !deliveryCompletion.isLate ? footerCompletedAt : undefined}
+                title={deliveryCompletion?.isLate && footerCompletedAt ? "实际送达 " + footerCompletedAt : undefined}
+              />
             ) : null}
             {cancelled ? (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400 sm:text-xs">
