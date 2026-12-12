@@ -265,18 +265,20 @@ export function toCurrency(value: number | null | undefined) {
   return `¥${amount.toFixed(2)}`;
 }
 
-export function OrderTimingBadge({ label, time, tone = "neutral", title, actualDeliveryTime, icon, className }: {
+export function OrderTimingBadge({ label, time, tone = "neutral", title, actualDeliveryTime, compact = false, icon, className }: {
   label: ReactNode;
   time?: string | null;
   tone?: "neutral" | "complete" | "late" | "pending";
   title?: string;
   actualDeliveryTime?: string | null;
+  compact?: boolean;
   icon?: ReactNode;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const badgeClassName = cn(
-      "inline-flex min-h-6 min-w-0 max-w-full gap-1.5 rounded-full px-2 py-1 text-[11px] leading-4",
+      "inline-flex min-h-6 min-w-0 max-w-full rounded-full px-2 py-1 text-[11px] leading-4",
+      (!compact || icon) && "gap-1.5",
       icon ? "items-center" : "items-baseline",
       tone === "late"
         ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
@@ -1572,7 +1574,7 @@ export function getDeliveryCompletion(order: DeliveryTimingOrder, deadlineDispla
   const beforeWindow = Boolean(order.isSubscribe) && compareTo(windowStart) < 0;
   const isLate = deadlineDifference > 0 || beforeWindow;
   if (!isLate && (order.isSubscribe || deadlineDifference === 0)) {
-    return { completedAt, label: "准时送达", duration: null, isLate: false };
+    return { completedAt, label: "准时", duration: null, isLate: false };
   }
 
   const boundary = beforeWindow ? windowStart : deadline;
@@ -1583,7 +1585,7 @@ export function getDeliveryCompletion(order: DeliveryTimingOrder, deadlineDispla
   const duration = hours > 0
     ? hours + "小时" + minutes + "分钟"
     : totalMinutes > 0 ? minutes + "分钟" : Math.max(1, totalSeconds) + "秒";
-  return { completedAt, label: isLate ? "超时送达" : "提前送达", duration, isLate };
+  return { completedAt, label: isLate ? "超时" : "提前", duration, isLate };
 }
 
 export function MetricCard({
@@ -5327,6 +5329,7 @@ export const OrderCard = memo(function OrderCard({
             {completed ? (
               <OrderTimingBadge
                 label={completionLabel}
+                compact={Boolean(deliveryCompletion?.label)}
                 time={deliveryCompletion?.duration ?? footerCompletedAt}
                 tone={deliveryCompletion?.isLate ? "late" : "complete"}
                 actualDeliveryTime={deliveryCompletion?.duration ? footerCompletedAt : undefined}

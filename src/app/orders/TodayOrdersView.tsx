@@ -409,6 +409,7 @@ function CompactTodayOrderCard({
             {deliveryCompletion?.label ? (
               <OrderTimingBadge
                 label={deliveryCompletion.label}
+                compact
                 time={deliveryCompletion.duration ?? completionTime}
                 tone={deliveryCompletion.isLate ? "late" : "complete"}
                 actualDeliveryTime={deliveryCompletion.duration ? completionTime : undefined}
