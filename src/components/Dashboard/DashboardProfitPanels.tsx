@@ -334,14 +334,14 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
       {/* 顶栏 */}
       <div className="relative z-10 flex items-center justify-between gap-2 sm:gap-3">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
             <Store className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
-          <h2 className="shrink-0 whitespace-nowrap text-[11px] font-black uppercase tracking-[0.1em] text-muted-foreground sm:tracking-[0.16em]">
+          <h2 className="shrink-0 whitespace-nowrap text-base font-black tracking-tight text-foreground sm:text-lg">
             平台利润
           </h2>
-          <span className="hidden shrink-0 rounded-full border border-black/6 bg-black/[0.025] px-2 py-0.5 font-mono text-[10px] font-bold text-muted-foreground sm:inline-flex dark:border-white/8 dark:bg-white/[0.04]">
-            盈利与结构
+          <span className="rounded-full bg-black/5 px-2 py-1 text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums dark:bg-white/6">
+            {countFormatter.format(total.orders)} 单
           </span>
           {hasAnyData && hasPublicExpenseGap ? (
             <span className="hidden text-[11px] text-muted-foreground/75 tabular-nums md:inline">
@@ -354,63 +354,6 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {total.orders > 0 ? (
-            <div className="hidden items-center gap-2.5 text-[11px] text-muted-foreground xl:inline-flex">
-              {avgOrderValue !== null ? (
-                <span>
-                  平均客单{" "}
-                  <strong className="font-mono font-bold text-foreground tabular-nums">
-                    {formatMoney(avgOrderValue)}
-                  </strong>
-                </span>
-              ) : null}
-              {topByOrders ? (
-                <>
-                  <span aria-hidden="true" className="text-muted-foreground/30">·</span>
-                  <span>
-                    主力{" "}
-                    <strong className="font-semibold text-foreground">
-                      {getPlatformMeta(topByOrders.platform)?.name || topByOrders.platform}
-                    </strong>{" "}
-                    <span className="font-mono tabular-nums">
-                      {((topByOrders.orders / total.orders) * 100).toFixed(1)}%
-                    </span>
-                  </span>
-                </>
-              ) : null}
-              {avgNetProfit !== null ? (
-                <>
-                  <span aria-hidden="true" className="text-muted-foreground/30">·</span>
-                  <span>
-                    单均净利{" "}
-                    <strong className={cn("font-mono font-bold tabular-nums", amountColor(avgNetProfit))}>
-                      {formatMoney(avgNetProfit)}
-                    </strong>
-                  </span>
-                </>
-              ) : null}
-            </div>
-          ) : null}
-
-          {total.orders > 0 ? (
-            <div className="inline-flex shrink-0 items-center overflow-hidden rounded-full border border-black/8 bg-black/[0.025] p-0.5 text-[10px] font-bold whitespace-nowrap tabular-nums sm:text-[11px] dark:border-white/10 dark:bg-white/[0.04]">
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-emerald-700 sm:px-2.5 dark:text-emerald-400">
-                <ShieldCheck className="size-3 shrink-0" aria-hidden="true" />
-                <span>
-                  <span className="hidden sm:inline">全渠道</span>真单率 {trueRate.toFixed(1)}%
-                </span>
-              </span>
-              <span className="px-1.5 py-0.5 font-mono text-muted-foreground sm:px-2.5">
-                <span className="hidden sm:inline">共 </span>
-                {countFormatter.format(total.orders)} 单
-              </span>
-            </div>
-          ) : (
-            <span className="inline-flex shrink-0 items-center rounded-full border border-black/8 bg-black/[0.025] px-2.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground tabular-nums sm:text-[11px] dark:border-white/10 dark:bg-white/[0.04]">
-              共 0 单
-            </span>
-          )}
-
           {hasAnyData ? (
             <button
               type="button"
@@ -418,7 +361,7 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
               aria-controls={desktopTableId}
               onClick={() => setIsDesktopTableOpen((prev) => !prev)}
               className={cn(
-                "hidden h-[26px] shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold whitespace-nowrap transition-colors active:scale-[0.98] md:inline-flex",
+                "hidden h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-bold whitespace-nowrap transition-colors active:scale-[0.98] md:inline-flex",
                 isDesktopTableOpen
                   ? "border-black/14 bg-black/[0.05] text-foreground dark:border-white/18 dark:bg-white/[0.09]"
                   : "border-black/8 bg-white/75 text-muted-foreground hover:border-black/14 hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/18 dark:hover:text-foreground",
@@ -441,11 +384,31 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
         <div className="relative z-10 mt-3 flex flex-col gap-3">
           {/* 全渠道份额彩色分段流体条 + 图例（按订单占比降序） */}
           {total.orders > 0 ? (
-            <div className="space-y-2 rounded-2xl border border-black/6 bg-white/60 p-2.5 backdrop-blur-sm dark:border-white/8 dark:bg-white/[0.02] sm:px-3.5 sm:py-3">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="flex items-center gap-1.5 font-black text-foreground">
-                  <span className="size-1.5 rounded-full bg-primary" />
-                  全渠道份额分布
+            <div className="space-y-3">
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-2xl bg-linear-to-r from-emerald-500/[0.075] via-slate-500/[0.035] to-sky-500/[0.065] px-3 py-3 text-xs text-muted-foreground ring-1 ring-black/5 ring-inset sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-black/8 sm:px-0 dark:ring-white/8 dark:sm:divide-white/10">
+                {[
+                  { label: "合计净利", value: formatMoney(total.profit), color: amountColor(total.profit) },
+                  { label: "平均客单", value: avgOrderValue === null ? "—" : formatMoney(avgOrderValue), color: "text-foreground" },
+                  { label: "单均净利", value: avgNetProfit === null ? "—" : formatMoney(avgNetProfit), color: amountColor(avgNetProfit ?? 0) },
+                  { label: "真单率", value: trueRate.toFixed(1) + "%", color: "text-sky-700 dark:text-sky-400", icon: ShieldCheck },
+                ].map(({ label, value, color, icon: Icon }) => (
+                  <div key={label} className="min-w-0 sm:px-4">
+                    <dt className="flex items-center gap-1 font-medium">
+                      {Icon && <Icon aria-hidden="true" className="size-3.5" />}
+                      {label}
+                    </dt>
+                    <dd className={cn("mt-1 font-mono text-base font-bold tracking-tight wrap-anywhere tabular-nums lg:text-xl", color)}>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="flex flex-wrap items-center gap-2 font-bold text-foreground">
+                  订单份额
+                  {topByOrders && (
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      {getPlatformMeta(topByOrders.platform)?.name || topByOrders.platform}居首 · {((topByOrders.orders / total.orders) * 100).toFixed(1)}%
+                    </span>
+                  )}
                 </span>
                 <div className="flex items-center gap-3 font-mono text-[10px] text-muted-foreground tabular-nums sm:text-[11px]">
                   <span className="inline-flex items-center gap-1">
@@ -468,7 +431,7 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
               <div
                 role="img"
                 aria-label={`全渠道订单份额：${shareRows.map((row) => `${row.platform} ${(row.orders / total.orders * 100).toFixed(1)}%`).join("，")}`}
-                className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-black/5 p-px dark:bg-white/6 sm:h-2.5"
+                className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full sm:h-3"
               >
                 {shareRows.map((row) => {
                   const pct = (row.orders / total.orders) * 100;
@@ -477,7 +440,7 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
                       key={row.platform}
                       title={`${row.platform}：${countFormatter.format(row.orders)}单（${pct.toFixed(1)}%）`}
                       className={cn(
-                        "h-full min-w-[3px] rounded-full transition-all duration-500",
+                        "h-full min-w-[3px] rounded-sm shadow-[inset_0_1px_1px_#ffffff52] transition-all duration-500",
                         PLATFORM_BAR_COLORS[row.platform] || "bg-primary",
                       )}
                       style={{ flex: row.orders }}
@@ -486,7 +449,7 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
                 })}
               </div>
 
-              <div className="hidden flex-wrap items-center gap-x-4 gap-y-1 text-[11px] sm:flex">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] sm:text-xs">
                 {shareRows.map((row) => {
                   const meta = getPlatformMeta(row.platform);
                   const pct = ((row.orders / total.orders) * 100).toFixed(1);
@@ -504,20 +467,12 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
                       )}
                       <span className="font-bold text-foreground">{meta?.name || row.platform}</span>
                       <span className="font-mono text-muted-foreground tabular-nums">{pct}%</span>
-                      <span className="font-mono text-[10px] text-muted-foreground/65 tabular-nums">
+                      <span className="hidden font-mono text-[11px] text-muted-foreground tabular-nums sm:inline">
                         ({countFormatter.format(row.orders)}单)
                       </span>
                     </div>
                   );
                 })}
-                {!isDesktopTableOpen ? (
-                  <span className="ml-auto hidden items-baseline gap-1.5 text-[11px] text-muted-foreground md:inline-flex">
-                    <span>合计净利</span>
-                    <strong className={cn("font-mono text-xs font-black tabular-nums", amountColor(total.profit))}>
-                      {formatMoney(total.profit)}
-                    </strong>
-                  </span>
-                ) : null}
               </div>
             </div>
           ) : !isDesktopTableOpen ? (
@@ -540,7 +495,7 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
           >
             <table className="w-full table-fixed border-collapse text-left">
               <thead>
-                <tr className="border-b border-black/6 bg-black/[0.018] text-[11px] font-semibold text-muted-foreground/85 dark:border-white/7 dark:bg-white/[0.02]">
+                <tr className="border-b border-black/6 bg-slate-500/5 text-xs font-semibold text-muted-foreground dark:border-white/7 dark:bg-white/[0.04]">
                   <th scope="col" className="w-[21%] py-2.5 pl-4 pr-2 lg:w-[18%] xl:w-[16%]">
                     平台
                   </th>
@@ -600,7 +555,7 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
                     <tr
                       key={row.platform}
                       className={cn(
-                        "group transition-colors hover:bg-black/[0.022] dark:hover:bg-white/[0.028]",
+                        "group transition-colors hover:bg-sky-500/5 dark:hover:bg-sky-400/5",
                         isTopProfit && "bg-amber-500/[0.028] dark:bg-amber-500/[0.032]",
                         !hasActivity && "opacity-45 hover:opacity-75",
                       )}
@@ -754,11 +709,11 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
                               </span>
                               <span
                                 aria-hidden="true"
-                                className="h-[2.5px] w-14 overflow-hidden rounded-full bg-black/6 dark:bg-white/8"
+                                className="h-1 w-14 overflow-hidden rounded-full bg-black/6 dark:bg-white/8"
                               >
                                 <span
                                   className={cn(
-                                    "ml-auto block h-full rounded-full",
+                                    "block h-full rounded-full",
                                     safeProfit < 0 ? "bg-rose-500/75" : "bg-emerald-500/75",
                                   )}
                                   style={{ width: `${marginBarPct}%` }}
@@ -786,7 +741,7 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
                   const totalMeta = getPlatformMeta("全渠道");
                   const totalMarginPct = total.userPaid > 0.005 ? (total.profit / total.userPaid) * 100 : null;
                   return (
-                    <tr className="border-t border-black/8 bg-black/[0.022] dark:border-white/10 dark:bg-white/[0.032]">
+                    <tr className="border-t border-black/8 bg-slate-500/5 dark:border-white/10 dark:bg-white/[0.045]">
                       <td className="py-2.5 pl-4 pr-2">
                         <div className="flex min-w-0 items-center gap-2.5">
                           {totalMeta?.iconSrc ? (
@@ -881,11 +836,11 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
                               </span>
                               <span
                                 aria-hidden="true"
-                                className="h-[2.5px] w-14 overflow-hidden rounded-full bg-black/8 dark:bg-white/10"
+                                className="h-1 w-14 overflow-hidden rounded-full bg-black/8 dark:bg-white/10"
                               >
                                 <span
                                   className={cn(
-                                    "ml-auto block h-full rounded-full",
+                                    "block h-full rounded-full",
                                     normalizeZero(total.profit) < 0 ? "bg-rose-500" : "bg-emerald-500",
                                   )}
                                   style={{
@@ -935,34 +890,13 @@ export function PlatformProfitOverview({ data }: { data: StatsData | null }) {
             ))}
           </div>
 
-          {/* 中窄屏补充摘要（xl+ 桌面端已在顶栏展示） */}
-          {(total.orders > 0 || hasPublicExpenseGap) ? (
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-0.5 text-[10px] text-muted-foreground xl:hidden">
-              {total.orders > 0 && avgOrderValue !== null ? (
-                <span>
-                  平均客单{" "}
-                  <strong className="font-mono font-bold text-foreground tabular-nums">
-                    {formatMoney(avgOrderValue)}
-                  </strong>
-                  {avgNetProfit !== null ? (
-                    <>
-                      {" "}· 单均净利{" "}
-                      <strong className={cn("font-mono font-bold tabular-nums", amountColor(avgNetProfit))}>
-                        {formatMoney(avgNetProfit)}
-                      </strong>
-                    </>
-                  ) : null}
-                </span>
-              ) : null}
-              {hasPublicExpenseGap ? (
-                <span className="text-muted-foreground/80 md:hidden">
-                  {operatingExpense > 0.005
-                    ? `已扣经营成本 ${formatMoney(operatingExpense)}`
-                    : "已扣公共经营费用"}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
+          {hasPublicExpenseGap && (
+            <span className="text-[11px] text-muted-foreground md:hidden">
+              {operatingExpense > 0.005
+                ? `已扣经营成本 ${formatMoney(operatingExpense)}`
+                : "已扣公共经营费用"}
+            </span>
+          )}
         </div>
       ) : (
         <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-black/10 bg-black/[0.014] px-4 py-4 dark:border-white/10 dark:bg-white/[0.016]">
@@ -1010,18 +944,6 @@ const HEAT_LEVEL_CLASSES: Record<HeatLevel, string> = {
   2: "bg-emerald-300/80 dark:bg-emerald-500/[0.34]",
   3: "bg-emerald-500/75 dark:bg-emerald-500/[0.62]",
   4: "bg-emerald-500 dark:bg-[#10c488]",
-};
-
-// 零外扩极简内描边选中态：不膨胀占位、无多余霓虹外发光
-const HEAT_SELECTED_INSET_CLASSES: Record<HeatLevel, string> = {
-  [-3]: "shadow-[inset_0_0_0_2px_rgba(255,255,255,0.92)] dark:shadow-[inset_0_0_0_1.75px_rgba(255,255,255,0.92)]",
-  [-2]: "shadow-[inset_0_0_0_1.75px_#e11d48] dark:shadow-[inset_0_0_0_1.5px_#fda4af]",
-  [-1]: "shadow-[inset_0_0_0_1.75px_#f43f5e] dark:shadow-[inset_0_0_0_1.5px_#fb7185]",
-  0: "shadow-[inset_0_0_0_1.75px_#475569] dark:shadow-[inset_0_0_0_1.5px_rgba(226,232,240,0.8)]",
-  1: "shadow-[inset_0_0_0_1.75px_#10b981] dark:shadow-[inset_0_0_0_1.5px_#34d399]",
-  2: "shadow-[inset_0_0_0_1.75px_#059669] dark:shadow-[inset_0_0_0_1.5px_#6ee7b7]",
-  3: "shadow-[inset_0_0_0_1.75px_rgba(255,255,255,0.9)] dark:shadow-[inset_0_0_0_1.5px_#a7f3d0]",
-  4: "shadow-[inset_0_0_0_2px_rgba(255,255,255,0.94)] dark:shadow-[inset_0_0_0_1.75px_rgba(255,255,255,0.94)]",
 };
 
 function parseUtcDate(dateStr: string): Date {
@@ -1757,62 +1679,45 @@ export function NetProfitCalendar({
 
   return (
     <div className="min-w-0 space-y-3">
-      {/* 顶部摘要统计 + 年份切换 / 当前范围徽章（移动端收紧为 2 行紧凑条，桌面端单行展开） */}
-      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2.5">
-        <div className="flex min-w-0 flex-col gap-2 rounded-2xl border border-black/6 bg-black/[0.015] px-3 py-2.5 text-xs text-muted-foreground dark:border-white/7 dark:bg-white/[0.02] sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1.5 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:dark:bg-transparent">
-          {/* 行 1（移动端左右分布：总净利 + 日均） */}
-          <div className="flex w-full items-baseline justify-between gap-2 sm:w-auto">
-            <span className="inline-flex min-w-0 items-baseline gap-1.5 text-foreground">
-              <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
-                {summaryPrefix}（{windowPoints.length}天）
-              </span>
-              <strong className={cn("truncate font-mono text-[15px] font-black tabular-nums", amountColor(stats.totalProfit))}>
+      <div className={cn(
+        "flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl bg-linear-to-r via-slate-500/[0.035] to-sky-500/[0.05] px-3 py-3 ring-1 ring-black/5 ring-inset sm:px-4 dark:ring-white/8",
+        stats.totalProfit < 0 ? "from-rose-500/10" : "from-emerald-500/[0.085]",
+      )}>
+        <div className="flex min-w-0 flex-1 basis-72 flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground tabular-nums">
+          <dl className="flex w-full flex-wrap items-center justify-between gap-x-5 gap-y-2 sm:w-auto">
+            <div>
+              <dt>{summaryPrefix}净利 · {windowPoints.length} 天</dt>
+              <dd className={cn("mt-0.5 font-mono text-lg font-bold tracking-tight sm:text-xl", amountColor(stats.totalProfit))}>
                 {formatMoney(stats.totalProfit)}
-              </strong>
-            </span>
-            <span className="shrink-0 font-mono text-[10px] text-muted-foreground/85 tabular-nums sm:hidden">
-              日均{" "}
-              <strong className={cn("font-bold", amountColor(stats.avgDaily))}>
+              </dd>
+            </div>
+            <div className="text-right sm:border-l sm:border-black/10 sm:pl-5 sm:text-left dark:sm:border-white/10">
+              <dt>日均净利</dt>
+              <dd className="mt-0.5 font-mono text-lg font-bold tracking-tight text-foreground sm:text-xl">
                 {formatMoney(stats.avgDaily)}
-              </strong>
-            </span>
-          </div>
-
-          <span aria-hidden="true" className="hidden text-muted-foreground/30 sm:inline">|</span>
-
-          {/* 行 2（移动端：盈亏天数 + 连盈/峰值徽章紧凑收拢；桌面端无缝摊平） */}
-          <div className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-t border-black/5 pt-2 dark:border-white/6 sm:contents sm:border-0 sm:pt-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] tabular-nums sm:gap-x-2.5">
-              <span className="inline-flex items-center gap-1">
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                盈 {stats.profitDays}
-                <span className="hidden sm:inline"> 天</span>
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="size-1.5 rounded-full bg-rose-500" />
-                亏 {stats.lossDays}
-                <span className="hidden sm:inline"> 天</span>
-              </span>
-              {stats.flatDays > 0 ? (
-                <span className="inline-flex items-center gap-1 text-muted-foreground/75">
-                  <span className="size-1.5 rounded-full bg-muted-foreground/45" />
-                  平 {stats.flatDays}
-                </span>
-              ) : null}
-              <span className="hidden text-muted-foreground/85 md:inline">
-                日均{" "}
-                <strong className={cn("font-bold", amountColor(stats.avgDaily))}>
-                  {formatMoney(stats.avgDaily)}
-                </strong>
-              </span>
+              </dd>
+            </div>
+          </dl>
+          <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-black/5 pt-2 sm:w-auto sm:border-0 sm:pt-0 dark:border-white/8">
+            <div className="min-w-36 space-y-1.5">
+              <div className="flex justify-between gap-3 text-[11px] font-medium">
+                <span className="text-emerald-700 dark:text-emerald-400">盈 {stats.profitDays} 天</span>
+                <span className="text-rose-600 dark:text-rose-400">亏 {stats.lossDays} 天</span>
+                {stats.flatDays > 0 && <span>平 {stats.flatDays} 天</span>}
+              </div>
+              <div aria-hidden="true" className="flex h-1.5 overflow-hidden rounded-full">
+                <span className="bg-emerald-500" style={{ flex: stats.profitDays }} />
+                <span className="bg-rose-500" style={{ flex: stats.lossDays }} />
+                <span className="bg-slate-400/40" style={{ flex: stats.flatDays }} />
+              </div>
             </div>
 
             {stats.longestStreak >= 2 || stats.peakPoint ? (
-              <div className="flex flex-wrap items-center gap-1.5 sm:contents">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {stats.longestStreak >= 2 ? (
                   <span className="inline-flex items-center gap-0.5 rounded-full border border-emerald-500/20 bg-emerald-500/8 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 tabular-nums sm:gap-1 sm:px-2 dark:text-emerald-400">
                     <Flame className="size-2.5 shrink-0 sm:size-3" aria-hidden="true" />
-                    连盈 {stats.longestStreak}天
+                    最长连盈 {stats.longestStreak} 天
                   </span>
                 ) : null}
 
@@ -1827,7 +1732,7 @@ export function NetProfitCalendar({
                     className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-amber-500/22 bg-amber-500/8 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-700 tabular-nums transition-colors hover:bg-amber-500/15 sm:gap-1 sm:px-2 dark:text-amber-300"
                   >
                     <Trophy className="size-2.5 shrink-0" aria-hidden="true" />
-                    <span className="hidden sm:inline">峰值</span>
+                    <span>峰值</span>
                     {formatMoney(stats.peakPoint.netProfit)}
                   </button>
                 ) : null}
@@ -2002,8 +1907,7 @@ export function NetProfitCalendar({
                         cellRadiusClass,
                         HEAT_LEVEL_CLASSES[level],
                         HEAT_DAY_TEXT_CLASSES[level],
-                        isToday && !isSelected && "z-[1] ring-[1.5px] ring-inset ring-sky-500/80 dark:ring-sky-400/85",
-                        isSelected && cn("z-10 ring-0", HEAT_SELECTED_INSET_CLASSES[level]),
+                        isSelected && "z-10 shadow-sm",
                       )}
                     >
                       <span
@@ -2184,7 +2088,7 @@ export function NetProfitCalendar({
                                 HEAT_LEVEL_CLASSES[level],
                                 HEAT_DAY_TEXT_CLASSES[level],
                                 isToday && !isSelected && "z-[1] ring-[1.5px] ring-inset ring-sky-500/80 dark:ring-sky-400/85",
-                                isSelected && cn("z-10 ring-0", HEAT_SELECTED_INSET_CLASSES[level]),
+                                isSelected && "z-10 shadow-sm",
                               )}
                             >
                               {isSelected ? (
@@ -2304,7 +2208,7 @@ export function NetProfitCalendar({
           aria-live="polite"
           aria-label="单日净利润详情"
           className={cn(
-            "min-w-0 rounded-2xl border border-black/7 bg-white/65 p-3.5 dark:border-white/9 dark:bg-white/[0.025] sm:p-4",
+            "min-w-0 rounded-2xl border border-sky-500/15 bg-linear-to-b from-sky-500/[0.045] to-transparent to-40% p-3.5 dark:border-sky-400/20 sm:p-4",
             isSideBySide
               ? isMobileDetailOpen
                 ? "flex flex-col"
@@ -2469,11 +2373,11 @@ export function NetProfitCalendar({
                     </div>
 
                     {breakdownRows.length > 0 ? (
-                      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-black/6 pt-2.5 text-xs dark:border-white/8">
+                      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-x-4 gap-y-2.5 border-t border-black/6 pt-3 text-xs dark:border-white/8">
                         {breakdownRows.map((item) => (
-                          <div key={item.label} className="flex items-center justify-between gap-1">
-                            <dt className="truncate text-[11px] text-muted-foreground">{item.label}</dt>
-                            <dd className={cn("shrink-0 font-mono text-[11px] font-semibold tabular-nums", item.tone)}>
+                          <div key={item.label} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                            <dt className="text-muted-foreground">{item.label}</dt>
+                            <dd className={cn("ml-auto font-mono font-semibold wrap-anywhere tabular-nums", item.tone)}>
                               {item.value}
                             </dd>
                           </div>
@@ -2666,11 +2570,11 @@ export function NetProfitCalendar({
               </div>
 
               {breakdownRows.length > 0 ? (
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-black/6 pt-2.5 text-xs dark:border-white/8">
+                <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-x-4 gap-y-2.5 border-t border-black/6 pt-3 text-xs dark:border-white/8">
                   {breakdownRows.map((item) => (
-                    <div key={item.label} className="flex items-center justify-between gap-1.5">
-                      <dt className="truncate text-[11px] text-muted-foreground">{item.label}</dt>
-                      <dd className={cn("shrink-0 font-mono text-[11px] font-semibold tabular-nums", item.tone)}>
+                    <div key={item.label} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                      <dt className="text-muted-foreground">{item.label}</dt>
+                      <dd className={cn("ml-auto font-mono font-semibold wrap-anywhere tabular-nums", item.tone)}>
                         {item.value}
                       </dd>
                     </div>
@@ -2832,7 +2736,7 @@ export function NetProfitCalendar({
                         className={cn(
                           "group relative flex w-full cursor-pointer flex-col gap-1.5 rounded-[10px] border px-2.5 py-2 text-left transition-colors duration-150",
                           isCurrent
-                            ? "border-black/[0.07] bg-black/[0.04] dark:border-white/[0.09] dark:bg-white/[0.065]"
+                            ? "border-sky-500/25 bg-sky-500/[0.075] dark:border-sky-400/30 dark:bg-sky-400/10"
                             : "border-transparent hover:bg-black/[0.025] dark:hover:bg-white/[0.03]",
                         )}
                       >
@@ -2877,7 +2781,7 @@ export function NetProfitCalendar({
                           </span>
                           <span
                             className={cn(
-                              "shrink-0 font-mono text-[11px] font-bold tabular-nums",
+                              "shrink-0 font-mono text-xs font-bold tabular-nums",
                               amountColor(safeNet),
                             )}
                           >
@@ -2886,7 +2790,7 @@ export function NetProfitCalendar({
                         </div>
                         <span
                           aria-hidden="true"
-                          className="block h-[2px] w-full overflow-hidden rounded-full bg-black/[0.045] dark:bg-white/[0.06]"
+                          className="block h-1 w-full overflow-hidden rounded-full bg-black/[0.045] dark:bg-white/[0.06]"
                         >
                           <span
                             className={cn(

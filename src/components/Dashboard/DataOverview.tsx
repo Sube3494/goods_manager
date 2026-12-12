@@ -9,7 +9,7 @@ import { DashboardBusinessTrendPoint, Shop, StatsData } from "@/lib/types";
 import { PromotionCalendarModal } from "@/app/orders/PromotionCalendarModal";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateRangePicker } from "@/components/ui/DateRangePicker";
-import { RefreshCw, X, Layers, ArrowUpRight, Store, ReceiptText, Truck, Megaphone, Repeat2, Ellipsis, BadgePercent, Wallet } from "lucide-react";
+import { ChartSpline, ChartColumn, RefreshCw, X, Layers, ArrowUpRight, Store, ReceiptText, Truck, Megaphone, Repeat2, Ellipsis, BadgePercent, Wallet } from "lucide-react";
 import { format } from "date-fns";
 import { cn, getPlatformMeta } from "@/lib/utils";
 import { OverviewAiPanel } from "@/components/Dashboard/OverviewAiPanel";
@@ -806,7 +806,7 @@ function ChartTooltip({
             <span className="inline-flex min-w-0 items-center gap-1.5 text-slate-400 dark:text-slate-500">
               <span
                 aria-hidden="true"
-                className={cn("h-2.5 w-1 shrink-0 rounded-full", orderScope === "true" ? "bg-emerald-500" : "bg-sky-500")}
+                className={cn("h-2.5 w-1 shrink-0 rounded-full", orderScope === "true" ? "bg-blue-500" : "bg-sky-500")}
               />
               <span className="truncate">{orderScope === "true" ? "当日真单" : "当日单量"}</span>
             </span>
@@ -815,7 +815,7 @@ function ChartTooltip({
                 className={cn(
                   "font-bold",
                   orderScope === "true"
-                    ? "text-emerald-600 dark:text-emerald-400"
+                    ? "text-blue-600 dark:text-blue-400"
                     : "text-sky-600 dark:text-sky-400",
                 )}
               >
@@ -941,11 +941,11 @@ export function OrderScopeToggle({
   const options = isSmall
     ? ([
         { value: "all", label: "全部", dot: "bg-sky-500" },
-        { value: "true", label: "仅真单", dot: "bg-emerald-500" },
+        { value: "true", label: "仅真单", dot: "bg-blue-500" },
       ] as const)
     : ([
         { value: "all", label: "全部订单", dot: "bg-sky-500" },
-        { value: "true", label: "仅真单", dot: "bg-emerald-500" },
+        { value: "true", label: "仅真单", dot: "bg-blue-500" },
       ] as const);
 
   return (
@@ -1020,7 +1020,7 @@ function CombinedOrderBarShape(props: {
   return (
     <g pointerEvents="none">
       <rect x={x} y={y} width={width} height={height} rx={rx} fill={`url(#${fillId})`} />
-      <rect x={x} y={y} width={width} height={capH} rx={Math.min(1, rx)} fill={capColor} fillOpacity={0.68} />
+      <rect x={x} y={y} width={width} height={capH} rx={Math.min(1, rx)} fill={capColor} fillOpacity={0.85} />
     </g>
   );
 }
@@ -1141,141 +1141,73 @@ export function BusinessTrendPanel({
   const profitSummary = useMemo(() => computeProfitSummary(unifiedTrend), [unifiedTrend]);
   const orderSeriesKey = orderScope === "true" ? "trueOrderCount" : "orderCount";
   const orderSummary = useMemo(() => computeOrderSummary(unifiedTrend, orderSeriesKey), [unifiedTrend, orderSeriesKey]);
-  const hasProfitPeak = profitSummary.max > 0;
-  const hasProfitTrough = profitSummary.min < 0;
-  const hasBothProfitExtrema = hasProfitPeak && hasProfitTrough;
   const isTrueOrder = orderScope === "true";
-  const barColor = isTrueOrder ? "#10b981" : "#0ea5e9";
-  const barCapColor = isTrueOrder ? "#34d399" : "#38bdf8";
+  const barColor = isTrueOrder ? "#3b82f6" : "#0ea5e9";
+  const barCapColor = isTrueOrder ? "#60a5fa" : "#38bdf8";
   const barFillId = chartUid + "-order-bar-" + orderScope;
   const useCustomBarShape = unifiedTrend.length <= 90;
 
   return (
     <section className="relative z-20 min-w-0 rounded-[28px] border border-black/8 bg-white/75 p-4 shadow-xs backdrop-blur-sm hover:z-[25] focus-within:z-[25] dark:border-white/10 dark:bg-white/4 sm:p-5">
       {header}
-      {/* 双指标摘要带：兼具左轴曲线 / 右轴柱状图例语义 */}
-      {!trendShopError && unifiedTrend.length > 0 ? (
-        <div
-          className={cn(
-            "mb-2.5 flex flex-col gap-2 border-b border-black/[0.045] pb-3 text-[11px] text-muted-foreground transition-opacity duration-150 dark:border-white/[0.05] lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-5 lg:gap-y-1.5 lg:pb-2.5",
-            isTrendShopLoading && "opacity-55",
-          )}
-        >
-          {/* 左侧：净利润（曲线） */}
-          <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1">
-            <div className="flex items-baseline justify-between gap-2.5 sm:justify-start">
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-[2.5px] w-3 shrink-0 rounded-full bg-emerald-500" />
-                <span className="text-[10.5px] text-muted-foreground/80 sm:text-[10px]">净利</span>
-                <strong
-                  className={cn(
-                    "font-mono text-[15px] font-black tracking-tight tabular-nums sm:text-sm sm:tracking-normal",
-                    profitSummary.total > 0
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : profitSummary.total < 0
-                        ? "text-rose-500 dark:text-rose-400"
-                        : "text-foreground",
-                  )}
-                >
-                  {money(profitSummary.total)}
-                </strong>
+      {!trendShopError && unifiedTrend.length > 0 && (
+        <div className={cn(
+          "mb-3 grid gap-2 text-xs tabular-nums text-muted-foreground transition-opacity sm:grid-cols-2 sm:gap-3",
+          isTrendShopLoading && "opacity-55",
+        )}>
+          <div className={cn(
+            "min-w-0 rounded-2xl bg-linear-to-r to-transparent px-3 py-2.5 ring-1 ring-inset sm:px-4 sm:py-3",
+            profitSummary.total < 0 ? "from-rose-500/10 ring-rose-500/15" : "from-emerald-500/10 ring-emerald-500/15",
+          )}>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <ChartSpline size={16} aria-hidden="true" className={profitSummary.total < 0 ? "text-rose-500" : "text-emerald-500"} />
+                净利润
               </span>
-              <span aria-hidden="true" className="hidden text-muted-foreground/25 sm:inline">|</span>
-              <span className="font-mono text-[10.5px] tabular-nums">
-                <span className="font-sans text-muted-foreground/80">日均</span>{" "}
-                <strong className={cn("font-bold", profitSummary.avg > 0 ? "text-emerald-600/90 dark:text-emerald-400/90" : profitSummary.avg < 0 ? "text-rose-500/90 dark:text-rose-400/90" : "text-foreground")}>
-                  {money(profitSummary.avg)}
-                </strong>
+              <strong className={cn(
+                "font-mono text-lg font-bold tracking-tight wrap-anywhere sm:text-xl",
+                profitSummary.total < 0 ? "text-rose-600 dark:text-rose-400" : profitSummary.total > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-foreground",
+              )}>{money(profitSummary.total)}</strong>
+              <span className="ml-auto inline-flex items-center gap-1">
+                {unifiedTrend.length >= 2 && profitSummary.hasVariance && (
+                  <span aria-hidden="true" className={cn("w-4 border-t border-dashed", profitSummary.avg < 0 ? "border-rose-500" : "border-emerald-500")} />
+                )}
+                日均 <b className="font-mono font-semibold text-foreground">{money(profitSummary.avg)}</b>
               </span>
             </div>
-            {hasProfitPeak || hasProfitTrough ? (
-              <div
-                className={cn(
-                  "font-mono text-[10px] tabular-nums",
-                  hasBothProfitExtrema
-                    ? "grid grid-cols-2 gap-1.5 sm:flex sm:items-center"
-                    : "flex items-center gap-1.5",
+            {(profitSummary.peakIndex >= 0 || profitSummary.troughIndex >= 0) && (
+              <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+                {profitSummary.peakIndex >= 0 && (
+                  <span>最高 <b className="font-mono text-emerald-700 dark:text-emerald-400">{money(profitSummary.max)}</b> · {unifiedTrend[profitSummary.peakIndex].label}</span>
                 )}
-              >
-                {hasProfitPeak ? (
-                  <span
-                    className={cn(
-                      "inline-flex min-w-0 items-center rounded-full bg-emerald-500/8 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-400",
-                      hasBothProfitExtrema ? "justify-between gap-1 sm:justify-start" : "gap-1",
-                    )}
-                  >
-                    <span className="inline-flex shrink-0 items-center gap-1">
-                      <span className="size-1.5 rounded-full bg-emerald-500" />
-                      <span>峰</span>
-                    </span>
-                    <span className="truncate">{money(profitSummary.max)}</span>
-                  </span>
-                ) : null}
-                {hasProfitTrough ? (
-                  <span
-                    className={cn(
-                      "inline-flex min-w-0 items-center rounded-full bg-rose-500/8 px-2 py-0.5 font-semibold text-rose-600 dark:text-rose-400",
-                      hasBothProfitExtrema ? "justify-between gap-1 sm:justify-start" : "gap-1",
-                    )}
-                  >
-                    <span className="inline-flex shrink-0 items-center gap-1">
-                      <span className="size-1.5 rounded-full bg-rose-500" />
-                      <span>谷</span>
-                    </span>
-                    <span className="truncate">{money(profitSummary.min)}</span>
-                  </span>
-                ) : null}
+                {profitSummary.troughIndex >= 0 && (
+                  <span>最低 <b className="font-mono text-rose-600 dark:text-rose-400">{money(profitSummary.min)}</b> · {unifiedTrend[profitSummary.troughIndex].label}</span>
+                )}
               </div>
-            ) : null}
+            )}
           </div>
-
-          {/* 右侧：订单量（背景薄雾柱） */}
-          <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-t border-black/[0.04] pt-2 dark:border-white/[0.045] lg:border-t-0 lg:pt-0">
-            <div className="flex items-baseline gap-2.5">
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "h-2.5 w-1.5 shrink-0 rounded-[1.5px]",
-                    isTrueOrder ? "bg-emerald-500/75 dark:bg-emerald-400/75" : "bg-sky-500/75 dark:bg-sky-400/75",
-                  )}
-                />
-                <span className="text-[10.5px] text-muted-foreground/80 sm:text-[10px]">
-                  {isTrueOrder ? "真单" : "单量"}
-                </span>
-                <strong
-                  className={cn(
-                    "font-mono text-sm font-black tabular-nums",
-                    isTrueOrder ? "text-emerald-600 dark:text-emerald-400" : "text-sky-600 dark:text-sky-400",
-                  )}
-                >
-                  {int(orderSummary.total)}
-                  <span className="ml-0.5 font-sans text-[10px] font-semibold text-muted-foreground">单</span>
-                </strong>
+          <div className={cn(
+            "min-w-0 rounded-2xl bg-linear-to-r to-transparent px-3 py-2.5 ring-1 ring-inset sm:px-4 sm:py-3",
+            isTrueOrder ? "from-blue-500/10 ring-blue-500/15" : "from-sky-500/10 ring-sky-500/15",
+          )}>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <ChartColumn size={16} aria-hidden="true" className={isTrueOrder ? "text-blue-500" : "text-sky-500"} />
+                {isTrueOrder ? "真单量" : "订单量"}
               </span>
-              <span aria-hidden="true" className="text-muted-foreground/25">|</span>
-              <span className="font-mono text-[10.5px] tabular-nums">
-                <span className="font-sans text-muted-foreground/80">日均</span>{" "}
-                <strong className="font-bold text-foreground">{orderSummary.avg.toFixed(1)}</strong>{" "}
-                <span className="font-sans text-[10px] text-muted-foreground">单</span>
-              </span>
+              <strong className={cn("font-mono text-lg font-bold tracking-tight sm:text-xl", isTrueOrder ? "text-blue-600 dark:text-blue-400" : "text-sky-700 dark:text-sky-400")}>
+                {int(orderSummary.total)}<span className="ml-1 font-sans text-xs font-medium">单</span>
+              </strong>
+              <span className="ml-auto">日均 <b className="font-mono font-semibold text-foreground">{orderSummary.avg.toFixed(1)}</b> 单</span>
             </div>
-            {orderSummary.max > 0 ? (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums",
-                  isTrueOrder
-                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                    : "bg-sky-500/10 text-sky-700 dark:text-sky-300",
-                )}
-              >
-                <span className={cn("size-1.5 rounded-full", isTrueOrder ? "bg-emerald-500" : "bg-sky-500")} />
-                峰 {int(orderSummary.max)} 单
-              </span>
-            ) : null}
+            {orderSummary.peakIndex >= 0 && (
+              <div className="mt-1.5 text-[11px]">
+                最高 <b className={cn("font-mono", isTrueOrder ? "text-blue-600 dark:text-blue-400" : "text-sky-700 dark:text-sky-400")}>{int(orderSummary.max)} 单</b> · {unifiedTrend[orderSummary.peakIndex].label}
+              </div>
+            )}
           </div>
         </div>
-      ) : null}
+      )}
 
       {/* 双轴合并极光画布 */}
       {trendShopError ? (
@@ -1340,9 +1272,9 @@ export function BusinessTrendPanel({
                   ) : null}
                 </linearGradient>
                 <linearGradient id={barFillId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={barColor} stopOpacity={unifiedTrend.length > 90 ? (isTrueOrder ? 0.25 : 0.32) : (isTrueOrder ? 0.17 : 0.22)} />
-                  <stop offset="65%" stopColor={barColor} stopOpacity={isTrueOrder ? 0.06 : 0.08} />
-                  <stop offset="100%" stopColor={barColor} stopOpacity={0.008} />
+                  <stop offset="0%" stopColor={barColor} stopOpacity={unifiedTrend.length > 90 ? 0.32 : 0.4} />
+                  <stop offset="65%" stopColor={barColor} stopOpacity={0.18} />
+                  <stop offset="100%" stopColor={barColor} stopOpacity={0.055} />
                 </linearGradient>
                 <filter id={`${chartUid}-profit-glow`} x="-8%" y="-60%" width="116%" height="220%">
                   <feDropShadow
@@ -1382,7 +1314,7 @@ export function BusinessTrendPanel({
                 allowDecimals={false}
                 domain={[0, (dataMax: number) => Math.max(4, Math.ceil(dataMax * 1.45))]}
                 tickFormatter={formatCompactOrderTick}
-                tick={{ fill: "var(--muted-foreground)", fillOpacity: 0.56, fontSize: 10, fontFamily: "var(--font-mono)" }}
+                tick={{ fill: "var(--muted-foreground)", fillOpacity: 0.82, fontSize: 10.5, fontFamily: "var(--font-mono)" }}
               />
               {profitSummary.hasMixedSign ? (
                 <ReferenceLine yAxisId="profit" y={0} stroke="rgba(148,163,184,0.34)" strokeWidth={1} />
