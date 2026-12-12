@@ -335,6 +335,7 @@ function CompactTodayOrderCard({
         <div className="mt-2.5 space-y-1.5">
           {order.items.length > 0 ? order.items.map((item, itemIndex) => (
             <OrderItemBundleGroup
+              canViewProductCosts={canViewProductCosts}
               key={`${item.id || item.productNo || itemIndex}`}
               item={item}
               index={itemIndex}

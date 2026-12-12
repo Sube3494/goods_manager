@@ -225,14 +225,14 @@ export function CustomerTypeBadge({
   const isNew = type === "new";
   const Icon = isNew ? UserRoundPlus : UserRoundCheck;
   const badgeClassName = cn(
-    "inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-semibold leading-none",
+    "inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-semibold leading-none max-sm:w-[22px] max-sm:justify-center max-sm:px-0",
     isNew
       ? "bg-amber-500/15 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300"
       : "bg-teal-500/12 text-teal-800 dark:bg-teal-400/15 dark:text-teal-300",
     iconOnly && "w-[22px] justify-center px-0",
     className,
   );
-  const label = <><Icon size={12} aria-hidden="true" /><span className={iconOnly ? "sr-only" : undefined}>{isNew ? "新客" : "老客"}</span></>;
+  const label = <><Icon size={12} aria-hidden="true" /><span className={iconOnly ? "sr-only" : "max-sm:sr-only"}>{isNew ? "新客" : "老客"}</span></>;
   if (!onOpenHistory) return <span className={badgeClassName} title={title}>{label}</span>;
 
   return (
@@ -247,7 +247,7 @@ export function CustomerTypeBadge({
       }}
     >
       {label}
-      <ChevronRight size={11} aria-hidden="true" />
+      <ChevronRight size={11} className="max-sm:hidden" aria-hidden="true" />
     </button>
   );
 }
@@ -2706,12 +2706,12 @@ export function DetailStat({
 
 export function DetailBlock({
   label,
-  labelAccessory,
+  valueAccessory,
   value,
   className,
 }: {
   label: string;
-  labelAccessory?: ReactNode;
+  valueAccessory?: ReactNode;
   value: string;
   className?: string;
 }) {
@@ -2719,9 +2719,11 @@ export function DetailBlock({
     <div className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5", className)}>
       <div className="inline-flex max-w-full items-center gap-1.5">
         <span className={orderDetailLabelClassName}>{label}</span>
-        {labelAccessory}
       </div>
-      <div className="min-w-0 max-w-full wrap-anywhere text-xs font-medium leading-[18px] text-foreground tabular-nums">{value}</div>
+      <div className="min-w-0 max-w-full wrap-anywhere text-xs font-medium leading-[18px] text-foreground tabular-nums">
+        {value}
+        {valueAccessory}
+      </div>
     </div>
   );
 }
@@ -2737,11 +2739,10 @@ type MatchedProductDetail = {
   onPurchase?: () => void;
 };
 
-function MatchedProductDetails({ products = [], ignored = false, onEditMatch, compact = false }: {
+function MatchedProductDetails({ products = [], ignored = false, onEditMatch }: {
   products?: MatchedProductDetail[];
   ignored?: boolean;
   onEditMatch?: () => void;
-  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -2839,13 +2840,12 @@ function MatchedProductDetails({ products = [], ignored = false, onEditMatch, co
       <Popover.Trigger asChild>
         <button
           type="button"
+          title={editUnmatchedDirectly ? "未匹配，点击去匹配" : statusLabel}
           aria-label={editUnmatchedDirectly
             ? "未匹配，去匹配"
             : `${statusLabel}，查看系统匹配商品${onEditMatch ? "或改匹配" : ""}`}
           className={cn(
-            "order-2 inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-semibold focus-visible:outline-2 focus-visible:outline-current",
-            compact ? "size-7" : "size-8",
-            onEditMatch && !compact && "sm:w-auto sm:px-2.5",
+            "inline-flex size-[1lh] shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-current",
             hasMatch ? "bg-green-500/12 text-green-700 hover:bg-green-500/22 dark:text-green-400"
               : ignored ? "text-muted-foreground hover:bg-muted"
               : "bg-yellow-500/10 text-amber-700 hover:bg-yellow-500/20 dark:text-yellow-300",
@@ -2879,16 +2879,13 @@ function MatchedProductDetails({ products = [], ignored = false, onEditMatch, co
           }}
           onPointerLeave={(event) => closeAfterHover(event.pointerType)}
         >
-          <MatchIcon viewBox="1 1 22 22" size={13} aria-hidden="true" />
-          {onEditMatch && !compact ? (
-            <span className="hidden sm:inline">{editUnmatchedDirectly ? "去匹配" : statusLabel}</span>
-          ) : null}
+          <MatchIcon viewBox="1 1 22 22" size={11} aria-hidden="true" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           aria-label="系统匹配商品"
-          align="end"
+          align="start"
           sideOffset={8}
           collisionPadding={12}
           onOpenAutoFocus={(event) => { if (openedOnHover.current) event.preventDefault(); }}
@@ -2963,6 +2960,7 @@ export function ProductStripItem({
   originalOrderedName,
   showEditMatch = false,
   compact = false,
+  canViewProductCosts = false,
   matchedProduct,
   showMatchStatus = false,
   returnedQuantity = 0,
@@ -2994,6 +2992,7 @@ export function ProductStripItem({
   onPurchase?: () => void;
   showEditMatch?: boolean;
   compact?: boolean;
+  canViewProductCosts?: boolean;
   matchedProduct?: AutoPickOrderItem['matchedProduct'];
   showMatchStatus?: boolean;
   returnedQuantity?: number;
@@ -3045,6 +3044,8 @@ export function ProductStripItem({
 
   const isPlatformPureId = Boolean(row.sku && /^\d{7,}$/.test(String(row.sku).trim()));
   const shouldShowItemSku = Boolean(row.sku && row.sku !== "-" && !isPlatformPureId);
+  const unitCost = display.costPrice;
+  const itemBadgeClassName = "inline-flex h-4 items-center rounded-full px-1.5 font-semibold leading-none max-sm:text-[10px] sm:h-6 sm:px-2";
 
   return (
     <>
@@ -3109,6 +3110,13 @@ export function ProductStripItem({
               compact ? "text-xs leading-4" : "text-[13px] leading-5 sm:text-sm"
             )}
           >
+            {platformProduct && !isBundleComponent ? (
+              <MatchedProductDetails
+                products={matchedDetails}
+                ignored={matchMeta?.text === "无需出库"}
+                onEditMatch={showEditMatch ? onEditMatch : undefined}
+              />
+            ) : null}
             {bundleComponentCount !== undefined && bundleComponentCount > 0 && onToggleBundleExpand ? (
               <button
                 type="button"
@@ -3133,13 +3141,22 @@ export function ProductStripItem({
           </div>
           {originalOrderedName && !platformProduct ? <p className="truncate text-[10px] text-muted-foreground" title={originalOrderedName}>本单换货 · 原下单 {originalOrderedName}</p> : null}
           <div className={cn(
-            "mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium text-muted-foreground",
+            "mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 font-medium text-muted-foreground sm:gap-x-1.5",
             compact ? "text-[10px]" : "text-[11px] sm:mt-1"
           )}>
             {shouldShowItemSku ? (
-              <span className="inline-flex h-6 min-w-0 max-w-full items-center rounded-full bg-sky-500/10 px-2 font-mono font-bold leading-none text-sky-700 dark:bg-sky-400/12 dark:text-sky-300" title={row.sku}><span className="truncate">{row.sku}</span></span>
+              <span className={cn(itemBadgeClassName, "min-w-0 max-w-full bg-sky-500/10 font-mono text-sky-700 dark:bg-sky-400/12 dark:text-sky-300")} title={row.sku}><span className="truncate">{row.sku}</span></span>
             ) : null}
-            <span className="inline-flex h-6 shrink-0 items-center rounded-full bg-violet-500/10 px-2 font-bold leading-none tabular-nums text-violet-700 dark:bg-violet-400/15 dark:text-violet-300">x{row.quantity}</span>
+            <span className={cn(itemBadgeClassName, "shrink-0 bg-violet-500/10 tabular-nums text-violet-700 max-sm:px-1 max-sm:text-[9px] max-sm:font-medium dark:bg-violet-400/15 dark:text-violet-300")}>x{row.quantity}</span>
+            {canViewProductCosts && typeof unitCost === "number" && Number.isFinite(unitCost) && unitCost >= 0 ? (
+              <span
+                className={cn(itemBadgeClassName, "shrink-0 gap-1 whitespace-nowrap bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")}
+                title={display.costSource === "outbound" ? "出库单位成本" : "当前单位成本"}
+              >
+                <span className="font-medium">成本</span>
+                <span className="tabular-nums">¥{unitCost.toFixed(2)}</span>
+              </span>
+            ) : null}
             {originalOrderedName && platformProduct ? <span className="shrink-0 text-sky-700 dark:text-sky-300">本单换货</span> : null}
             {onReplaceForOrder ? (
               <button
@@ -3147,7 +3164,7 @@ export function ProductStripItem({
                 onClick={onReplaceForOrder}
                 title="仅本单换货"
                 aria-label="仅本单换货"
-                className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-sky-500/12 px-2 font-semibold leading-none text-sky-700 transition-colors hover:bg-sky-500/22 focus-visible:outline-2 focus-visible:outline-sky-500 dark:text-sky-300"
+                className={cn(itemBadgeClassName, "shrink-0 cursor-pointer gap-0.5 bg-sky-500/12 text-sky-700 transition-colors hover:bg-sky-500/22 focus-visible:outline-2 focus-visible:outline-sky-500 sm:gap-1 dark:text-sky-300")}
               >
                 <Repeat2 viewBox="1 1 22 22" className="size-[1.15em] -translate-y-px" aria-hidden="true" />
                 <span>换货</span>
@@ -3206,15 +3223,8 @@ export function ProductStripItem({
           ) : null}
         </div>
       </div>
-      <div className="flex flex-col sm:flex-row shrink-0 items-center self-center justify-end gap-1 sm:gap-1.5">
-        {platformProduct && !isBundleComponent ? (
-          <MatchedProductDetails
-            products={matchedDetails}
-            ignored={matchMeta?.text === "无需出库"}
-            onEditMatch={showEditMatch ? onEditMatch : undefined}
-            compact={compact}
-          />
-        ) : showEditMatch && onEditMatch ? (
+      <div className="flex flex-col sm:flex-row shrink-0 items-center self-center justify-end gap-1 empty:hidden sm:gap-1.5">
+        {(!platformProduct || isBundleComponent) && showEditMatch && onEditMatch ? (
           <button
             type="button"
             onClick={onEditMatch}
@@ -3349,6 +3359,7 @@ export function OrderItemBundleGroup({
   order,
   deleted,
   readOnly,
+  canViewProductCosts,
   onOpenMatchEditor,
   onRemoveBundleComponent,
   returnedItemQuantityMap,
@@ -3364,6 +3375,7 @@ export function OrderItemBundleGroup({
   order: AutoPickOrder;
   deleted: boolean;
   readOnly: boolean;
+  canViewProductCosts: boolean;
   onOpenMatchEditor: (order: AutoPickOrder, item: AutoPickOrderItem, options?: {
     autoOutbound?: boolean;
     componentIndex?: number;
@@ -3493,6 +3505,7 @@ export function OrderItemBundleGroup({
       <div className="space-y-1.5">
         {shownDisplays.map((display, compositeIndex) => (
           <ProductStripItem
+            canViewProductCosts={canViewProductCosts}
             key={`${item.productNo || item.productName}-${index}-${display.sku}-${compositeIndex}`}
             display={display}
             onPurchase={platformProduct ? undefined : purchaseAction(display)}
@@ -3529,6 +3542,7 @@ export function OrderItemBundleGroup({
           )}>
             {accessoryDisplays.map((display, accessoryIndex) => (
               <ProductStripItem
+                canViewProductCosts={canViewProductCosts}
                 key={`${item.productNo || item.productName}-${index}-accessory-${display.sku}-${accessoryIndex}`}
                 display={display}
                 onPurchase={purchaseAction(display)}
@@ -3581,6 +3595,7 @@ export function OrderItemBundleGroup({
       : (displays[0] || getOrderItemDisplay(item, order.platform));
     return (
       <ProductStripItem
+        canViewProductCosts={canViewProductCosts}
         key={`${item.productNo || item.productName}-${index}-${display.sku}-0`}
         display={display}
         onPurchase={purchaseAction(display, !isCompositeMatch)}
@@ -3615,6 +3630,7 @@ export function OrderItemBundleGroup({
     <div className="space-y-1.5">
       {/* 主商品（本体） */}
       <ProductStripItem
+        canViewProductCosts={canViewProductCosts}
         display={mainDisplay}
         onPurchase={purchaseAction(mainDisplay, true)}
         platformProduct={platformProduct}
@@ -3655,6 +3671,7 @@ export function OrderItemBundleGroup({
         )}>
           {componentDisplays.map((display, cIdx) => (
             <ProductStripItem
+              canViewProductCosts={canViewProductCosts}
               key={`${item.productNo || item.productName}-${index}-${display.sku}-${cIdx + 1}`}
               display={display}
               onPurchase={purchaseAction(display)}
@@ -5054,6 +5071,7 @@ export const OrderCard = memo(function OrderCard({
               {visibleItems.map((item, index) => (
                 <div key={`${item.productNo || item.productName}-${index}`} className="py-1 first:pt-0.5 last:pb-0.5">
                 <OrderItemBundleGroup
+                  canViewProductCosts={canViewProductCosts}
                   item={item}
                   index={index}
                   order={order}
@@ -5300,9 +5318,9 @@ export const OrderCard = memo(function OrderCard({
                   <div className="grid grid-cols-2 gap-x-4">
                     <DetailBlock
                       label="门店地址"
-                      labelAccessory={
+                      valueAccessory={
                         readOnly ? (
-                          <span className="inline-flex max-w-[45%] items-center rounded-full border border-sky-400/20 bg-sky-500/12 px-2 py-0.5 text-[10px] font-medium leading-none text-sky-300">
+                          <span className="ml-2 inline-flex max-w-36 items-center rounded-full border border-sky-400/20 bg-sky-500/12 px-2 py-0.5 align-middle text-[10px] font-medium leading-none text-sky-300">
                             <span className="truncate">{order.matchedShopName || "未绑定门店"}</span>
                           </span>
                         ) : (
@@ -5312,7 +5330,7 @@ export const OrderCard = memo(function OrderCard({
                               e.stopPropagation();
                               setIsShopEditorOpen(true);
                             }}
-                            className="inline-flex max-w-[45%] items-center rounded-full border border-sky-400/20 bg-sky-500/12 px-2 py-0.5 text-[10px] font-medium leading-none text-sky-300 hover:bg-sky-500/20 transition-colors cursor-pointer"
+                            className="ml-2 inline-flex max-w-36 items-center rounded-full border border-sky-400/20 bg-sky-500/12 px-2 py-0.5 align-middle text-[10px] font-medium leading-none text-sky-300 hover:bg-sky-500/20 transition-colors cursor-pointer"
                             title="点击修改归属门店"
                           >
                             <span className="truncate">{order.matchedShopName || "未绑定门店"}</span>
