@@ -33,6 +33,7 @@ import {
 } from "@/lib/autoPickOrderStatus";
 import {
   OrderCard,
+  BrushOrderBadge,
   CustomerTypeBadge,
   OrderCardErrorBoundary,
   OrderItemBundleGroup,
@@ -224,6 +225,9 @@ function CompactTodayOrderCard({
   const pureProfitDisplay = hasPureProfit ? toCurrency(Number(order.pureProfit)) : (getProductCostStatusText(order) || "-");
 
   const statusClassName = getStatusTone(statusLabel).badge;
+  const showProfitBadge = !showAutoOutboundRecovery
+    && (canShowPureProfit || (canViewProductCosts && Boolean(getProductCostStatusText(order))));
+  const showStatusBadge = showBrushMarker || (!showAutoOutboundRecovery && !showProfitBadge && statusLabel !== "已完成");
 
   const handleAutoOutboundRecovery = () => {
     const targetItem = getAutoOutboundRecoveryTargetItem(order);
@@ -260,10 +264,17 @@ function CompactTodayOrderCard({
                 <span className="truncate">{shopName}</span>
               </span>
               {orderTypeLabel ? <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-teal-500/20 bg-teal-500/10 px-1.5 text-[10px] font-semibold leading-none text-teal-700 dark:text-teal-300">{orderTypeLabel}</span> : null}
-              {showBrushMarker ? <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-rose-500/20 bg-rose-500/10 px-1.5 text-[10px] font-semibold leading-none text-rose-700 dark:text-rose-300">刷单</span> : null}
+              {showBrushMarker ? <BrushOrderBadge compact /> : null}
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
               <QueuedSelfDeliveryNotice order={order} />
+              {showStatusBadge ? (
+                <OrderStatusProfitPreview order={order} isProfitUpdating={isProfitUpdating} canViewProductCosts={canViewProductCosts} profitBadgeVisible={showProfitBadge} cancelReason={cancelReason}>
+                  <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClassName}`}>
+                    {statusLabel}
+                  </span>
+                </OrderStatusProfitPreview>
+              ) : null}
               {showAutoOutboundRecovery ? (
                 readOnly ? (
                   <span title={autoOutboundRecoveryMessage} className="inline-flex h-6 items-center gap-1 rounded-full bg-rose-500/12 px-2 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
@@ -281,7 +292,7 @@ function CompactTodayOrderCard({
                     {actingId === `${order.id}:outbound` ? "处理中…" : "出库待处理"}
                   </button>
                 )
-              ) : canShowPureProfit || (canViewProductCosts && Boolean(getProductCostStatusText(order))) ? (
+              ) : showProfitBadge ? (
                 <OrderProfitBadge
                   order={order}
                   compact
@@ -292,12 +303,6 @@ function CompactTodayOrderCard({
                   onOpenCostBackfill={onOpenCostBackfill}
                   onEditExtraExpenses={readOnly || !onEditExtraExpenses ? undefined : () => onEditExtraExpenses(order)}
                 />
-              ) : statusLabel !== "已完成" ? (
-                <OrderStatusProfitPreview order={order} isProfitUpdating={isProfitUpdating} canViewProductCosts={canViewProductCosts} cancelReason={cancelReason}>
-                  <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClassName}`}>
-                    {statusLabel}
-                  </span>
-                </OrderStatusProfitPreview>
               ) : null}
             </div>
           </div>

@@ -1861,6 +1861,17 @@ export function QueuedSelfDeliveryNotice({ order }: { order: AutoPickOrder }) {
 
 const orderHeaderBadgeClassName = "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[11px] font-semibold leading-none sm:h-8 sm:px-2.5 sm:text-xs";
 
+export function BrushOrderBadge({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className={cn(
+      compact ? "inline-flex h-5 shrink-0 items-center rounded-full px-1.5 text-[10px] font-semibold leading-none" : orderHeaderBadgeClassName,
+      "bg-rose-500/12 text-rose-700 dark:text-rose-300",
+    )}>
+      刷单
+    </span>
+  );
+}
+
 function OrderAmountPill({ label, value, onEdit }: { label: string; value: string; onEdit?: () => void }) {
   const className = cn(orderHeaderBadgeClassName, "bg-foreground/5 text-foreground");
   const content = (
@@ -1882,9 +1893,9 @@ function OrderAmountPill({ label, value, onEdit }: { label: string; value: strin
   ) : <span className={className}>{content}</span>;
 }
 
-export function StatusBadge({ order, isProfitUpdating = false, canViewProductCosts = true }: { order: AutoPickOrder; isProfitUpdating?: boolean; canViewProductCosts?: boolean }) {
+export function StatusBadge({ order, isProfitUpdating = false, canViewProductCosts = true, showCompleted = false }: { order: AutoPickOrder; isProfitUpdating?: boolean; canViewProductCosts?: boolean; showCompleted?: boolean }) {
   const display = getDisplayStatus(order);
-  if (display === "已完成") return null;
+  if (display === "已完成" && !showCompleted) return null;
   const tone = getStatusTone(display);
   const fullyRefunded = isOrderFullyRefunded(order);
   const isCancelled = display === "已取消" || isCancelledStatus(order.status) || fullyRefunded;
@@ -1894,9 +1905,9 @@ export function StatusBadge({ order, isProfitUpdating = false, canViewProductCos
       <span className={cn(orderHeaderBadgeClassName, tone.soft)}>
         {display === "已取货" ? (
           <Check size={13} className="shrink-0" aria-hidden="true" />
-        ) : (
+        ) : display !== "已完成" ? (
           <span className={cn("size-1.5 shrink-0 rounded-full", tone.dot)} aria-hidden="true" />
-        )}
+        ) : null}
         {display}
       </span>
     </OrderStatusProfitPreview>
@@ -4872,11 +4883,7 @@ export const OrderCard = memo(function OrderCard({
                       到店自取
                     </span>
                   ) : null}
-                  {showBrushMarker ? (
-                    <span className="inline-flex h-7 items-center rounded-full border border-rose-500/15 bg-rose-500/10 px-2 text-[11px] font-medium leading-none text-rose-700 dark:text-rose-400 sm:h-8 sm:px-2.5 sm:text-[13px]">
-                      刷单
-                    </span>
-                  ) : null}
+                  {showBrushMarker ? <BrushOrderBadge /> : null}
                   {shouldShowAutoOutboundRecovery(order) ? (
                     readOnly ? (
                       <span
@@ -4933,7 +4940,7 @@ export const OrderCard = memo(function OrderCard({
                     )
                   ) : null}
                   <QueuedSelfDeliveryNotice order={order} />
-                  <StatusBadge order={order} isProfitUpdating={isProfitUpdating} canViewProductCosts={canViewProductCosts} />
+                  <StatusBadge order={order} isProfitUpdating={isProfitUpdating} canViewProductCosts={canViewProductCosts} showCompleted={showBrushMarker} />
                   <OrderProfitBadge
                     order={order}
                     readOnly={readOnly}
