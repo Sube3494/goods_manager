@@ -15,7 +15,6 @@ import {
   Coins,
   FileText,
   ImageUp,
-  Layers,
   Link,
   Loader2,
   MapPin,
@@ -3046,13 +3045,33 @@ export function ProductStripItem({
   const shouldShowItemSku = Boolean(row.sku && row.sku !== "-" && !isPlatformPureId);
   const unitCost = display.costPrice;
   const itemBadgeClassName = "inline-flex h-4 items-center rounded-full px-1.5 font-semibold leading-none max-sm:text-[10px] sm:h-6 sm:px-2";
+  const addAccessory = !isBundleComponent ? onAddBundleItem : undefined;
+  const accessoryButtonColors = "bg-pink-500/10 text-pink-700 hover:bg-pink-500/20 focus-visible:outline-pink-500/70 max-sm:focus-visible:-outline-offset-1 max-sm:focus-visible:outline-1 dark:bg-pink-400/12 dark:text-pink-300 dark:hover:bg-pink-400/20 dark:focus-visible:outline-pink-300/60";
+  const bundleToggle = bundleComponentCount !== undefined && bundleComponentCount > 0 && onToggleBundleExpand ? (
+    <button
+      type="button"
+      onClick={onToggleBundleExpand}
+      aria-expanded={Boolean(isBundleExpanded)}
+      aria-label={`${isBundleExpanded ? "收起" : "展开"} ${bundleComponentCount} 件配件`}
+      className={cn(
+        "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap px-2 text-[10px] font-semibold leading-none transition-colors focus-visible:z-10 focus-visible:outline-2 sm:text-xs",
+        accessoryButtonColors,
+        compact ? "h-7" : "h-7 sm:h-8",
+        addAccessory ? "rounded-r-full max-sm:w-4.5 max-sm:justify-start max-sm:pl-0.5 max-sm:pr-0 sm:pl-1.5" : "rounded-full",
+      )}
+    >
+      <span className={addAccessory ? "hidden sm:inline" : undefined}>{bundleComponentCount}件</span>
+      {isBundleExpanded ? <ChevronUp size={10} aria-hidden="true" /> : <ChevronDown size={10} aria-hidden="true" />}
+    </button>
+  ) : null;
+  const showMatchEditorButton = (!platformProduct || isBundleComponent) && showEditMatch && onEditMatch;
 
   return (
     <>
       <div className={cn(
         "flex min-w-0 max-w-full items-center transition-colors",
         isBundleComponent
-          ? "rounded-xl bg-black/[0.02] dark:bg-white/[0.025]"
+          ? "rounded-xl sm:bg-black/[0.02] dark:sm:bg-white/[0.025]"
           : "rounded-xl hover:bg-black/[0.025] dark:hover:bg-white/[0.03]",
         compact
           ? "gap-2 px-2 py-1.5"
@@ -3116,26 +3135,6 @@ export function ProductStripItem({
                 ignored={matchMeta?.text === "无需出库"}
                 onEditMatch={showEditMatch ? onEditMatch : undefined}
               />
-            ) : null}
-            {bundleComponentCount !== undefined && bundleComponentCount > 0 && onToggleBundleExpand ? (
-              <button
-                type="button"
-                onClick={onToggleBundleExpand}
-                className={cn(
-                  "inline-flex shrink-0 items-center rounded-full border border-black/8 bg-black/[0.04] hover:bg-black/[0.08] active:bg-black/[0.1] dark:border-white/10 dark:bg-white/8 dark:hover:bg-white/12 dark:active:bg-white/16 font-medium text-muted-foreground hover:text-foreground dark:text-zinc-300 transition-colors cursor-pointer",
-                  compact
-                    ? "gap-0.5 px-1.5 py-0.2 text-[9.5px]"
-                    : "gap-0.5 sm:gap-1 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px]"
-                )}
-                title={isBundleExpanded ? "收起配件" : "展开配件"}
-              >
-                <Layers size={10} className="opacity-70 sm:w-[11px] sm:h-[11px]" />
-                <span>
-                  {bundleComponentCount}件
-                  {compact ? null : <span className="hidden sm:inline">配件</span>}
-                </span>
-                {isBundleExpanded ? <ChevronUp size={10} className="sm:w-[11px] sm:h-[11px]" /> : <ChevronDown size={10} className="sm:w-[11px] sm:h-[11px]" />}
-              </button>
             ) : null}
             <span className="min-w-0 flex-1 truncate" title={row.name}>{row.name}</span>
           </div>
@@ -3224,10 +3223,10 @@ export function ProductStripItem({
         </div>
       </div>
       <div className="flex flex-col sm:flex-row shrink-0 items-center self-center justify-end gap-1 empty:hidden sm:gap-1.5">
-        {(!platformProduct || isBundleComponent) && showEditMatch && onEditMatch ? (
+        {showMatchEditorButton ? (
           <button
             type="button"
-            onClick={onEditMatch}
+            onClick={showMatchEditorButton}
             title={isBundleComponent ? "改配件" : "改匹配"}
             aria-label={isBundleComponent ? "改配件" : "改匹配"}
             className={cn(
@@ -3255,20 +3254,25 @@ export function ProductStripItem({
           </button>
         ) : null}
 
-        {!isBundleComponent && onAddBundleItem ? (
-          <button
+        {addAccessory || bundleToggle ? (
+          <div className="order-1 inline-flex shrink-0 items-center">
+          {addAccessory ? <button
             type="button"
-            onClick={onAddBundleItem}
+            onClick={addAccessory}
             title="添加配件（如按需配发礼袋、赠品等）"
-            aria-label="配礼袋"
+            aria-label="配件"
             className={cn(
-              "order-1 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground/6 p-0 font-semibold leading-none text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary",
-              compact ? "size-7" : "size-8 sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-xs"
+              "inline-flex shrink-0 cursor-pointer items-center justify-center p-0 font-semibold leading-none transition-colors focus-visible:z-10 focus-visible:outline-2",
+              accessoryButtonColors,
+              bundleToggle ? "rounded-l-full max-sm:w-6 max-sm:justify-end max-sm:pr-1 sm:pr-1.5" : "rounded-full",
+              compact ? "size-7" : "size-7 sm:h-8 sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-xs"
             )}
           >
             <ShoppingBag size={compact ? 13 : 14} className="shrink-0" aria-hidden="true" />
-            {!compact ? <span className="hidden sm:inline">配礼袋</span> : null}
-          </button>
+            {!compact ? <span className="hidden sm:inline">配件</span> : null}
+          </button> : null}
+          {bundleToggle}
+          </div>
         ) : null}
 
         {isBundleComponent && onRemoveComponent ? (
@@ -3511,6 +3515,9 @@ export function OrderItemBundleGroup({
             onPurchase={platformProduct ? undefined : purchaseAction(display)}
             platformProduct={platformProduct}
             matchedDetails={compositeDetails}
+            bundleComponentCount={compositeIndex === 0 ? accessoryDisplays.length : undefined}
+            isBundleExpanded={isExpanded}
+            onToggleBundleExpand={compositeIndex === 0 ? () => setIsExpanded((expanded) => !expanded) : undefined}
             onReplaceForOrder={compositeIndex === 0 ? onReplaceForOrder : undefined}
             originalOrderedName={compositeIndex === 0 ? originalOrderedName : undefined}
             compact={compact}
@@ -3534,7 +3541,7 @@ export function OrderItemBundleGroup({
           />
         ))}
 
-        {accessoryDisplays.length > 0 ? (
+        {isExpanded && accessoryDisplays.length > 0 ? (
           <div className={cn(
             compact
               ? "ml-1.5 pl-1.5 border-l-2 border-black/10 dark:border-white/10 space-y-1 pt-0.5"
@@ -3641,7 +3648,7 @@ export function OrderItemBundleGroup({
         isBundleMain={true}
         bundleComponentCount={componentDisplays.length}
         isBundleExpanded={isExpanded}
-        onToggleBundleExpand={() => setIsExpanded(!isExpanded)}
+        onToggleBundleExpand={() => setIsExpanded((expanded) => !expanded)}
         showEditMatch={!deleted && !readOnly}
         onEditMatch={() => onOpenMatchEditor(order, item)}
         onAddBundleItem={!deleted && !readOnly ? () => onOpenMatchEditor(order, item, {
@@ -3662,41 +3669,36 @@ export function OrderItemBundleGroup({
         isDoudianOrder={isDoudianOrder(order.platform)}
       />
 
-      {/* 展开时：配件紧随在主商品下方展示，收起时不占用任何多余空间 */}
       {isExpanded ? (
-        <div className={cn(
-          compact
-            ? "ml-1.5 pl-1.5 border-l-2 border-black/10 dark:border-white/10 space-y-1 pt-0.5"
-            : "ml-2 sm:ml-4 pl-2 sm:pl-3 border-l-2 border-black/10 dark:border-white/10 space-y-1.5 pt-0.5"
-        )}>
-          {componentDisplays.map((display, cIdx) => (
-            <ProductStripItem
-              canViewProductCosts={canViewProductCosts}
-              key={`${item.productNo || item.productName}-${index}-${display.sku}-${cIdx + 1}`}
-              display={display}
-              onPurchase={purchaseAction(display)}
-              compact={true}
-              isBundleComponent={true}
-              showEditMatch={!deleted && !readOnly}
-              onEditMatch={() => onOpenMatchEditor(order, item, {
-                componentIndex: cIdx,
-                componentDisplay: display,
-                currentBundleItems: componentDisplays,
-              })}
-              onRemoveComponent={!deleted && !readOnly && onRemoveBundleComponent ? () => {
-                setComponentToRemove({ cIdx, name: display.name });
-              } : undefined}
-              matchedProduct={undefined}
-              showMatchStatus={false}
-              returnedQuantity={0}
-              returnedDetails={[]}
-              isJdOrder={isJd}
-              isMeituanOrder={isMeituan}
-              isTaobaoOrder={isTaobaoOrder(order.platform)}
-              isDoudianOrder={isDoudianOrder(order.platform)}
-            />
-          ))}
-        </div>
+          <div className="ml-2 space-y-1.5 border-l-2 border-black/10 pl-2 pt-0.5 dark:border-white/10 sm:ml-4 sm:pl-3">
+            {componentDisplays.map((display, cIdx) => (
+              <ProductStripItem
+                canViewProductCosts={canViewProductCosts}
+                key={`${item.productNo || item.productName}-${index}-${display.sku}-${cIdx + 1}`}
+                display={display}
+                onPurchase={purchaseAction(display)}
+                compact={true}
+                isBundleComponent={true}
+                showEditMatch={!deleted && !readOnly}
+                onEditMatch={() => onOpenMatchEditor(order, item, {
+                  componentIndex: cIdx,
+                  componentDisplay: display,
+                  currentBundleItems: componentDisplays,
+                })}
+                onRemoveComponent={!deleted && !readOnly && onRemoveBundleComponent ? () => {
+                  setComponentToRemove({ cIdx, name: display.name });
+                } : undefined}
+                matchedProduct={undefined}
+                showMatchStatus={false}
+                returnedQuantity={0}
+                returnedDetails={[]}
+                isJdOrder={isJd}
+                isMeituanOrder={isMeituan}
+                isTaobaoOrder={isTaobaoOrder(order.platform)}
+                isDoudianOrder={isDoudianOrder(order.platform)}
+              />
+            ))}
+          </div>
       ) : null}
 
       <ConfirmModal
