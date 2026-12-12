@@ -1576,12 +1576,13 @@ export function getDeliveryCompletion(order: DeliveryTimingOrder, deadlineDispla
   }
 
   const boundary = beforeWindow ? windowStart : deadline;
-  const totalMinutes = Math.floor(Math.abs(completedMs - boundary.date.getTime()) / 60_000);
+  const totalSeconds = Math.floor(Math.abs(completedMs - boundary.date.getTime()) / 1_000);
+  const totalMinutes = Math.floor(totalSeconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   const duration = hours > 0
     ? hours + "小时" + minutes + "分钟"
-    : totalMinutes > 0 ? minutes + "分钟" : "不足1分钟";
+    : totalMinutes > 0 ? minutes + "分钟" : Math.max(1, totalSeconds) + "秒";
   return { completedAt, label: isLate ? "超时送达" : "提前送达", duration, isLate };
 }
 
