@@ -931,9 +931,8 @@ export function PromotionCalendarModal({
         {activeTab === "calendar" && (
           <div className="flex w-full flex-col overflow-hidden border-t border-border/60 bg-zinc-50/65 dark:bg-white/[0.035] md:h-full md:w-[328px] md:shrink-0 md:border-t-0">
           
-            <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 sm:p-5">
             {/* 选中日期标题与关闭按钮 */}
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex shrink-0 items-start justify-between gap-3 px-3.5 pt-3.5 sm:px-5 sm:pt-5 md:border-b md:border-border/60 md:pb-3.5">
               <div>
                 <span className="text-[11px] font-bold text-muted-foreground">推广费录入</span>
                 <h3 className="mt-0.5 flex items-center gap-2 font-mono text-base font-black tabular-nums text-foreground">
@@ -954,6 +953,7 @@ export function PromotionCalendarModal({
               </button>
             </div>
 
+            <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 sm:p-5">
             {/* 店铺推广费手风琴列表 */}
             {!readOnly && (
               <div className="space-y-2">
