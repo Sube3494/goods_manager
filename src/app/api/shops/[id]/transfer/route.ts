@@ -9,7 +9,17 @@ async function getOwnedShop(shopId: string, userId: string, isAdmin: boolean) {
   });
 }
 
-// GET: 获取当前店铺相关的调拨流水（包括从本店调出和调入本店）
+function getSelectableBatchWhere(shopProductId: string, userId: string) {
+  return {
+    AND: [
+      { OR: [{ shopProductId }, { productId: shopProductId, shopProductId: null }] },
+      { OR: [{ remainingQuantity: { gt: 0 } }, { remainingQuantity: null }] },
+    ],
+    purchaseOrder: { userId, status: "Received" },
+  };
+}
+
+// GET: 获取调拨流水或源商品可选批次
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -28,6 +38,43 @@ export async function GET(
 
     const searchParams = request.nextUrl.searchParams;
     const shopProductId = searchParams.get("shopProductId");
+    if (searchParams.get("view") === "batches") {
+      const product = await prisma.shopProduct.findFirst({
+        where: { id: shopProductId ?? "", shopId },
+        select: { id: true, isShelfLife: true },
+      });
+      if (!product) {
+        return NextResponse.json({ error: "源店铺中未找到该商品" }, { status: 404 });
+      }
+
+      const batches = await prisma.purchaseOrderItem.findMany({
+        where: getSelectableBatchWhere(product.id, shop.userId ?? user.id),
+        select: {
+          id: true,
+          quantity: true,
+          remainingQuantity: true,
+          costPrice: true,
+          purchaseOrder: { select: { id: true, date: true } },
+          batches: {
+            where: { shopProductId: product.id, remainingStock: { gt: 0 } },
+            select: { remainingStock: true },
+          },
+        },
+        orderBy: [{ purchaseOrder: { date: "asc" } }, { id: "asc" }],
+      });
+      return NextResponse.json({ batches: batches.map((batch) => {
+        const remaining = batch.remainingQuantity ?? batch.quantity;
+        const shelfStock = batch.batches.reduce((sum, entry) => sum + entry.remainingStock, 0);
+        return {
+          id: batch.id,
+          orderId: batch.purchaseOrder.id,
+          date: batch.purchaseOrder.date,
+          costPrice: Number(batch.costPrice),
+          available: product.isShelfLife ? Math.min(remaining, shelfStock) : remaining,
+        };
+      }).filter((batch) => batch.available > 0) });
+    }
+
     const limit = Math.min(Math.max(Number(searchParams.get("limit") || 20), 1), 100);
 
     const records = await prisma.shopTransferRecord.findMany({
@@ -63,7 +110,8 @@ export async function GET(
     return NextResponse.json({ records });
   } catch (error) {
     console.error("Failed to fetch transfer records:", error);
-    return NextResponse.json({ error: "获取调拨记录失败" }, { status: 500 });
+    const message = request.nextUrl.searchParams.get("view") === "batches" ? "获取入库批次失败" : "获取调拨记录失败";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -84,6 +132,10 @@ export async function POST(
     const shopProductId = typeof body?.shopProductId === "string" ? body.shopProductId.trim() : "";
     const targetShopId = typeof body?.targetShopId === "string" ? body.targetShopId.trim() : "";
     const targetShopProductId = typeof body?.targetShopProductId === "string" ? body.targetShopProductId.trim() : "";
+    const purchaseBatchId = body?.purchaseBatchId;
+    if (purchaseBatchId !== undefined && (typeof purchaseBatchId !== "string" || !purchaseBatchId.trim())) {
+      return NextResponse.json({ error: "请选择有效的入库批次" }, { status: 400 });
+    }
     const quantity = Number(body?.quantity);
     const shippingFee = Math.max(0, Number(body?.shippingFee) || 0);
     const explicitTargetCostPrice = body?.targetCostPrice !== undefined && body?.targetCostPrice !== null && !isNaN(Number(body.targetCostPrice))
@@ -146,11 +198,27 @@ export async function POST(
         throw new Error(`库存不足！当前商品可用库存为 ${sourceProduct.stock} 件，无法调拨 ${quantity} 件`);
       }
 
-      const sourceCost = Number(sourceProduct.costPrice) || 0;
+      const selectedBatch = purchaseBatchId
+        ? await tx.purchaseOrderItem.findFirst({
+            where: { id: purchaseBatchId, ...getSelectableBatchWhere(sourceProduct.id, sourceShop.userId ?? user.id) },
+          })
+        : null;
+      const shelfBatches = selectedBatch
+        ? sourceProduct.batches.filter((batch) => batch.purchaseOrderItemId === selectedBatch.id)
+        : sourceProduct.batches;
+      if (purchaseBatchId && (
+        !selectedBatch ||
+        (selectedBatch.remainingQuantity ?? selectedBatch.quantity) < quantity ||
+        (sourceProduct.isShelfLife && shelfBatches.reduce((sum, batch) => sum + batch.remainingStock, 0) < quantity)
+      )) {
+        throw new Error("所选批次已不可用或库存不足，请刷新批次后重试");
+      }
+
+      const sourceCost = Number(selectedBatch ? selectedBatch.costPrice : sourceProduct.costPrice) || 0;
 
       // 2. 扣减源商品物理总库存
       const updatedSourceProduct = await tx.shopProduct.update({
-        where: { id: sourceProduct.id },
+        where: { id: sourceProduct.id, stock: { gte: quantity } },
         data: {
           stock: { decrement: quantity },
         },
@@ -165,7 +233,7 @@ export async function POST(
         totalCost: number;
       }> = [];
 
-      const sourceBatches = await tx.purchaseOrderItem.findMany({
+      const sourceBatches = selectedBatch ? [selectedBatch] : await tx.purchaseOrderItem.findMany({
         where: {
           AND: [
             {
@@ -201,17 +269,18 @@ export async function POST(
         const newRemaining = Math.max(0, currentBatchRemaining - deductQty);
 
         await tx.purchaseOrderItem.update({
-          where: { id: batch.id },
+          where: { id: batch.id, remainingQuantity: batch.remainingQuantity },
           data: {
             remainingQuantity: newRemaining,
           },
         });
 
+        const unitCost = selectedBatch ? sourceCost : (Number(batch.costPrice) || sourceCost);
         consumedBatches.push({
           purchaseOrderItemId: batch.id,
           quantity: deductQty,
-          unitCost: Number(batch.costPrice) || sourceCost,
-          totalCost: (Number(batch.costPrice) || sourceCost) * deductQty,
+          unitCost,
+          totalCost: unitCost * deductQty,
         });
 
         remainingToDeduct -= deductQty;
@@ -265,7 +334,7 @@ export async function POST(
 
       // 计算本次调入的单件实际采购成本（到岸进价 = 原进价 + 单件均摊总运费）
       const perItemShipping = quantity > 0 ? shippingFee / quantity : 0;
-      const inboundUnitCost = explicitTargetCostPrice !== null
+      const inboundUnitCost = !selectedBatch && explicitTargetCostPrice !== null
         ? explicitTargetCostPrice
         : Math.round((sourceCost + perItemShipping) * 100) / 100;
 
@@ -397,22 +466,22 @@ export async function POST(
       const purchaseOrderItem = purchaseOrder.items[0];
 
       // 5. 处理保质期/批次转移（若开启批次且源商品有批次明细）
-      if (sourceProduct.isShelfLife && sourceProduct.batches.length > 0) {
+      if (sourceProduct.isShelfLife && shelfBatches.length > 0) {
         let remainingToTransfer = quantity;
-        for (const batch of sourceProduct.batches) {
+        for (const batch of shelfBatches) {
           if (remainingToTransfer <= 0) break;
           const transferBatchQty = Math.min(batch.remainingStock, remainingToTransfer);
 
           // 扣减源批次
           await tx.productBatch.update({
-            where: { id: batch.id },
+            where: { id: batch.id, remainingStock: { gte: transferBatchQty } },
             data: {
               remainingStock: { decrement: transferBatchQty },
             },
           });
 
           // 寻找目标商品是否已有对应到期日的批次
-          const targetBatch = await tx.productBatch.findFirst({
+          const targetBatch = selectedBatch ? null : await tx.productBatch.findFirst({
             where: {
               shopProductId: targetProduct.id,
               expirationDate: batch.expirationDate,
