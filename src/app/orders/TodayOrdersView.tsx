@@ -1526,7 +1526,7 @@ export function TodayOrdersView({
               className="space-y-4"
             >
               <LayoutGroup id={orderGroupLayoutId}>
-              <div role="tablist" aria-label="今日订单分组" className="inline-flex w-full sm:w-auto h-11 items-center gap-1 overflow-x-auto rounded-full border border-black/8 bg-white/76 p-1 dark:border-white/10 dark:bg-white/4 no-scrollbar">
+              <div role="tablist" aria-label="今日订单分组" className="inline-flex h-11 w-full items-center gap-0.5 rounded-full border border-black/8 bg-white/76 p-1 sm:w-auto sm:gap-1 dark:border-white/10 dark:bg-white/4">
                 {orderGroups.map((group, index) => (
                   <button
                     key={group.key}
@@ -1548,7 +1548,7 @@ export function TodayOrdersView({
                       setActiveOrderGroup(orderGroups[nextIndex].key);
                       document.getElementById(`today-group-tab-${orderGroups[nextIndex].key}`)?.focus();
                     }}
-                    className={`relative isolate inline-flex h-9 flex-1 sm:flex-none shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${activeOrderGroup === group.key ? "text-background" : "text-muted-foreground hover:bg-black/4 dark:hover:bg-white/5"}`}
+                    className={`relative isolate inline-flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:flex-none sm:gap-1.5 sm:px-3.5 sm:text-sm ${activeOrderGroup === group.key ? "text-background" : "text-muted-foreground hover:bg-black/4 dark:hover:bg-white/5"}`}
                   >
                     {activeOrderGroup === group.key ? (
                       <motion.span
@@ -1561,7 +1561,7 @@ export function TodayOrdersView({
                     ) : null}
                     <span className="relative">{group.label}</span>
                     <span
-                      className={`relative inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold leading-none tabular-nums ${activeOrderGroup === group.key ? "opacity-70" : "bg-foreground/8 text-muted-foreground"}`}
+                      className={`relative inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-0.5 text-[10px] font-semibold leading-none tabular-nums sm:h-5 sm:min-w-5 sm:px-1.5 sm:text-[11px] ${activeOrderGroup === group.key ? "opacity-70" : "bg-foreground/8 text-muted-foreground"}`}
                       title="当前筛选条件下的今日订单数"
                     >
                       {group.orders.length}

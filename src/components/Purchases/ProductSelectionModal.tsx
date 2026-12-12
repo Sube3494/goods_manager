@@ -1244,7 +1244,6 @@ export function ProductSelectionModal({
                         alreadySelected={isAlreadySelected}
                         className={cn(
                           isGridView ? "absolute right-2 top-2 z-10" : "order-last ml-1",
-                          orderSelectionMode && isSelected && "border-sky-700 bg-sky-700 text-white dark:border-sky-300 dark:bg-sky-300 dark:text-sky-950",
                           !isSelected &&
                             !isAlreadySelected &&
                             isGridView &&
