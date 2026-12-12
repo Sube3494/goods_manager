@@ -411,8 +411,7 @@ function CompactTodayOrderCard({
                 label={deliveryCompletion.label}
                 time={deliveryCompletion.duration ?? completionTime}
                 tone={deliveryCompletion.isLate ? "late" : "complete"}
-                actualDeliveryTime={deliveryCompletion.duration && !deliveryCompletion.isLate ? completionTime : undefined}
-                title={deliveryCompletion.isLate && completionTime ? "实际送达 " + completionTime : undefined}
+                actualDeliveryTime={deliveryCompletion.duration ? completionTime : undefined}
               />
             ) : null}
             <div className="ml-auto min-w-0">

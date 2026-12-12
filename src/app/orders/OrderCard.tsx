@@ -304,7 +304,13 @@ export function OrderTimingBadge({ label, time, tone = "neutral", title, actualD
       <Popover.Trigger asChild>
         <button
           type="button"
-          className={cn(badgeClassName, "cursor-pointer motion-safe:transition-colors hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500")}
+          className={cn(
+            badgeClassName,
+            "cursor-pointer motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+            tone === "late"
+              ? "hover:bg-rose-500/20 focus-visible:outline-rose-500"
+              : "hover:bg-emerald-500/20 focus-visible:outline-emerald-500",
+          )}
           onPointerEnter={(event) => {
             if (event.pointerType === "mouse") setOpen(true);
           }}
@@ -5322,8 +5328,7 @@ export const OrderCard = memo(function OrderCard({
                 label={completionLabel}
                 time={deliveryCompletion?.duration ?? footerCompletedAt}
                 tone={deliveryCompletion?.isLate ? "late" : "complete"}
-                actualDeliveryTime={deliveryCompletion?.duration && !deliveryCompletion.isLate ? footerCompletedAt : undefined}
-                title={deliveryCompletion?.isLate && footerCompletedAt ? "实际送达 " + footerCompletedAt : undefined}
+                actualDeliveryTime={deliveryCompletion?.duration ? footerCompletedAt : undefined}
               />
             ) : null}
             {cancelled ? (
