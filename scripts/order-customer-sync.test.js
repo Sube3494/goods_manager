@@ -6,6 +6,8 @@ let saved;
 let selectedFields;
 let itemUpserts;
 const tx = {
+  $queryRaw: async () => [],
+  autoPickOrderItem: { findMany: async () => saved.items },
   user: { findUnique: async () => ({ permissions: {} }) },
   shop: { findMany: async () => [] },
   autoPickOrder: {
@@ -49,7 +51,7 @@ test("订单重新推送时保留同一商品的历史推送图，替换商品�
   const newImage = "https://example.com/new.jpg";
   saved.items = [{
     id: "item-1", productName: "巧克力", productNo: "A01", quantity: 1, thumb: null,
-    rawPayload: { productImage: oldImage },
+    rawPayload: { order_goods_id: "line-original", productImage: oldImage },
   }];
   const pushItem = async (item) => {
     await upsertAutoPickOrder("user-1", {
@@ -59,9 +61,9 @@ test("订单重新推送时保留同一商品的历史推送图，替换商品�
     });
     return itemUpserts[0]?.update.thumb;
   };
-  expect(await pushItem({ productName: "巧克力", productNo: "A01" })).toBe(oldImage);
+  expect(await pushItem({ productName: "巧克力", productNo: "A01", order_goods_id: "line-original" })).toBe(oldImage);
   expect(await pushItem({ productName: "巧克力", productNo: "A01", productImage: newImage })).toBe(newImage);
-  expect(await pushItem({ productName: "蛋糕", productNo: "A02" })).toBeNull();
+  expect(await pushItem({ productName: "蛋糕", productNo: "A02", order_goods_id: "line-new" })).toBeNull();
 });
 
 for (const status of ["completed", "cancelled"]) {
@@ -169,4 +171,21 @@ test("进度写库不会用迟到的倒计时覆盖已完成拣货", async () =>
   expect(saved.rawPayload.pickProgress.pickCompleted).toBe(true);
   expect(saved.rawPayload.pickProgress.pickRemainingSeconds).toBe(0);
   expect(isOrderReadyForQueuedSelfDelivery(saved)).toBe(true);
+});
+
+test("京东嵌套通知可识别京东平台、完整单号和送达状态", () => {
+  const progress = parseAutoPickProgressPayload({
+    type: "notify",
+    msg: JSON.stringify({
+      type: "status_changed",
+      channel_tag: "daojia",
+      order_no: "678900123",
+      msg: "京东订单已送达",
+    }),
+  });
+  expect(progress).toMatchObject({
+    orderNo: "678900123",
+    platform: "daojia",
+    statusHint: "done",
+  });
 });

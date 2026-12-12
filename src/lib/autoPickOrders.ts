@@ -1534,6 +1534,11 @@ function getAutoPickPlatformAliases(platform?: string | null) {
     aliases.add("线下");
     aliases.add("offline");
   }
+  if (isJdPlatform(normalized)) {
+    for (const alias of ["京东", "京东到家", "jd", "jddj", "jingdong", "daojia"]) {
+      aliases.add(alias);
+    }
+  }
   if (normalized === "淘宝" || ["taobao", "ebai"].includes(lower)) {
     aliases.add("淘宝");
     aliases.add("淘宝闪购");
@@ -4831,22 +4836,22 @@ function normalizeAutoPickProgressPayload(payload: unknown): AutoPickProgressPay
     }
   }
 
-  const rawMsg = typeof input.msg === "string"
-    ? input.msg
-    : (nested && typeof nested.msg === "string" ? nested.msg : "");
+  const rawMsg = typeof nested?.msg === "string" ? nested.msg
+    : typeof nested?.text === "string" ? nested.text
+    : typeof input.msg === "string" && !nested ? input.msg : "";
 
   const msgParsed = extractOrderInfoFromProgressMessage(rawMsg);
 
   const rawId = input.id ?? input.sourceId ?? nested?.id ?? nested?.sourceId;
   const sourceId = rawId != null ? String(rawId).trim() : "";
 
-  let platform = String(input.platform || nested?.platform || msgParsed.platform || "").trim();
+  let platform = String(input.platform || nested?.platform || input.channel_tag || nested?.channel_tag || msgParsed.platform || "").trim();
   if (platform.toLowerCase() === "other") {
     platform = "线下交易";
   }
 
-  let orderNo = String(input.orderNo || input.order_no || nested?.orderNo || nested?.order_no || msgParsed.orderNo || "").trim();
-  let orderSequence = String(
+  const orderNo = String(input.orderNo || input.order_no || nested?.orderNo || nested?.order_no || msgParsed.orderNo || "").trim();
+  const orderSequence = String(
     input.orderSequence
     || input.dailyPlatformSequence
     || nested?.orderSequence
@@ -4870,6 +4875,10 @@ function normalizeAutoPickProgressPayload(payload: unknown): AutoPickProgressPay
 
   if (rawStatusHint === "notify") {
     rawStatusHint = String(nested?.type || nested?.statusHint || msgParsed.statusHint || "").trim().toLowerCase();
+  }
+
+  if (msgParsed.statusHint && !shouldRefreshAutoPickOrderOnProgressStatusHint(rawStatusHint)) {
+    rawStatusHint = msgParsed.statusHint;
   }
 
   if (!rawStatusHint && pickCompleted) {
@@ -5376,7 +5385,7 @@ function normalizeAutoPickDeliveryId(value: unknown) {
 
 function isJdPlatform(platform: string | null | undefined) {
   const normalized = String(platform || "").trim().toLowerCase();
-  return normalized === "jd" || normalized.includes("jingdong") || normalized.includes("jddj") || normalized.includes("京东");
+  return normalized === "jd" || normalized.includes("jingdong") || normalized.includes("jddj") || normalized.includes("daojia") || normalized.includes("京东");
 }
 
 function isMeituanPlatform(platform: string | null | undefined) {
@@ -5814,6 +5823,8 @@ export async function applyAutoPickProgress(userId: string, payload: unknown) {
   }
 
   const platformAliases = progress.platform ? getAutoPickPlatformAliases(progress.platform) : [];
+  const isJdProgress = isJdPlatform(progress.platform);
+  const hasJdOrderNo = isJdProgress && Boolean(progress.orderNo && !progress.orderNo.startsWith("#"));
 
   const orderNoCandidates = new Set<string>();
   if (progress.orderNo) {
@@ -5849,10 +5860,12 @@ export async function applyAutoPickProgress(userId: string, payload: unknown) {
         orderNo: { in: orderNoList },
       });
       const numericSeq = Number(progress.orderSequence || (progress.orderNo ? progress.orderNo.replace(/\D/g, "") : 0));
-      if (Number.isFinite(numericSeq) && numericSeq > 0) {
+      if (!hasJdOrderNo && Number.isFinite(numericSeq) && numericSeq > 0) {
+        const todayStart = isJdProgress ? parseAsShanghaiTime(formatLocalDate(new Date()) + " 00:00:00") : null;
         orConditions.push({
           platform: { in: platformAliases },
           dailyPlatformSequence: numericSeq,
+          ...(todayStart ? { orderTime: { gte: todayStart, lt: new Date(todayStart.getTime() + 86_400_000) } } : {}),
         });
       }
     } else {
@@ -5862,7 +5875,7 @@ export async function applyAutoPickProgress(userId: string, payload: unknown) {
     }
   }
 
-  let matchedOrders = await prisma.autoPickOrder.findMany({
+  const matchedOrders = await prisma.autoPickOrder.findMany({
     where: {
       userId,
       ...(orConditions.length > 0 ? { OR: orConditions } : {}),
@@ -5877,6 +5890,16 @@ export async function applyAutoPickProgress(userId: string, payload: unknown) {
   let order = (sourceId
     ? matchedOrders.find((o) => o.sourceId === sourceId)
     : null);
+
+  if (!order && progress.orderNo && !progress.orderNo.startsWith("#")) {
+    order = matchedOrders.find((candidate) => candidate.orderNo === progress.orderNo
+      && (!progress.platform || isSameAutoPickPlatform(candidate.platform, progress.platform))) || null;
+  }
+
+  // 京东日流水号可能在同一天的不同门店重复。
+  if (!order && isJdProgress && (sourceId || hasJdOrderNo || matchedOrders.length !== 1)) {
+    matchedOrders.length = 0;
+  }
 
   if (!order && isOfflineProgress) {
     order = matchedOrders.find((candidate) => isOfflineAutoPickPlatform(candidate.platform)) || null;
@@ -5917,15 +5940,30 @@ export async function applyAutoPickProgress(userId: string, payload: unknown) {
     || (orderRawPayload.systemMeta && typeof orderRawPayload.systemMeta === "object" && !Array.isArray(orderRawPayload.systemMeta)
       && (orderRawPayload.systemMeta as Record<string, unknown>).isManualOffline === true);
 
-  if (!isPureManualOfflineOrder && shouldRefreshAutoPickOrderOnProgressStatusHint(progress.statusHint)) {
-    const refreshedOrder = await refreshAutoPickOrderFromPlugin(userId, {
+  const isJdOrder = isJdPlatform(order.platform) || isJdPlatform(resolveAutoPickCommandPlatform(order));
+  const isCountdown = typeof progress.pickRemainingSeconds === "number" && !progress.statusHint && !progress.pickCompleted;
+  const shouldRefreshJd = isJdOrder && !isCountdown;
+  if (!isPureManualOfflineOrder && (shouldRefreshJd || shouldRefreshAutoPickOrderOnProgressStatusHint(progress.statusHint))) {
+    const lookup = {
       id: order.sourceId,
       platform: resolveAutoPickCommandPlatform(order) || progress.platform,
-      orderNo: progress.orderNo,
+      orderNo: order.orderNo,
       orderTime: order.orderTime,
-    }).catch(() => null);
+    };
+    const previousStatus = getBaseAutoPickStatusDisplay(order.status);
+    let refreshedOrder = await refreshAutoPickOrderFromPlugin(userId, lookup).catch(() => null);
+
+    // 通知有时先于平台详情更新。仅对京东非倒计时通知补查一次。
+    if (shouldRefreshJd && (!refreshedOrder || (
+      !isAutoPickOrderTerminalStatus(refreshedOrder.status)
+      && getBaseAutoPickStatusDisplay(refreshedOrder.status) === previousStatus
+    ))) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 1_000));
+      refreshedOrder = await refreshAutoPickOrderFromPlugin(userId, lookup).catch(() => null) || refreshedOrder;
+    }
 
     if (refreshedOrder) {
+      if (isAutoPickOrderDeletedStatus(refreshedOrder.status)) return refreshedOrder;
       order = refreshedOrder;
     }
   }
@@ -5979,9 +6017,13 @@ export async function applyAutoPickProgress(userId: string, payload: unknown) {
   // 平台推送的取消消息也可能只是用户发起申请，并不代表商家已同意或退款已生效。
   // 上方已主动刷新平台详情；若复核确认取消，订单会以终态提前返回。否则必须保留
   // 当前真实状态，不能仅凭 WebSocket 文案直接判定取消。
-  const nextStatus = isUnverifiedPlatformCancellation
+  const hintedStatus = buildProgressStatus(progress, order.status);
+  const preserveJdStatus = isJdOrder
+    && !["meal", "done", "delivering", "delivery", "pickup", "confirm"].includes(progressStatusHint);
+  const nextStatus = isUnverifiedPlatformCancellation || preserveJdStatus
+    || (isJdOrder && getAutoPickStatusPriority(hintedStatus) < getAutoPickStatusPriority(order.status))
     ? order.status || "confirm"
-    : buildProgressStatus(progress, order.status);
+    : hintedStatus;
   const wasCompleted = isAutoPickOrderCompletedStatus(order.status);
   const isNowCompleted = isAutoPickOrderCompletedStatus(nextStatus);
 

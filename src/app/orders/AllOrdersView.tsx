@@ -581,6 +581,48 @@ export function AllOrdersView({
     }
   }, [targetRefreshOrder, refreshSingleOrder]);
 
+  useEffect(() => {
+    if (userId || typeof EventSource === "undefined") return;
+
+    const events = new EventSource("/api/orders/events");
+    const changedOrders = new Set<string>();
+    let refreshTimer: number | undefined;
+
+    const refreshChangedOrders = () => {
+      if (isFetchingRef.current) {
+        refreshTimer = window.setTimeout(refreshChangedOrders, 350);
+        return;
+      }
+
+      refreshTimer = undefined;
+      if (currentPage === 1) {
+        void fetchOrders({ silent: true });
+      } else {
+        for (const id of changedOrders) void refreshSingleOrder(id);
+      }
+      changedOrders.clear();
+    };
+
+    const handleOrderUpdate = (message: MessageEvent<string>) => {
+      try {
+        const event = JSON.parse(message.data);
+        if (typeof event?.orderId !== "string" || typeof event.platform !== "string") return;
+        if (!/京东|jingdong|jddj|daojia|^jd$/i.test(event.platform)) return;
+
+        changedOrders.add(event.orderId);
+        refreshTimer ??= window.setTimeout(refreshChangedOrders, 350);
+      } catch {
+        // 忽略无效的事件，不中断之后的更新。
+      }
+    };
+
+    events.addEventListener("order-update", handleOrderUpdate);
+    return () => {
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+      events.close();
+    };
+  }, [currentPage, fetchOrders, refreshSingleOrder, userId]);
+
   // 卡片操作与事件回调
   const toggleExpanded = useCallback((orderId: string) => {
     if (!canExpandDetails) return;
