@@ -10,6 +10,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import md5 from "blueimp-md5";
 import { canAccessPath, getDefaultAuthorizedPath, SessionUser } from "@/lib/permissions";
 
+const loginFieldClassName = "min-h-12 w-full rounded-2xl border border-slate-300/80 bg-white/80 shadow-[inset_0_2px_4px_rgb(15_23_42/0.04)] py-3 pl-11 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/65 focus:border-blue-400/80 focus:ring-4 focus:ring-blue-400/10 dark:border-white/12 dark:bg-black/20 dark:focus:border-blue-300/60";
+const loginPrimaryClassName = "group/submit relative w-full overflow-hidden rounded-2xl border border-black/10 bg-linear-to-b from-[#33445e] to-[#1b263b] after:pointer-events-none after:absolute after:inset-0 after:bg-size-[200%_100%] after:bg-linear-to-r after:from-transparent after:via-white/25 after:to-transparent after:opacity-0 motion-safe:enabled:hover:after:opacity-100 motion-safe:enabled:hover:after:animate-[shimmer_1.5s_linear_infinite] px-4 py-3.5 text-sm font-semibold text-white shadow-[inset_0_1px_0_#ffffff40,0_5px_14px_#0f172a24] transition-all hover:brightness-105 motion-safe:hover:-translate-y-0.5 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:opacity-60 dark:from-[#fafcff] dark:to-[#dce6f6] dark:text-[#172338] dark:shadow-[inset_0_1px_0_white,0_4px_16px_#93baff24] dark:hover:shadow-[0_5px_20px_#93baff38]";
+const loginModes = [
+  { value: "email", label: "邮箱验证码", icon: Mail },
+  { value: "password", label: "密码登录", icon: KeyRound },
+] as const;
+
 export default function LoginPage() {
   const { showToast } = useToast();
   const [email, setEmail] = useState("");
@@ -380,7 +387,7 @@ export default function LoginPage() {
                     rotate: [0, 90, 0]
                 }}
                 transition={{ duration: 35, repeat: Infinity, ease: "linear" }}
-                className="absolute -top-[20%] -left-[10%] w-[800px] h-[800px] bg-primary/20 rounded-full blur-[120px] transform-gpu will-change-transform" 
+                className="absolute -top-[20%] -left-[10%] w-[800px] h-[800px] bg-primary/20 rounded-full blur-[120px] transform-gpu will-change-transform"
             />
             <motion.div 
                 animate={{ 
@@ -390,7 +397,7 @@ export default function LoginPage() {
                     y: [0, -50, 0]
                 }}
                 transition={{ duration: 30, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute top-[40%] right-[10%] w-[600px] h-[600px] bg-blue-500/10 rounded-full blur-[100px] transform-gpu will-change-transform" 
+                className="absolute top-[40%] right-[10%] w-[600px] h-[600px] bg-blue-500/10 rounded-full blur-[100px] transform-gpu will-change-transform"
             />
             <motion.div 
                  animate={{ 
@@ -398,7 +405,7 @@ export default function LoginPage() {
                     scale: [1, 1.3, 1]
                 }}
                 transition={{ duration: 40, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute -bottom-[20%] left-[20%] w-[600px] h-[600px] bg-purple-500/10 rounded-full blur-[120px] transform-gpu will-change-transform hidden md:block" 
+                className="absolute -bottom-[20%] left-[20%] w-[600px] h-[600px] bg-purple-500/10 rounded-full blur-[120px] transform-gpu will-change-transform hidden md:block"
             />
         </div>
 
@@ -429,15 +436,17 @@ export default function LoginPage() {
         transition={{ duration: 0.6, ease: "easeOut" }}
         className="w-full max-w-md relative z-10 px-4 mt-16 sm:mt-0"
       >
-        <div className="relative glass border-white/10 shadow-2xl rounded-[2.5rem] p-10 overflow-hidden group">
+        <div className="relative overflow-hidden rounded-[2rem] border border-white/80 bg-white/80 p-6 shadow-[0_24px_64px_-24px_#14234238] backdrop-blur-2xl sm:p-9 dark:border-white/10 dark:bg-[#101623]/90 dark:shadow-[inset_0_1px_0_#ffffff0d,0_24px_64px_-20px_#0009] group">
           <div className="absolute inset-0 bg-linear-to-b from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
           
-          <div className="text-center mb-10">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(ellipse_at_50%_0%,rgba(118,159,255,0.16),transparent_72%)]" />
+          <div aria-hidden="true" className="absolute inset-x-12 top-0 h-px bg-linear-to-r from-transparent via-blue-200/60 to-transparent" />
+          <div className="relative text-center mb-6">
             <motion.div
               initial={{ scale: 0.5, rotate: -10, opacity: 0 }}
               animate={{ scale: 1, rotate: 0, opacity: 1 }}
               transition={{ type: "spring", stiffness: 200, damping: 15, delay: 0.2 }}
-              className="inline-flex items-center justify-center mb-6"
+              className="inline-flex items-center justify-center mb-3"
             >
               <Image 
                 src="/picknote.png" 
@@ -445,7 +454,7 @@ export default function LoginPage() {
                 width={140} 
                 height={50} 
                 priority
-                className="object-contain drop-shadow-md hover:scale-105 transition-transform duration-300" 
+                className="h-auto w-24 sm:w-28 object-contain drop-shadow-[0_6px_18px_#528dff33] hover:scale-105 transition-transform duration-300"
               />
             </motion.div>
             
@@ -453,7 +462,7 @@ export default function LoginPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.3 }}
-              className="text-5xl font-black tracking-tighter bg-clip-text text-transparent bg-linear-to-r from-foreground to-foreground/70"
+              className="text-4xl font-extrabold tracking-tight bg-clip-text text-transparent bg-linear-to-r from-foreground to-foreground/70"
             >
               PickNote
             </motion.h1>
@@ -461,13 +470,37 @@ export default function LoginPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.3 }}
-              className="mt-3 text-muted-foreground text-lg"
+              className="mt-2 text-muted-foreground text-sm"
             >
               安全登录您的账户
             </motion.p>
           </div>
 
           <div className="relative z-10">
+            {(step === "email" || step === "password") && (
+              <div role="group" aria-label="登录方式" className="mb-5 flex rounded-2xl border border-black/5 bg-slate-200/60 p-1 dark:border-white/5 dark:bg-black/25">
+                {loginModes.map(({ value, label, icon: Icon }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={step === value}
+                    disabled={isLoading}
+                    onClick={() => setStep(value)}
+                    className="relative flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-blue-400 aria-pressed:text-foreground"
+                  >
+                    {step === value && (
+                      <motion.span
+                        layoutId="login-mode"
+                        transition={{ type: "spring", stiffness: 440, damping: 36 }}
+                        className="absolute inset-0 rounded-xl bg-white shadow-sm ring-1 ring-black/5 dark:bg-[#293344] dark:ring-inset dark:ring-white/10"
+                      />
+                    )}
+                    <Icon size={16} aria-hidden="true" className="relative" />
+                    <span className="relative">{label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <AnimatePresence mode="wait">
               {step === "email" ? (
                 <motion.form
@@ -475,21 +508,23 @@ export default function LoginPage() {
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.3 }}
+                    transition={{ duration: 0.16 }}
                     onSubmit={handleSendCode}
-                    className="space-y-6"
+                    className="space-y-5"
                 >
                   <div className="space-y-1.5 flex flex-col">
-                    <label className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground/60 ml-1">登录邮箱</label>
+                    <label htmlFor="login-code-email" className="text-xs font-semibold text-muted-foreground">登录邮箱</label>
                     <div className="relative group/input">
-                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50 group-focus-within/input:text-primary transition-colors" size={18} />
+                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/70 group-focus-within/input:text-foreground transition-colors" size={18} />
                       <input
+                        id="login-code-email"
+                        autoComplete="email"
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full rounded-2xl bg-white/5 pl-12 pr-4 py-4 text-foreground outline-none border border-white/10 transition-all focus:bg-white/10 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 placeholder:text-muted-foreground/30"
-                        placeholder="admin@example.com"
+                        className={loginFieldClassName + " pr-4"}
+                        placeholder="请输入邮箱地址"
                         autoFocus
                       />
                     </div>
@@ -498,7 +533,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="group relative w-full overflow-hidden rounded-2xl bg-primary py-4 font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-primary/90 hover:shadow-primary/40 hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-70 disabled:pointer-events-none"
+                    className={loginPrimaryClassName}
                   >
                     <div className="relative z-10 flex items-center justify-center gap-2">
                       {isLoading ? (
@@ -509,23 +544,13 @@ export default function LoginPage() {
                       ) : (
                         <>
                           <span>发送验证码</span>
-                          <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
+                          <ArrowRight size={20} className="transition-transform group-hover/submit:translate-x-1" />
                         </>
                       )}
                     </div>
-                    <div className="absolute inset-0 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite] bg-linear-to-r from-transparent via-white/20 to-transparent z-0" />
+
                   </button>
 
-                  <div className="space-y-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setStep("password")}
-                      disabled={isLoading}
-                      className="w-full rounded-2xl border border-white/10 bg-white/5 py-3.5 text-sm font-bold text-foreground/85 transition-all hover:bg-white/10 hover:border-primary/30 active:scale-[0.98] disabled:opacity-60"
-                    >
-                      使用密码登录
-                    </button>
-                  </div>
                 </motion.form>
               ) : step === "password" ? (
                 <motion.form 
@@ -533,35 +558,39 @@ export default function LoginPage() {
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.3 }}
+                    transition={{ duration: 0.16 }}
                     onSubmit={handlePasswordLogin} 
-                    className="space-y-6"
+                    className="space-y-5"
                 >
                   <div className="space-y-1.5 flex flex-col">
-                    <label className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground/60 ml-1">登录邮箱</label>
+                    <label htmlFor="login-password-email" className="text-xs font-semibold text-muted-foreground">登录邮箱</label>
                     <div className="relative group/input">
-                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50 group-focus-within/input:text-primary transition-colors" size={18} />
+                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/70 group-focus-within/input:text-foreground transition-colors" size={18} />
                       <input
+                        id="login-password-email"
+                        autoComplete="email"
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full rounded-2xl bg-white/5 pl-12 pr-4 py-4 text-foreground outline-none border border-white/10 transition-all focus:bg-white/10 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 placeholder:text-muted-foreground/30"
-                        placeholder="admin@example.com"
+                        className={loginFieldClassName + " pr-4"}
+                        placeholder="请输入邮箱地址"
                         autoFocus
                       />
                     </div>
                   </div>
                   <div className="space-y-1.5 flex flex-col">
-                    <label className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground/60 ml-1">登录密码</label>
+                    <label htmlFor="login-password" className="text-xs font-semibold text-muted-foreground">登录密码</label>
                     <div className="relative group/input">
-                      <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50 group-focus-within/input:text-primary transition-colors" size={18} />
+                      <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/70 group-focus-within/input:text-foreground transition-colors" size={18} />
                       <input
+                        id="login-password"
+                        autoComplete="current-password"
                         type={showPassword ? "text" : "password"}
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="w-full rounded-2xl bg-white/5 pl-12 pr-12 py-4 text-foreground outline-none border border-white/10 transition-all focus:bg-white/10 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 placeholder:text-muted-foreground/30"
+                        className={loginFieldClassName + " pr-12"}
                         placeholder="请输入密码"
                       />
                       <button
@@ -577,7 +606,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="group relative w-full overflow-hidden rounded-2xl bg-primary py-4 font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-primary/90 hover:shadow-primary/40 hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-70 disabled:pointer-events-none"
+                    className={loginPrimaryClassName}
                   >
                     <div className="relative z-10 flex items-center justify-center gap-2">
                         {isLoading ? (
@@ -588,31 +617,21 @@ export default function LoginPage() {
                         ) : (
                             <>
                                 <span>密码登录</span>
-                                <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
+                                <ArrowRight size={20} className="transition-transform group-hover/submit:translate-x-1" />
                             </>
                         )}
                     </div>
-                    <div className="absolute inset-0 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite] bg-linear-to-r from-transparent via-white/20 to-transparent z-0" />
+
                   </button>
                     
-                    <div className="space-y-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setStep("email")}
-                      disabled={isLoading}
-                      className="w-full rounded-2xl border border-white/10 bg-white/5 py-3.5 text-sm font-bold text-foreground/85 transition-all hover:bg-white/10 hover:border-primary/30 active:scale-[0.98] disabled:opacity-60"
-                    >
-                      使用邮箱验证码登录
-                    </button>
                     <button
                       type="button"
                       onClick={handleSendForgotPasswordCode}
                       disabled={isLoading}
-                      className="w-full rounded-2xl border border-white/10 bg-white/5 py-3.5 text-sm font-bold text-foreground/85 transition-all hover:bg-white/10 hover:border-primary/30 active:scale-[0.98] disabled:opacity-60"
+                      className="mx-auto flex min-h-9 items-center rounded-lg px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-slate-500 disabled:opacity-60"
                     >
                       忘记密码
                     </button>
-                  </div>
 
                 </motion.form>
               ) : (
@@ -622,9 +641,9 @@ export default function LoginPage() {
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.3 }}
+                    transition={{ duration: 0.16 }}
                     onSubmit={handleCodeLogin} 
-                    className="space-y-6"
+                    className="space-y-5"
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
@@ -643,12 +662,14 @@ export default function LoginPage() {
 
                     <div className="space-y-2">
                       <div className="flex items-center justify-between px-1">
-                        <label className="text-[11px] uppercase tracking-[0.24em] font-bold text-primary/80">验证码</label>
+                        <label htmlFor="login-email-code" className="text-xs font-semibold text-muted-foreground">验证码</label>
                         <span className="text-[11px] text-muted-foreground">请输入 6 位数字</span>
                       </div>
                       <div className="relative group/input">
                         <CheckCircle2 className="absolute left-4 top-1/2 -translate-y-1/2 text-primary/55 group-focus-within/input:text-primary transition-colors" size={18} />
                         <input
+                          id="login-email-code"
+                          autoComplete="one-time-code"
                           type="text"
                           inputMode="numeric"
                           pattern="[0-9]*"
@@ -656,7 +677,7 @@ export default function LoginPage() {
                           maxLength={6}
                           value={code}
                           onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                          className="w-full rounded-2xl border-2 border-primary/25 bg-primary/[0.08] py-4 pl-12 pr-4 text-center font-mono text-[28px] tracking-[0.35em] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] outline-none transition-all placeholder:text-primary/25 hover:border-primary/35 focus:border-primary/70 focus:bg-primary/[0.12] focus:ring-4 focus:ring-primary/15"
+                          className={loginFieldClassName + " pr-4 text-center font-mono text-2xl tabular-nums tracking-[0.3em]"}
                           placeholder="000000"
                           autoFocus
                         />
@@ -685,7 +706,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="group relative w-full overflow-hidden rounded-2xl bg-primary py-4 font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-primary/90 hover:shadow-primary/40 hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-70 disabled:pointer-events-none"
+                    className={loginPrimaryClassName}
                   >
                      <div className="relative z-10 flex items-center justify-center gap-2">
                         {isLoading ? (
@@ -696,7 +717,7 @@ export default function LoginPage() {
                         ) : (
                             <>
                                 <span>进入系统</span>
-                                <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
+                                <ArrowRight size={20} className="transition-transform group-hover/submit:translate-x-1" />
                             </>
                         )}
                     </div>
@@ -708,9 +729,9 @@ export default function LoginPage() {
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.3 }}
+                    transition={{ duration: 0.16 }}
                     onSubmit={handleForgotPasswordCodeVerify} 
-                    className="space-y-6"
+                    className="space-y-5"
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
@@ -731,12 +752,14 @@ export default function LoginPage() {
 
                     <div className="space-y-2">
                       <div className="flex items-center justify-between px-1">
-                        <label className="text-[11px] uppercase tracking-[0.24em] font-bold text-primary/80">验证码</label>
+                        <label htmlFor="login-reset-code" className="text-xs font-semibold text-muted-foreground">验证码</label>
                         <span className="text-[11px] text-muted-foreground">请输入 6 位数字</span>
                       </div>
                       <div className="relative group/input">
                         <CheckCircle2 className="absolute left-4 top-1/2 -translate-y-1/2 text-primary/55 group-focus-within/input:text-primary transition-colors" size={18} />
                         <input
+                          id="login-reset-code"
+                          autoComplete="one-time-code"
                           type="text"
                           inputMode="numeric"
                           pattern="[0-9]*"
@@ -744,7 +767,7 @@ export default function LoginPage() {
                           maxLength={6}
                           value={code}
                           onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                          className="w-full rounded-2xl border-2 border-primary/25 bg-primary/[0.08] py-4 pl-12 pr-4 text-center font-mono text-[28px] tracking-[0.35em] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] outline-none transition-all placeholder:text-primary/25 hover:border-primary/35 focus:border-primary/70 focus:bg-primary/[0.12] focus:ring-4 focus:ring-primary/15"
+                          className={loginFieldClassName + " pr-4 text-center font-mono text-2xl tabular-nums tracking-[0.3em]"}
                           placeholder="000000"
                           autoFocus
                         />
@@ -773,7 +796,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="group relative w-full overflow-hidden rounded-2xl bg-primary py-4 font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-primary/90 hover:shadow-primary/40 hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-70 disabled:pointer-events-none"
+                    className={loginPrimaryClassName}
                   >
                      <div className="relative z-10 flex items-center justify-center gap-2">
                         {isLoading ? (
@@ -784,7 +807,7 @@ export default function LoginPage() {
                         ) : (
                             <>
                                 <span>验证并继续</span>
-                                <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
+                                <ArrowRight size={20} className="transition-transform group-hover/submit:translate-x-1" />
                             </>
                         )}
                     </div>
@@ -798,7 +821,7 @@ export default function LoginPage() {
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ duration: 0.3 }}
                   onSubmit={step === "resetPassword" ? handleResetPassword : handleSetupPassword}
-                  className="space-y-6"
+                  className="space-y-5"
                 >
                   <div className="space-y-4">
                     <div>
@@ -809,15 +832,17 @@ export default function LoginPage() {
                     </div>
 
                     <div className="space-y-1.5 flex flex-col">
-                      <label className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground/60 ml-1">设置密码</label>
+                      <label htmlFor="login-new-password" className="text-xs font-semibold text-muted-foreground">设置密码</label>
                     <div className="relative group/input">
-                      <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50 group-focus-within/input:text-primary transition-colors" size={18} />
+                      <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/70 group-focus-within/input:text-foreground transition-colors" size={18} />
                       <input
+                        id="login-new-password"
+                        autoComplete="new-password"
                         type={showPassword ? "text" : "password"}
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="w-full rounded-2xl bg-white/5 pl-12 pr-12 py-4 text-foreground outline-none border border-white/10 transition-all focus:bg-white/10 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 placeholder:text-muted-foreground/30"
+                        className={loginFieldClassName + " pr-12"}
                         placeholder="至少 8 位，包含字母和数字"
                         autoFocus
                       />
@@ -850,15 +875,17 @@ export default function LoginPage() {
                     </div>
 
                     <div className="space-y-1.5 flex flex-col">
-                      <label className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground/60 ml-1">确认密码</label>
+                      <label htmlFor="login-confirm-password" className="text-xs font-semibold text-muted-foreground">确认密码</label>
                       <div className="relative group/input">
-                        <CheckCircle2 className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/50 group-focus-within/input:text-primary transition-colors" size={18} />
+                        <CheckCircle2 className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/70 group-focus-within/input:text-foreground transition-colors" size={18} />
                         <input
+                          id="login-confirm-password"
+                          autoComplete="new-password"
                           type={showConfirmPassword ? "text" : "password"}
                           required
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
-                          className="w-full rounded-2xl bg-white/5 pl-12 pr-12 py-4 text-foreground outline-none border border-white/10 transition-all focus:bg-white/10 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 placeholder:text-muted-foreground/30"
+                          className={loginFieldClassName + " pr-12"}
                           placeholder="再次输入密码"
                         />
                         <button
@@ -880,7 +907,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="group relative w-full overflow-hidden rounded-2xl bg-primary py-4 font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:bg-primary/90 hover:shadow-primary/40 hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-70 disabled:pointer-events-none"
+                    className={loginPrimaryClassName}
                   >
                     <div className="relative z-10 flex items-center justify-center gap-2">
                       {isLoading ? (
@@ -891,7 +918,7 @@ export default function LoginPage() {
                       ) : (
                         <>
                           <span>{step === "resetPassword" ? "完成重置并进入系统" : "完成设置并进入系统"}</span>
-                          <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
+                          <ArrowRight size={20} className="transition-transform group-hover/submit:translate-x-1" />
                         </>
                       )}
                     </div>

@@ -113,8 +113,8 @@ export function PageGuard({ children }: { children: React.ReactNode }) {
 
     return (
       <div className="flex min-h-[68dvh] items-center justify-center p-4 text-center animate-in fade-in zoom-in duration-500 sm:p-8">
-        <div className="w-full max-w-xl rounded-[28px] border border-border/80 bg-white/75 p-6 shadow-2xl shadow-black/5 backdrop-blur-xl dark:border-white/10 dark:bg-white/5 sm:p-8">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-border bg-background text-foreground shadow-sm dark:border-white/10">
+        <div className="w-full max-w-xl rounded-[28px] border border-border/80 bg-white/75 p-6 shadow-2xl shadow-black/5 backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.045] sm:p-8">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-[20px] border border-slate-300/60 bg-slate-500/[0.07] text-slate-700 dark:border-slate-500/25 dark:text-slate-200">
             {isLoginRequired ? <LogIn size={30} /> : <ShieldAlert size={30} className="text-red-500" />}
           </div>
           <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">
@@ -127,7 +127,7 @@ export function PageGuard({ children }: { children: React.ReactNode }) {
               ? `当前账号尚未开通“${currentNavItem.name}”。${currentNavItem.description || "如需开通，请联系管理员。"}`
               : "当前账号尚未获得进入该区域的许可。"}
           </p>
-          <p className="mx-auto mt-3 max-w-md rounded-2xl border border-border/70 bg-background/70 px-4 py-3 text-xs font-bold text-muted-foreground dark:border-white/10 dark:bg-black/10">
+          <p className="mx-auto mt-3 max-w-md rounded-2xl border border-border/70 bg-foreground/[0.025] px-4 py-3 text-xs font-medium text-muted-foreground dark:border-white/8">
             需要开通账号或权限，请添加管理员微信 Sube3494 审核。
           </p>
         {user && (
@@ -139,7 +139,7 @@ export function PageGuard({ children }: { children: React.ReactNode }) {
             {isLoginRequired && (
               <Link
                 href={loginHref}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 font-bold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:opacity-90 active:scale-95"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#26354b] px-6 text-sm font-semibold text-white shadow-lg shadow-primary/25 transition-all hover:shadow-primary/40 motion-safe:hover:-translate-y-0.5 active:scale-[0.98] hover:bg-[#334963] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 dark:bg-[#dce6f6] dark:text-[#172338] dark:hover:bg-[#edf3fc]"
               >
                 <LogIn size={17} />
                 去登录
@@ -149,7 +149,7 @@ export function PageGuard({ children }: { children: React.ReactNode }) {
               <button
                 onClick={() => setIsLogoutModalOpen(true)}
                 disabled={isLoggingOut}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border bg-background/70 px-6 font-bold transition-all hover:bg-black/5 active:scale-95 disabled:opacity-70 dark:hover:bg-white/5"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background/70 px-6 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-slate-500 disabled:opacity-70 dark:hover:bg-white/5"
               >
                 {isLoggingOut ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
                 切换账号
@@ -157,14 +157,14 @@ export function PageGuard({ children }: { children: React.ReactNode }) {
             )}
             <button 
                 onClick={() => router.back()}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border px-6 font-bold transition-all hover:bg-black/5 active:scale-95 dark:hover:bg-white/5"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border px-6 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-slate-500 dark:hover:bg-white/5"
             >
                 <ArrowLeft size={17} />
                 返回上页
             </button>
             <Link 
                 href={fallbackHref}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border bg-background/70 px-6 font-bold transition-all hover:bg-black/5 active:scale-95 dark:hover:bg-white/5"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background/70 px-6 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-slate-500 dark:hover:bg-white/5"
             >
                 <Home size={17} />
                 回到可访问页面
