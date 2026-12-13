@@ -7054,6 +7054,10 @@ async function resolveOutboundItemsForAutoPickOrder(
 
   const priceShare = Math.max(0, FinanceMath.divide((Number(order.actualPaid || 0) || 0) / 100, Math.max(1, order.items.length)));
   const resolvedItems: ResolvedAutoPickOutboundItem[] = [];
+  const isManualOffline = isOfflineAutoPickPlatform(order.platform) && rawPayloadRecord.isManualOffline === true;
+  const offlineShopProducts = isManualOffline && internalShop?.id
+    ? shopProducts.filter((product) => product.shop?.id === internalShop.id && !product.isDiscontinued)
+    : [];
 
   const expandAndPushOutboundItem = (target: {
     id: string;
@@ -7166,8 +7170,28 @@ async function resolveOutboundItemsForAutoPickOrder(
       continue;
     }
 
-    const manualMatchedProduct = readManualMatchedProductFromOrderItemRawPayload(item.rawPayload);
+    let manualMatchedProduct = readManualMatchedProductFromOrderItemRawPayload(item.rawPayload);
     const productName = toAutoPickBaseProductName(item.productName);
+
+    if (isManualOffline && !manualMatchedProduct) {
+      const savedSelection = readAutoPickRawPayloadRecord(itemRawPayload.manualMatchedProduct);
+      const selectedId = String(savedSelection.id || "").trim();
+      if (selectedId && !savedSelection.shopProductId) {
+        const exactProduct = offlineShopProducts.find((product) => product.id === selectedId);
+        // 旧版录单可能只保存了主商品 ID。店内有多款副本时不能猜测。
+        const candidates = exactProduct ? [exactProduct] : offlineShopProducts.filter((product) =>
+          product.productId === selectedId || product.sourceProductId === selectedId
+        );
+        if (candidates.length !== 1) {
+          const reason = candidates.length > 1 ? "店铺商品匹配冲突" : "店铺商品匹配失败";
+          throw new Error(`${reason}：${productName}，请重新选择当前店铺商品`);
+        }
+        manualMatchedProduct = readManualMatchedProductFromOrderItemRawPayload({
+          ...itemRawPayload,
+          manualMatchedProduct: { ...savedSelection, sourceType: "shopProduct", shopProductId: candidates[0].id },
+        });
+      }
+    }
 
     // 1. 手动匹配处理
     if (manualMatchedProduct?.id) {
@@ -7247,7 +7271,12 @@ async function resolveOutboundItemsForAutoPickOrder(
         manualMatchedProduct.sourceType === "shopProduct" ? null : manualMatchedProduct.id;
 
       let matchedShopProduct = null;
-      if (internalShop?.id) {
+      if (isManualOffline && !manualMatchedProduct.orderOnlyReplacement) {
+        matchedShopProduct = offlineShopProducts.find((product) => product.id === storedManualShopProductId);
+        if (!matchedShopProduct) {
+          throw new Error(`店铺商品匹配失败：${productName}在当前店铺已不可用，请重新选择`);
+        }
+      } else if (internalShop?.id) {
         matchedShopProduct = await tx.shopProduct.findFirst({
           where: {
             shopId: internalShop.id,

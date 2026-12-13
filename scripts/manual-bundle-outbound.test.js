@@ -8,6 +8,13 @@ let hasOldOutbound;
 let returned;
 const accessory = (id) => ({ id, shopProductId: id, name: id, quantity: 2 });
 const tx = {
+  autoPickOrder: {
+    findFirst: async () => null,
+    create: async ({ data }) => {
+      order = { id: "order-1", ...data, items: data.items.create };
+      return order;
+    },
+  },
   autoPickOrderItem: { update: async ({ data }) => { order.items[0].rawPayload = data.rawPayload; } },
   user: { findUnique: async () => ({ permissions: [] }) },
   product: { findMany: async () => [] },
@@ -35,7 +42,8 @@ const db = {
   autoPickOrderItem: {
     findFirst: async () => ({ ...order.items[0], order }),
   },
-  autoPickOrder: { findFirst: async () => order },
+  shop: { findFirst: async () => ({ id: "shop-1", name: "测试店" }) },
+  autoPickOrder: { findFirst: async () => order, findUnique: async () => null, update: async () => order },
   outboundOrder: { findMany: async () => hasOldOutbound
     ? [{ id: "old-outbound", note: "平台单号: bundle-order", status: "Completed" }]
     : [] },
@@ -58,6 +66,7 @@ mock.module("../src/lib/storage", () => ({ getStorageStrategy: async () => ({ re
 const { backfillPlatformIdsForSyncedAutoPickOrder, createOutboundFromAutoPickOrder, readAutoPickPlatformProductIdForMatch } = await import("../src/lib/autoPickOrders");
 const { PATCH } = await import("../src/app/api/orders/[id]/items/[itemId]/match/route");
 const { POST: adoptImage } = await import("../src/app/api/orders/[id]/items/[itemId]/adopt-image/route");
+const { POST: importOffline } = await import("../src/app/api/orders/import-offline/route");
 const remove = (currentBundleItems) => PATCH(new Request("http://localhost/api/orders/order-1/items/item-1/match", {
   method: "PATCH", headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ removeComponentIndex: 1, currentBundleItems }),
@@ -91,6 +100,59 @@ beforeEach(() => {
       },
     } }],
   };
+});
+
+test("线下录单直接使用选中的店铺商品出库，同源副本不会替代所选商品", async () => {
+  products[0].productId = "catalog-1";
+  products[0].isBundle = false;
+  products[0].bundleItems = [];
+  products[1].sourceProductId = "catalog-1";
+  const response = await importOffline(new Request("http://localhost/api/orders/import-offline", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      shopId: "shop-1", actualPaid: 100, orderTime: "2026-12-13 10:00:00",
+      items: [{ productId: "catalog-1", shopProductId: "main", productName: "main", quantity: 2 }],
+    }),
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ outbound: { success: true } });
+  expect(order.items[0].rawPayload.manualMatchedProduct).toMatchObject({
+    id: "main", productId: "catalog-1", shopProductId: "main", sourceType: "shopProduct",
+  });
+  expect(deducted).toHaveLength(1);
+  expect(deducted[0]).toMatchObject({ shopProductId: "main", quantity: 2 });
+});
+
+test("旧线下单漏存店铺商品 ID 时只恢复当前店铺内唯一的商品", async () => {
+  order.platform = "线下交易";
+  order.rawPayload.isManualOffline = true;
+  order.items[0].rawPayload = {
+    manualMatchedProduct: { id: "catalog-1", name: "main", sourceType: "shopProduct", isManual: true },
+  };
+  products[0].productId = "catalog-1";
+  products[0].isBundle = false;
+  products[0].bundleItems = [];
+  products[1].sourceProductId = "catalog-1";
+  await expect(createOutboundFromAutoPickOrder("user-1", "order-1")).rejects.toThrow("店铺商品匹配冲突");
+  expect(deducted).toBeNull();
+
+  products[1].shopId = "shop-2";
+  products[1].shop = { id: "shop-2", name: "另一门店" };
+  expect(await createOutboundFromAutoPickOrder("user-1", "order-1")).toMatchObject({ ok: true });
+  expect(deducted[0]).toMatchObject({ shopProductId: "main", quantity: 3 });
+});
+
+test("线下录单拒绝将其他门店的商品记入当前门店", async () => {
+  products[0].shopId = "shop-2";
+  const originalOrder = order;
+  const response = await importOffline(new Request("http://localhost/api/orders/import-offline", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      shopId: "shop-1", actualPaid: 100, orderTime: "2026-12-13 10:00:00",
+      items: [{ shopProductId: "main", productName: "main", quantity: 2 }],
+    }),
+  }));
+  expect(response.status).toBe(400);
+  expect(order).toBe(originalOrder);
+  expect(deducted).toBeNull();
 });
 
 test("移除部分固定配件后，只校验并扣减本体及保留配件", async () => {

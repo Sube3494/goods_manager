@@ -25,7 +25,8 @@ type PickerProduct = Product & {
 };
 
 interface SelectedItem {
-  id: string; // 主商品 ID (Product cuid)
+  id: string;
+  productId: string;
   shopProductId: string | null; // 店铺商品 ID (ShopProduct cuid)
   productName: string;
   productNo: string | null;
@@ -89,12 +90,15 @@ export function CreateOfflineOrderModal({ shopOptions, onClose, onSuccess }: Cre
         
         if (!resolvedProductId) return;
 
-        const existingIndex = nextItems.findIndex((item) => item.id === resolvedProductId);
+        const selectedId = resolvedShopProductId || resolvedProductId;
+        const existingIndex = nextItems.findIndex((item) => item.id === selectedId);
         if (existingIndex > -1) {
-          nextItems[existingIndex].quantity += 1;
+          const existingItem = nextItems[existingIndex];
+          nextItems[existingIndex] = { ...existingItem, quantity: existingItem.quantity + 1 };
         } else {
           nextItems.push({
-            id: resolvedProductId,
+            id: selectedId,
+            productId: resolvedProductId,
             shopProductId: resolvedShopProductId,
             productName: prod.productName || prod.name || "未命名商品",
             productNo: prod.sku || prod.productNo || null,
@@ -182,7 +186,7 @@ export function CreateOfflineOrderModal({ shopOptions, onClose, onSuccess }: Cre
           note: note.trim() || undefined,
           autoOutbound: true,
           items: items.map((item) => ({
-            productId: item.id,
+            productId: item.productId,
             shopProductId: item.shopProductId,
             productName: item.productName,
             productNo: item.productNo,

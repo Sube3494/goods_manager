@@ -63,6 +63,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "所选店铺不存在或已删除" }, { status: 400 });
     }
 
+    const selectedShopProductIds = [...new Set<string>(safeItems.map((item) =>
+      String(item.shopProductId || "").trim()
+    ).filter(Boolean))];
+    const availableProducts = selectedShopProductIds.length > 0
+      ? await prisma.shopProduct.findMany({
+        where: { id: { in: selectedShopProductIds }, shopId: shop.id, deletedAt: null, isDiscontinued: false },
+        select: { id: true, productId: true, sourceProductId: true },
+      }) : [];
+    if (availableProducts.length !== selectedShopProductIds.length) {
+      return NextResponse.json({ error: "部分商品在当前店铺已不可用，请重新选择" }, { status: 400 });
+    }
+    const availableProductsById = new Map(availableProducts.map((product) => [product.id, product]));
+
     // 生成唯一的线下订单号 (如果用户未填写)
     let finalOrderNo = String(orderNo || "").trim();
     if (!finalOrderNo) {
@@ -156,15 +169,22 @@ export async function POST(request: NextRequest) {
           },
           rawPayload: rawPayload,
           items: {
-            create: safeItems.map((item: any) => {
+            create: safeItems.map((item) => {
+              const shopProductId = String(item.shopProductId || "").trim() || null;
+              const selectedProduct = shopProductId ? availableProductsById.get(shopProductId) : undefined;
+              const productId = selectedProduct
+                ? selectedProduct.productId || selectedProduct.sourceProductId
+                : String(item.productId || "").trim() || null;
               // 构造单项商品的手动映射，存放在 item 的 rawPayload 中
               const itemRawPayload = {
                 manualMatchedProduct: {
-                  id: item.productId, // 必须存放主商品 cuid 供自动出库逻辑读取
+                  id: shopProductId || productId,
+                  productId,
+                  shopProductId,
                   name: item.productName,
                   sku: item.productNo || null,
                   image: item.thumb || null,
-                  sourceType: item.sourceType || "product",
+                  sourceType: shopProductId ? "shopProduct" : item.sourceType || "product",
                   shopName: shop.name,
                   isManual: true,
                 },
