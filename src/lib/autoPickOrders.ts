@@ -4248,7 +4248,7 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
     }
     const existingItems = existing ? await tx.autoPickOrderItem.findMany({
       where: { orderId: existing.id },
-      select: { id: true, platformSkuId: true, thumb: true, rawPayload: true },
+      select: { id: true, productName: true, productNo: true, quantity: true, platformSkuId: true, thumb: true, rawPayload: true },
     }) : [];
     const preservedItems = matchSyncedAutoPickOrderItems(normalized.platform, normalizedItems, existingItems);
     const items = normalizedItems.map((item, index) => {
@@ -4261,7 +4261,7 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
       return {
         id: preservedItem?.id,
         productName: item.productName,
-        productNo: item.productNo,
+        productNo: item.productNo || preservedItem?.productNo || null,
         platformSkuId: item.platformSkuId || (preservedItem
           ? readAutoPickPlatformProductIdForMatch(normalized.platform, preservedRawPayload, preservedItem.platformSkuId) || null
           : null),
@@ -5106,18 +5106,6 @@ function readAutoPickRawPayloadRecord(rawPayload: unknown) {
     : {};
 }
 
-function buildAutoPickOrderItemSignature(input: {
-  productName?: string | null;
-  productNo?: string | null;
-  quantity?: number | null;
-}) {
-  return [
-    String(input.productName || "").trim().toLowerCase(),
-    String(input.productNo || "").trim().toLowerCase(),
-    Math.max(1, Number(input.quantity || 1) || 1),
-  ].join("::");
-}
-
 function readManualMatchedProductFromOrderItemRawPayload(rawPayload: unknown) {
   const record = readAutoPickRawPayloadRecord(rawPayload);
   const candidate = record.manualMatchedProduct;
@@ -5167,9 +5155,16 @@ function readManualMatchedProductFromOrderItemRawPayload(rawPayload: unknown) {
 }
 
 type SyncedAutoPickOrderItem = {
+  productName: string;
+  productNo: string | null;
+  quantity: number;
   rawPayload: unknown;
   platformSkuId: string | null;
 };
+
+function readAutoPickOrderItemLineId(raw: Record<string, unknown>) {
+  return readTrimmedCandidateValue([raw.order_goods_id, raw.orderGoodsId, raw.id]) || "";
+}
 
 function matchSyncedAutoPickOrderItems<T extends SyncedAutoPickOrderItem>(
   platform: string | undefined,
@@ -5178,9 +5173,12 @@ function matchSyncedAutoPickOrderItems<T extends SyncedAutoPickOrderItem>(
 ): Array<T | undefined> {
   const getIdentity = (item: SyncedAutoPickOrderItem) => {
     const raw = readAutoPickRawPayloadRecord(item.rawPayload);
+    const name = item.productName?.trim().toLowerCase();
     return {
-      line: readTrimmedCandidateValue([raw.order_goods_id, raw.orderGoodsId, raw.id]) || "",
+      line: readAutoPickOrderItemLineId(raw),
       sku: readAutoPickPlatformProductIdForMatch(platform, raw, item.platformSkuId),
+      productNo: item.productNo?.trim().toLowerCase() || "",
+      signature: name ? `${name}::${item.quantity}` : "",
     };
   };
   const incomingKeys = incoming.map(getIdentity);
@@ -5188,8 +5186,8 @@ function matchSyncedAutoPickOrderItems<T extends SyncedAutoPickOrderItem>(
   const matches: Array<T | undefined> = Array(incoming.length).fill(undefined);
   const used = new Set<number>();
 
-  // Identify existing order lines before falling back to the platform SKU ID.
-  for (const field of ["line", "sku"] as const) {
+  // 状态推送可能省略商品 ID。仅在订单内行唯一且已知标识不冲突时沿用旧行。
+  for (const field of ["line", "sku", "signature"] as const) {
     const incomingCounts = new Map<string, number>();
     incomingKeys.forEach((keys, index) => {
       const key = keys[field];
@@ -5208,6 +5206,10 @@ function matchSyncedAutoPickOrderItems<T extends SyncedAutoPickOrderItem>(
       const candidates = existingIndexes.get(key);
       if (matches[index] || incomingCounts.get(key) !== 1 || candidates?.length !== 1) return;
       const previousIndex = candidates[0];
+      const previousKeys = existingKeys[previousIndex];
+      if (field === "signature" && (["line", "sku", "productNo"] as const).some((identifier) =>
+        keys[identifier] && previousKeys[identifier] && keys[identifier] !== previousKeys[identifier]
+      )) return;
       matches[index] = existing[previousIndex];
       used.add(previousIndex);
     });
@@ -5221,6 +5223,10 @@ function mergeAutoPickOrderItemRawPayload(
 ) {
   const nextPayload = { ...basePayload };
   const existingPayload = readAutoPickRawPayloadRecord(existingRawPayload);
+  const existingLineId = readAutoPickOrderItemLineId(existingPayload);
+  if (existingLineId && !readAutoPickOrderItemLineId(nextPayload)) {
+    nextPayload.order_goods_id = existingLineId;
+  }
   const baseGoodsExtra = readAutoPickGoodsExtraRecord(nextPayload);
   const existingGoodsExtra = readAutoPickGoodsExtraRecord(existingPayload);
   const existingOriginalSkuId = String(existingGoodsExtra.original_sku_id || "").trim();
@@ -5234,7 +5240,13 @@ function mergeAutoPickOrderItemRawPayload(
     };
   }
 
-  for (const key of ["platformSkuId", "platformProductId", "source_id", "sourceId", "sku_id", "skuId"]) {
+  const explicitId = readExplicitAutoPickItemPlatformSkuId(nextPayload);
+  const existingExplicitId = readExplicitAutoPickItemPlatformSkuId(existingPayload);
+  if (!explicitId && existingExplicitId) {
+    nextPayload.platformSkuId = existingExplicitId;
+  }
+
+  for (const key of ["source_id", "sourceId", "sku_id", "skuId"]) {
     if (!String(nextPayload[key] || "").trim() && String(existingPayload[key] || "").trim()) {
       nextPayload[key] = existingPayload[key];
     }
@@ -5444,14 +5456,18 @@ export function readAutoPickPlatformProductIdForMatch(
   return legacyCodes.includes(storedId.toUpperCase()) ? "" : storedId;
 }
 
-export function resolveAutoPickItemPlatformSkuId(platform: string | null | undefined, rawPayload: unknown) {
-  const record = readAutoPickRawPayloadRecord(rawPayload);
-  const explicitId = readTrimmedCandidateValue([
+function readExplicitAutoPickItemPlatformSkuId(record: Record<string, unknown>) {
+  return readTrimmedCandidateValue([
     record.platformSkuId,
     record.platform_sku_id,
     record.platformProductId,
     record.platform_product_id,
   ]);
+}
+
+export function resolveAutoPickItemPlatformSkuId(platform: string | null | undefined, rawPayload: unknown) {
+  const record = readAutoPickRawPayloadRecord(rawPayload);
+  const explicitId = readExplicitAutoPickItemPlatformSkuId(record);
   if (explicitId) return explicitId;
 
   const sourceIds = [record.source_id, record.sourceId];

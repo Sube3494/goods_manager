@@ -66,6 +66,60 @@ test("订单重新推送时保留同一商品的历史推送图，替换商品�
   expect(await pushItem({ productName: "蛋糕", productNo: "A02", order_goods_id: "line-new" })).toBeNull();
 });
 
+test("状态推送缺少商品行号和平台 SKU 时保留已有匹配，后续推送仍能识别原行", async () => {
+  const manualMatchedProduct = {
+    id: "product-1", name: "巧克力", sourceType: "shopProduct", shopProductId: "shop-product-1",
+    isManual: true, bundleItems: [{ shopProductId: "accessory-1", quantity: 1 }],
+  };
+  saved.items = [{
+    id: "item-1", productName: "巧克力", productNo: "A01", quantity: 2, platformSkuId: "platform-sku-1",
+    rawPayload: { order_goods_id: "line-1", platform_sku_id: "platform-sku-1", manualMatchedProduct },
+  }];
+  const payload = {
+    id: "source-order", orderNo: "order-31", platform: "抖店", shopId: "shop-1",
+    orderTime: "2026-10-01 08:00:00", userAddress: address, status: "completed",
+  };
+
+  await upsertAutoPickOrder("user-1", { ...payload, items: [{ productName: "巧克力", quantity: 2 }] });
+  expect(itemUpserts[0].where.id).toBe("item-1");
+  expect(itemUpserts[0].update).toMatchObject({ productNo: "A01", platformSkuId: "platform-sku-1", rawPayload: {
+    order_goods_id: "line-1", platformSkuId: "platform-sku-1", manualMatchedProduct,
+  } });
+
+  saved.items = [{ id: "item-1", ...itemUpserts[0].update }];
+  await upsertAutoPickOrder("user-1", {
+    ...payload, items: [{ productName: "巧克力（新名称）", quantity: 2, order_goods_id: "line-1" }],
+  });
+  expect(itemUpserts[0].where.id).toBe("item-1");
+  expect(itemUpserts[0].update.rawPayload.manualMatchedProduct).toEqual(manualMatchedProduct);
+
+  await upsertAutoPickOrder("user-1", {
+    ...payload, items: [{ productName: "巧克力", quantity: 2, order_goods_id: "line-1", platform_sku_id: "corrected-sku" }],
+  });
+  expect(itemUpserts[0].where.id).toBe("item-1");
+  expect(itemUpserts[0].update.platformSkuId).toBe("corrected-sku");
+  expect(itemUpserts[0].update.rawPayload.platformSkuId).toBeUndefined();
+});
+
+test("同名商品存在不同平台 SKU 或候选不唯一时不会继承原匹配", async () => {
+  saved.items = ["sku-1", "sku-2"].map((sku, index) => ({
+    id: `item-${index}`, productName: "巧克力", productNo: "A01", quantity: 1, platformSkuId: sku,
+    rawPayload: { order_goods_id: `line-${index}`, platformSkuId: sku },
+  }));
+  const payload = {
+    id: "source-order", orderNo: "order-31", platform: "抖店", shopId: "shop-1",
+    orderTime: "2026-10-01 08:00:00", userAddress: address, status: "completed",
+  };
+  const product = { productName: "巧克力", productNo: "A01", quantity: 1 };
+  await upsertAutoPickOrder("user-1", { ...payload, items: [product] });
+  expect(itemUpserts[0].update.platformSkuId).toBeNull();
+
+  saved.items = [saved.items[0]];
+  await upsertAutoPickOrder("user-1", { ...payload, items: [{ ...product, platformSkuId: "sku-new" }] });
+  expect(itemUpserts[0].where.id).not.toBe("item-0");
+  expect(itemUpserts[0].update.platformSkuId).toBe("sku-new");
+});
+
 for (const status of ["completed", "cancelled"]) {
   test(`抖店${status}同步写库保留真实地址和顾客标识，并更新新状态与实付`, async () => {
     saved.status = "delivering";
