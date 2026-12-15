@@ -26,12 +26,6 @@ mock.module("../src/lib/prisma", () => ({
         supplier: { findFirst: async ({ where }) => ({ id: "shop-supplier", name: where.name }) },
         product: {
           findFirst: async ({ where }) => nextCatalog.find((product) => matches(product, where)),
-          findUnique: async ({ where }) => nextCatalog.find((product) => product.sku === where.sku),
-          create: async ({ data }) => {
-            const product = { id: `catalog-${nextCatalog.length}`, ...data };
-            nextCatalog.push(product);
-            return product;
-          },
         },
         shopProduct: {
           findFirst: async ({ where }) => nextShopProducts.find((product) => matches(product, where)),
@@ -65,7 +59,7 @@ async function importRows(rows) {
 
 beforeEach(() => {
   catalogProducts = [{
-    id: "catalog", sku: "B115", name: "主库名称", isPublic: true, deletedAt: null,
+    id: "catalog", sku: "B115", name: "主库名称", isPublic: true, isShopOnly: false, deletedAt: null,
     category: { name: "主库分类" }, supplier: { name: "主库供应商" }, costPrice: 12,
     image: "catalog.jpg", remark: "主库备注", specs: { size: "L" },
   }];
@@ -111,8 +105,30 @@ test("平台 ID 冲突时回滚该行，继续导入后续商品", async () => {
   expect(result).toEqual({
     success: 1, skipped: 0, failed: 1, errors: ["第 1 条数据：京东 SKU ID 已被店内其他商品使用"],
   });
-  expect(catalogProducts.map((product) => product.name)).toEqual(["主库名称", "正常商品"]);
+  expect(catalogProducts.map((product) => product.name)).toEqual(["主库名称"]);
   expect(shopProducts[1]).toMatchObject({ productName: "正常商品", stock: 0 });
+});
+
+test("未匹配到公开主库商品时只写入目标店铺，保留主图和平台 ID", async () => {
+  catalogProducts.push({
+    id: "shop-only", sku: "SHOP-001", name: "其他店铺自建商品",
+    isPublic: true, isShopOnly: true, deletedAt: null,
+  });
+  const catalogBefore = structuredClone(catalogProducts);
+  const row = {
+    "SKU/店内码": "SHOP-001", "*商品名称": "导入商品", 分类: "店铺分类", 供应商: "店铺供应商",
+    进货单价: 19.9, 主图: "shop.jpg", 备注: "店铺备注",
+    "JD SKU ID": "JD1，JD2", "美团商品 ID": "MT1、MT2",
+  };
+
+  expect(await importRows([row, row])).toEqual({ success: 1, skipped: 1, failed: 0, errors: [] });
+  expect(catalogProducts).toEqual(catalogBefore);
+  expect(shopProducts[1]).toMatchObject({
+    shopId: "target", productId: null, sourceProductId: null, sku: "SHOP-001",
+    productName: "导入商品", categoryName: "店铺分类", supplierId: "shop-supplier",
+    productImage: "shop.jpg", costPrice: 19.9, remark: "店铺备注", stock: 0,
+    jdSkuId: "JD1,JD2", meituanSkuId: "MT1,MT2",
+  });
 });
 
 test("同主库关联或店内码被删除记录占用时跳过，保留历史记录", async () => {

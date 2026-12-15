@@ -2,15 +2,15 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getAuthorizedUser } from "@/lib/auth";
 import { getStorageStrategy } from "@/lib/storage";
-import { normalizeJdSkuIds, replaceProductJdSkuMappings } from "@/lib/productJdSku";
-import { normalizeMeituanSkuIds, replaceProductMeituanSkuMappings } from "@/lib/productMeituanSku";
+import { normalizeJdSkuIds } from "@/lib/productJdSku";
+import { normalizeMeituanSkuIds } from "@/lib/productMeituanSku";
 import { Prisma } from "../../../../../../../prisma/generated-client";
 import { pinyin } from "pinyin-pro";
 
 async function getOwnedShop(shopId: string, userId: string, isAdmin: boolean) {
   return prisma.shop.findFirst({
     where: isAdmin ? { id: shopId } : { id: shopId, userId },
-    select: { userId: true, libraryId: true },
+    select: { userId: true },
   });
 }
 
@@ -80,6 +80,7 @@ function getRowFailure(error: unknown) {
     const target = error.meta?.target;
     if (Array.isArray(target) && target.includes("shopId")) {
       if (target.includes("jdSkuId")) return "京东 SKU ID 已被店内其他商品使用";
+      if (target.includes("meituanSkuId")) return "美团商品 ID 已被店内其他商品使用";
       if (target.includes("sku")) return "店内码已被占用（可能是已删除的商品）";
     }
     return "商品与已有记录冲突，请核对店内码及平台商品 ID";
@@ -186,7 +187,7 @@ export async function POST(
           });
           if (existing) return "skipped";
 
-          const publicProducts = { deletedAt: null, isPublic: true };
+          const publicProducts = { deletedAt: null, isPublic: true, isShopOnly: false };
           const sourceSelect = {
             id: true, sku: true, name: true, isPublic: true, isDiscontinued: true,
             category: { select: { name: true } }, supplier: { select: { name: true } },
@@ -201,7 +202,6 @@ export async function POST(
             select: sourceSelect,
           }) : null);
 
-          const ownerId = shop.userId || user.id;
           if (sourceProduct) {
             const sourceSku = sourceProduct.sku || "";
             const shopSku = (!isPlatformId(sourceSku) && sourceSku) || sku || null;
@@ -247,43 +247,20 @@ export async function POST(
 
           const category = shop.userId ? await ensureCategory(tx, shop.userId, categoryName) : null;
           const supplier = await ensureSupplier(tx, shop.userId, supplierName);
-          const sourceCategory = category ?? await ensureCategory(tx, ownerId, "未分类");
           const normalizedImage = image ? storage.stripUrl(image) || image : null;
           const price = Number.isFinite(costPrice) ? costPrice : 0;
-          const pinyinText = generatePinyinSearchText(name);
-          // 主库编码全局唯一，检查范围包含已删除的历史商品。
-          const skuTaken = sku && await tx.product.findUnique({ where: { sku }, select: { id: true } });
-          const newSku = !sku
-            ? `AUTO-${Date.now()}-${Math.floor(Math.random() * 10000)}`
-            : skuTaken ? `${sku}-${Date.now()}-${Math.floor(Math.random() * 1000)}` : sku;
-
-          const newProduct = await tx.product.create({
-            data: {
-              sku: newSku,
-              jdSkuId: jdSkuText || null,
-              name,
-              pinyin: pinyinText,
-              categoryId: sourceCategory.id,
-              supplierId: supplier?.id || null,
-              image: normalizedImage,
-              costPrice: price,
-              isPublic: true,
-              isDiscontinued: false,
-              userId: ownerId,
-              libraryId: shop.libraryId,
-            },
-            select: { id: true },
-          });
 
           await tx.shopProduct.create({
             data: {
               shopId,
-              productId: newProduct.id,
-              sourceProductId: newProduct.id,
+              productId: null,
+              sourceProductId: null,
               sku: sku || null,
-              jdSkuId: jdSkuText || null,
+              jdSkuId: normalizeJdSkuIds(jdSkuText).join(",") || null,
+              meituanSkuId: normalizeMeituanSkuIds(meituanSkuText).join(",") || null,
               productName: name,
-              pinyin: pinyinText,
+              pinyin: generatePinyinSearchText(name),
+              productImage: normalizedImage,
               categoryId: category?.id || null,
               categoryName: category?.name || "未分类",
               supplierId: supplier?.id || null,
@@ -293,12 +270,6 @@ export async function POST(
               specs: Prisma.JsonNull,
             },
           });
-          if (jdSkuText) {
-            await replaceProductJdSkuMappings(tx, newProduct.id, ownerId, normalizeJdSkuIds(jdSkuText));
-          }
-          if (meituanSkuText) {
-            await replaceProductMeituanSkuMappings(tx, newProduct.id, ownerId, normalizeMeituanSkuIds(meituanSkuText));
-          }
 
           return "success";
         });
