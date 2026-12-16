@@ -2735,7 +2735,7 @@ export default function OrdersPage() {
         ? (options.componentDisplay?.shopProductId || options.componentDisplay?.id || "")
         : (item.matchedProduct?.shopProductId || item.matchedProduct?.id || ""),
       currentMatchedProduct: item.matchedProduct || null,
-      canRecommend: Boolean(resolvedShopId && item.id && !item.matchedProduct && !item.displayItems?.length
+      canRecommend: Boolean(item.id && !item.matchedProduct && !item.displayItems?.length
         && !isEditingAccessory && !options?.orderOnlyReplacement
         && !isManualDeliveryPlaceholderOrderItem(item) && !isOrderItemIgnoredOutbound(item)),
       order,

@@ -1082,6 +1082,14 @@ export function ProductSelectionModal({
                 {isSubmitting ? "保存中…" : "采纳推荐"}
               </button>
             </div>
+          ) : getRecommendation && localSingleSelect ? (
+            <div role="status" className="shrink-0 rounded-xl border border-foreground/10 px-3 py-2.5 text-xs text-muted-foreground">
+              {!isInitialized || isLoading
+                ? "正在查找推荐商品…"
+                : hasResultCount
+                  ? "暂无明确推荐，可搜索商品名称或编号手动匹配。"
+                  : "推荐商品加载失败，请重新打开匹配弹窗。"}
+            </div>
           ) : null}
 
           {shouldShowLibraryTabs ? (
