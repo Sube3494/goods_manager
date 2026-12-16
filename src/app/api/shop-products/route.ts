@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
     const explicitIds = idsParam.split(",").map((id) => id.trim()).filter(Boolean);
     const page = Math.max(1, parseInt(request.nextUrl.searchParams.get("page") || "1", 10));
     const allMode = request.nextUrl.searchParams.get("all") === "true";
+    const excludeDeleted = request.nextUrl.searchParams.get("excludeDeleted") === "true";
     const idsOnly = request.nextUrl.searchParams.get("idsOnly") === "true";
     const pageSize = allMode ? 999999 : Math.min(parseInt(request.nextUrl.searchParams.get("pageSize") || "20", 10), 2000);
     const skip = (page - 1) * pageSize;
@@ -55,6 +56,7 @@ export async function GET(request: NextRequest) {
     const where: Prisma.ShopProductWhereInput = {
       ...(canViewAllShops ? (requestedUserId ? { shop: { userId: requestedUserId } } : {}) : { shop: { userId: user.id } }),
       ...(explicitIds.length > 0 ? { id: { in: explicitIds } } : {}),
+      ...(excludeDeleted ? { deletedAt: null } : {}),
       ...(shopId !== "all" ? { shopId } : {}),
       ...(categoryName !== "all" ? { categoryName } : {}),
       ...(supplierId === "unknown" ? { supplierId: null } : supplierId !== "all" ? { supplierId } : {}),

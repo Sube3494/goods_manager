@@ -62,12 +62,14 @@ import {
   readShopNameFromRawPayload,
   readShopAddressFromRawPayload,
 } from "@/lib/shopCommission";
-import { AutoPickIntegrationConfig, AutoPickMaiyatianShop, AutoPickMaiyatianShopMapping, AutoPickOrder, AutoPickOrderItem, AutoPickSelfDeliveryTimingConfig, MaiyatianCookieAccount, PurchaseOrder, PurchaseOrderItem } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { AutoPickIntegrationConfig, AutoPickMaiyatianShop, AutoPickMaiyatianShopMapping, AutoPickOrder, AutoPickOrderItem, AutoPickSelfDeliveryTimingConfig, MaiyatianCookieAccount, Product, PurchaseOrder, PurchaseOrderItem } from "@/lib/types";
+import { cn, getPlatformMeta } from "@/lib/utils";
 import { formatLocalDate, formatLocalDateTime } from "@/lib/dateUtils";
 import { ORDER_SHORTAGE_PURCHASE_NOTE_KEYWORD } from "@/lib/purchaseOrderTypes";
 import { simplifyShopName } from "@/lib/shopIdentity";
 import { createOrderItemPurchaseDraft, createOrderShortagePurchaseDraft, OrderPurchaseDraft, OrderShortageItem } from "@/lib/orderShortagePurchase";
+import { isManualDeliveryPlaceholderOrderItem, isOrderItemIgnoredOutbound } from "@/lib/orderItemMatch";
+import { getOrderMatchRecommendation } from "@/lib/orderMatchRecommendation";
 import { useUser } from "@/hooks/useUser";
 import { hasPermission, type SessionUser } from "@/lib/permissions";
 import type { OpenOrderItemPurchase } from "./OrderCard";
@@ -2179,6 +2181,7 @@ export default function OrdersPage() {
     shopId: string;
     libraryId: string;
     currentMatchedProductId: string;
+    canRecommend: boolean;
     currentMatchedProduct?: any;
     order?: AutoPickOrder;
     autoOutbound?: boolean;
@@ -2732,6 +2735,9 @@ export default function OrdersPage() {
         ? (options.componentDisplay?.shopProductId || options.componentDisplay?.id || "")
         : (item.matchedProduct?.shopProductId || item.matchedProduct?.id || ""),
       currentMatchedProduct: item.matchedProduct || null,
+      canRecommend: Boolean(resolvedShopId && item.id && !item.matchedProduct && !item.displayItems?.length
+        && !isEditingAccessory && !options?.orderOnlyReplacement
+        && !isManualDeliveryPlaceholderOrderItem(item) && !isOrderItemIgnoredOutbound(item)),
       order,
       autoOutbound: Boolean(options?.autoOutbound),
       componentIndex: options?.componentIndex,
@@ -2744,6 +2750,14 @@ export default function OrdersPage() {
     });
     setIsMatchPickerOpen(true);
   }, [integrationConfig.maiyatianShopMappings, localShops]);
+
+  const getMatchRecommendation = useCallback((products: Product[]) => {
+    if (!matchEditorTarget?.canRecommend) return null;
+    return getOrderMatchRecommendation({
+      ...matchEditorTarget,
+      platform: getPlatformMeta(matchEditorTarget.order?.platform)?.name,
+    }, products);
+  }, [matchEditorTarget]);
 
   const closeMatchEditor = useCallback(() => {
     if (isSavingMatch) return;
@@ -4126,6 +4140,7 @@ export default function OrdersPage() {
         showQuantityControls={true}
         defaultProductQuantity={matchEditorTarget?.orderOnlyReplacement ? matchEditorTarget.quantity || 1 : undefined}
         closeOnSelect={false}
+        getRecommendation={matchEditorTarget?.canRecommend ? getMatchRecommendation : undefined}
         orderSelectionMode={matchEditorTarget?.isAddingBundleItem || matchEditorTarget?.componentIndex !== undefined ? "accessory" : "match"}
         isSubmitting={isSavingMatch}
         confirmLabel={
@@ -4394,6 +4409,7 @@ export default function OrdersPage() {
         fetchPath="/api/shop-products"
         query={{
           all: "true",
+          ...(matchEditorTarget?.canRecommend ? { excludeDeleted: "true" } : {}),
           ...(matchEditorTarget?.shopId ? { shopId: matchEditorTarget.shopId } : {}),
           ...(matchEditorTarget?.shopName ? { shopName: matchEditorTarget.shopName } : {}),
           ...(matchEditorTarget?.libraryId ? { libraryId: matchEditorTarget.libraryId } : {}),

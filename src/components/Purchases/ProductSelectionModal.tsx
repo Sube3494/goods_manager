@@ -211,6 +211,7 @@ interface ProductSelectionModalProps {
   clearLabel?: string;
   confirmLabel?: string;
   headerBanner?: React.ReactNode;
+  getRecommendation?: (products: Product[]) => { product: Product; reason: string } | null;
   initialSearchQuery?: string;
   initialCategoryName?: string;
   preferredCategoryPattern?: RegExp | string;
@@ -283,6 +284,7 @@ export function ProductSelectionModal({
   clearLabel = "解除匹配",
   confirmLabel,
   headerBanner,
+  getRecommendation,
   initialSearchQuery,
   initialCategoryName,
   preferredCategoryPattern,
@@ -675,6 +677,7 @@ export function ProductSelectionModal({
 
       if (pRes.ok) {
         const pData = await pRes.json();
+        if (version !== resultsVersion.current) return;
         const newItems = Array.isArray(pData.items) ? pData.items : [];
         setHasLoadedResults(true);
         
@@ -965,6 +968,12 @@ export function ProductSelectionModal({
     if (closeOnSelect) onClose();
   };
 
+  const recommendation = useMemo(() => {
+    if (!isOpen || !getRecommendation || !localSingleSelect || isLoading) return null;
+    if (!usesPrefetchedData && lastLoadedSignatureRef.current !== querySignature) return null;
+    return getRecommendation(products);
+  }, [getRecommendation, isLoading, isOpen, localSingleSelect, products, querySignature, usesPrefetchedData]);
+
   if (!mounted || !isOpen) return null;
 
   const hasResultCount = hasLoadedResults || (usesPrefetchedData && !externalLoading);
@@ -1048,6 +1057,32 @@ export function ProductSelectionModal({
         {/* 内容区 */}
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3.5 sm:p-5">
           {headerBanner}
+
+          {recommendation ? (
+            <div className="flex shrink-0 items-center gap-2.5 rounded-xl border border-sky-500/20 bg-sky-500/[0.06] p-2.5">
+              <ProductSelectionThumbnail image={recommendation.product.image} name={recommendation.product.name} />
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 break-words text-sm font-semibold" title={recommendation.product.name}>
+                  {recommendation.product.name}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {recommendation.reason}{recommendation.product.sku ? ` · ${recommendation.product.sku}` : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => {
+                  const product = { ...recommendation.product, matchQuantity: defaultProductQuantity };
+                  onSelect([product], targetPlatform);
+                  if (closeOnSelect) onClose();
+                }}
+                className="shrink-0 cursor-pointer rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isSubmitting ? "保存中…" : "采纳推荐"}
+              </button>
+            </div>
+          ) : null}
 
           {shouldShowLibraryTabs ? (
             <div className="shrink-0 md:hidden">{renderLibraryTabs("w-fit")}</div>
