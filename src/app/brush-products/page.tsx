@@ -186,6 +186,7 @@ export default function BrushProductsPage() {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingKeywords, setEditingKeywords] = useState<Record<string, string>>({});
   const [selectedBrushProductIds, setSelectedBrushProductIds] = useState<string[]>([]);
+  const lastSelectedIdRef = useRef<string | null>(null);
   const [savingProductId, setSavingProductId] = useState<string | null>(null);
   const [isBatchKeywordOpen, setIsBatchKeywordOpen] = useState(false);
   const [batchKeyword, setBatchKeyword] = useState("");
@@ -361,7 +362,7 @@ export default function BrushProductsPage() {
   const handleShopChange = (nextShopId: string) => {
     setSelectedShopId(nextShopId);
     setSupplierFilter("");
-    setSelectedBrushProductIds([]);
+    clearSelection();
     setEditingKeywords({});
   };
 
@@ -425,11 +426,31 @@ export default function BrushProductsPage() {
     });
   };
 
-  const toggleSelectProduct = (brushProductId: string) => {
+  const clearSelection = () => {
+    lastSelectedIdRef.current = null;
+    setSelectedBrushProductIds([]);
+  };
+
+  const toggleSelectProduct = (brushProductId: string, shiftKey: boolean) => {
+    const lastSelectedId = lastSelectedIdRef.current;
+    if (shiftKey && lastSelectedId && selectedBrushProductIds.includes(lastSelectedId)) {
+      const lastIndex = filteredItems.findIndex((item) => item.id === lastSelectedId);
+      const currentIndex = filteredItems.findIndex((item) => item.id === brushProductId);
+      if (lastIndex !== -1 && currentIndex !== -1) {
+        window.getSelection()?.removeAllRanges();
+        const start = Math.min(lastIndex, currentIndex);
+        const end = Math.max(lastIndex, currentIndex);
+        const rangeIds = filteredItems.slice(start, end + 1).map((item) => item.id);
+        setSelectedBrushProductIds((prev) => Array.from(new Set([...prev, ...rangeIds])));
+        lastSelectedIdRef.current = brushProductId;
+        return;
+      }
+    }
+
+    const isSelected = selectedBrushProductIds.includes(brushProductId);
+    lastSelectedIdRef.current = isSelected ? null : brushProductId;
     setSelectedBrushProductIds((prev) =>
-      prev.includes(brushProductId)
-        ? prev.filter((id) => id !== brushProductId)
-        : [...prev, brushProductId]
+      isSelected ? prev.filter((id) => id !== brushProductId) : [...prev, brushProductId]
     );
   };
 
@@ -537,7 +558,7 @@ export default function BrushProductsPage() {
 
           showToast(`已移出 ${selectedBrushProductIds.length} 个刷单商品`, "success");
           setItems((prev) => prev.filter((item) => !selectedBrushProductIds.includes(item.id)));
-          setSelectedBrushProductIds([]);
+          clearSelection();
         } catch (error) {
           console.error("Failed to batch remove brush products:", error);
           showToast("批量移除失败", "error");
@@ -1223,7 +1244,7 @@ export default function BrushProductsPage() {
 
                   <button
                     type="button"
-                    onClick={() => toggleSelectProduct(item.id)}
+                    onClick={(event) => toggleSelectProduct(item.id, event.shiftKey)}
                     aria-label={isSelected ? "取消选择" : "选择商品"}
                     className={cn(
                       "absolute left-2.5 top-2.5 z-10 inline-flex size-6 cursor-pointer items-center justify-center rounded-full border-2 transition-all",
@@ -1364,7 +1385,7 @@ export default function BrushProductsPage() {
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => toggleSelectProduct(item.id)}
+                      onClick={(event) => toggleSelectProduct(item.id, event.shiftKey)}
                       aria-label={isSelected ? "取消选择" : "选择商品"}
                       className={cn(
                         "inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition-colors",
@@ -1495,6 +1516,7 @@ export default function BrushProductsPage() {
         onClose={() => setIsPickerOpen(false)}
         onSelect={(products) => void handleAddProducts(products)}
         selectedIds={items.map((item) => getBrushSelectionKey(item))}
+        pinSelected={false}
         selectedBadgeLabel="已加入刷单库"
         unselectedOnlyLabel="显示未加入"
         unselectedOnlyTitle="切换是否只显示未加入刷单商品库的商品"
@@ -1537,7 +1559,7 @@ export default function BrushProductsPage() {
         selectedCount={isBatchKeywordOpen ? 0 : selectedBrushProductIds.length}
         totalCount={filteredItems.length}
         onToggleSelectAll={toggleSelectAllFiltered}
-        onClear={() => setSelectedBrushProductIds([])}
+        onClear={clearSelection}
         onDelete={handleBatchRemove}
         label="个商品"
         extraActions={[{
