@@ -33,6 +33,19 @@ function sortPurchasesByRecency(items: PurchaseOrder[]) {
   });
 }
 
+async function receivePurchase(id: string) {
+  const response = await fetch(`/api/purchases/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "Received" }),
+  });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data?.error || `入库失败: ${id}`);
+  }
+}
+
 function formatPurchaseItemsSummary(purchase: PurchaseOrder) {
   const visibleItems = purchase.items.slice(0, 2);
   const totalQuantity = purchase.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
@@ -164,6 +177,7 @@ function PurchasesContent() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [isLoading, setIsLoading] = useState(false);
+  const [receivingPurchaseId, setReceivingPurchaseId] = useState<string | null>(null);
   const [selectedPurchaseIds, setSelectedPurchaseIds] = useState<string[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [availableShops, setAvailableShops] = useState<string[]>([]);
@@ -367,6 +381,35 @@ function PurchasesContent() {
     setDetailReadOnly(false);
     setCostBackfillItemId(null);
     setIsModalOpen(true);
+  };
+
+  const handleReceive = (purchase: PurchaseOrder) => {
+    if (!canEdit || receivingPurchaseId || purchase.status === "Received") return;
+
+    setConfirmConfig({
+      isOpen: true,
+      title: "确认入库",
+      message: "确认这张采购单的商品已到货并验收无误，立即入库吗？",
+      confirmLabel: "确认入库",
+      variant: "success",
+      onConfirm: async () => {
+        setReceivingPurchaseId(purchase.id);
+        try {
+          await receivePurchase(purchase.id);
+          setPurchases((current) => current.map((item) => (
+            item.id === purchase.id ? { ...item, status: "Received" } : item
+          )));
+          setSelectedPurchaseIds((current) => current.filter((id) => id !== purchase.id));
+          showToast("采购单已入库", "success");
+          void fetchData(true);
+        } catch (error) {
+          console.error("Receive purchase failed:", error);
+          showToast(error instanceof Error ? error.message : "入库失败", "error");
+        } finally {
+          setReceivingPurchaseId(null);
+        }
+      },
+    });
   };
 
 
@@ -601,24 +644,15 @@ function PurchasesContent() {
       onConfirm: async () => {
         try {
           const results = await Promise.allSettled(
-            eligiblePurchases.map((purchase) =>
-              fetch(`/api/purchases/${purchase.id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ status: "Received" }),
-              }).then(async (res) => {
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) {
-                  throw new Error(data?.error || `入库失败: ${purchase.id}`);
-                }
-                return { id: purchase.id, data };
-              })
-            )
+            eligiblePurchases.map(async (purchase) => {
+              await receivePurchase(purchase.id);
+              return purchase.id;
+            })
           );
 
           const successIds = results
-            .filter((result): result is PromiseFulfilledResult<{ id: string; data: PurchaseOrder }> => result.status === "fulfilled")
-            .map((result) => result.value.id);
+            .filter((result): result is PromiseFulfilledResult<string> => result.status === "fulfilled")
+            .map((result) => result.value);
           const failedMessages = results
             .filter((result): result is PromiseRejectedResult => result.status === "rejected")
             .map((result) => result.reason instanceof Error ? result.reason.message : String(result.reason));
@@ -1927,7 +1961,16 @@ async function loadAndConvertImageForExcel(imageUrl: string): Promise<{ buffer: 
 
                 {/* 中间：横向紧凑商品胶囊与汇总 */}
                 <div className="mt-3 space-y-2 border-t border-black/[0.05] pt-3 dark:border-white/[0.06]">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div
+                    className={cn(
+                      "grid items-center justify-items-start gap-1.5",
+                      summary.hasMore
+                        ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                        : summary.items.length > 1
+                          ? "grid-cols-2"
+                          : "grid-cols-1"
+                    )}
+                  >
                     {summary.items.length > 0 ? (
                       summary.items.map((item) => (
                         <div
@@ -1943,7 +1986,7 @@ async function loadAndConvertImageForExcel(imageUrl: string): Promise<{ buffer: 
                               <Package size={10} className="text-muted-foreground/50" />
                             )}
                           </div>
-                          <span className="max-w-[160px] truncate text-[11px] font-semibold text-foreground/90">
+                          <span className="min-w-0 truncate text-[11px] font-semibold text-foreground/90">
                             {item.name}
                           </span>
                           <span className="shrink-0 font-mono text-[10.5px] font-bold tabular-nums text-sky-600 dark:text-sky-400">
@@ -1971,7 +2014,7 @@ async function loadAndConvertImageForExcel(imageUrl: string): Promise<{ buffer: 
                   </div>
                 </div>
 
-                {/* 底行：金额与下单时间 + 管理/删除操作 */}
+                {/* 底行：金额、下单时间与采购操作 */}
                 <div
                   className="mt-3 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-3 dark:border-white/[0.06]"
                   onClick={(event) => event.stopPropagation()}
@@ -1987,13 +2030,27 @@ async function loadAndConvertImageForExcel(imageUrl: string): Promise<{ buffer: 
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        onClick={() => handleReceive(po)}
+                        disabled={po.status === "Received" || receivingPurchaseId !== null}
+                        className="flex h-8.5 w-8.5 cursor-pointer items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 transition-colors hover:bg-emerald-500/18 disabled:cursor-default disabled:opacity-45 dark:text-emerald-400"
+                        title={po.status === "Received" ? "已入库" : "入库"}
+                        aria-label={po.status === "Received" ? "已入库" : "入库"}
+                      >
+                        {receivingPurchaseId === po.id ? <Loader2 size={14} className="animate-spin" /> : <Archive size={14} />}
+                      </button>
+                    ) : null}
+
                     <button
                       type="button"
                       onClick={() => handleEdit(po)}
-                      className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-black/[0.03] px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-black/[0.07] dark:border-white/12 dark:bg-white/[0.06] dark:hover:bg-white/[0.1]"
+                      className="flex h-8.5 w-8.5 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-black/[0.03] text-foreground transition-colors hover:bg-black/[0.07] dark:border-white/12 dark:bg-white/[0.06] dark:hover:bg-white/[0.1]"
+                      title="详细"
+                      aria-label="详细"
                     >
-                      <Eye size={13} />
-                      <span>管理</span>
+                      <Eye size={14} />
                     </button>
 
                     {canEdit ? (
