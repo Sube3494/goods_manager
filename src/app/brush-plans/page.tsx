@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Calendar,
@@ -38,6 +38,7 @@ import { hasPermission, SessionUser } from "@/lib/permissions";
 import { isAddressDisabled } from "@/lib/addressBook";
 
 type StatusFilter = "all" | "active" | "done";
+type PlanListUpdate = (plans: BrushOrderPlan[]) => BrushOrderPlan[];
 
 const CARD_CLASS =
   "rounded-[28px] border border-black/8 bg-white/75 shadow-xs dark:border-white/10 dark:bg-white/4";
@@ -131,6 +132,7 @@ export default function BrushPlansPage() {
   const { showToast } = useToast();
 
   const [plans, setPlans] = useState<BrushOrderPlan[]>([]);
+  const updatesDuringFetchRef = useRef<PlanListUpdate[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<BrushOrderPlan | null>(null);
@@ -162,12 +164,17 @@ export default function BrushPlansPage() {
   });
 
   const fetchPlans = useCallback(async () => {
+    if (updatesDuringFetchRef.current) return;
+    const updatesDuringFetch: PlanListUpdate[] = [];
+    updatesDuringFetchRef.current = updatesDuringFetch;
     setIsLoading(true);
     try {
       const res = await fetch("/api/brush-plans?limit=1000", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        setPlans(Array.isArray(data.items) ? data.items : []);
+        const fetchedPlans: BrushOrderPlan[] = Array.isArray(data.items) ? data.items : [];
+        // 保留刷新请求进行期间已保存的改动，避免旧列表覆盖它们。
+        setPlans(updatesDuringFetch.reduce((current, update) => update(current), fetchedPlans));
       } else {
         showToast("加载排单计划失败", "error");
       }
@@ -175,6 +182,7 @@ export default function BrushPlansPage() {
       console.error("Failed to fetch plans:", error);
       showToast("加载排单计划失败", "error");
     } finally {
+      updatesDuringFetchRef.current = null;
       setIsLoading(false);
     }
   }, [showToast]);
@@ -254,6 +262,20 @@ export default function BrushPlansPage() {
     setIsCloneModalOpen(true);
   };
 
+  const updatePlans = (update: PlanListUpdate) => {
+    updatesDuringFetchRef.current?.push(update);
+    setPlans(update);
+  };
+
+  const applySavedPlan = (savedPlan: BrushOrderPlan) => {
+    updatePlans((current) => {
+      if (!current.some((plan) => plan.id === savedPlan.id)) {
+        return [...current, savedPlan];
+      }
+      return current.map((plan) => (plan.id === savedPlan.id ? savedPlan : plan));
+    });
+  };
+
   const handleSave = async (data: Partial<BrushOrderPlan>) => {
     try {
       const isEdit = Boolean(editingPlan);
@@ -267,9 +289,9 @@ export default function BrushPlansPage() {
       });
 
       if (res.ok) {
+        applySavedPlan(await res.json());
         showToast(isEdit ? "计划已更新" : "计划已创建", "success");
         setIsModalOpen(false);
-        void fetchPlans();
       } else {
         showToast("保存失败", "error");
       }
@@ -288,8 +310,8 @@ export default function BrushPlansPage() {
         try {
           const res = await fetch(`/api/brush-plans/${id}`, { method: "DELETE" });
           if (res.ok) {
+            updatePlans((current) => current.filter((plan) => plan.id !== id));
             showToast("删除成功", "success");
-            void fetchPlans();
           } else {
             showToast("删除失败", "error");
           }
@@ -1246,9 +1268,7 @@ export default function BrushPlansPage() {
           setIsCloneModalOpen(false);
           setCloningPlan(null);
         }}
-        onSuccess={() => {
-          void fetchPlans();
-        }}
+        onSuccess={applySavedPlan}
       />
     </div>
   );

@@ -15,7 +15,7 @@ interface ClonePlanModalProps {
   onClose: () => void;
   plan: BrushOrderPlan | null;
   availableShops: AddressItem[];
-  onSuccess: () => void;
+  onSuccess: (plan: BrushOrderPlan) => void;
 }
 
 export function ClonePlanModal({
@@ -104,8 +104,9 @@ export function ClonePlanModal({
       });
 
       if (res.ok) {
+        const savedPlan: BrushOrderPlan = await res.json();
+        onSuccess(savedPlan);
         showToast(`已成功复制到 ${targetDate}`, "success");
-        onSuccess();
         onClose();
       } else {
         const errorData = await res.json().catch(() => ({}));
