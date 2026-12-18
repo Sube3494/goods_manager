@@ -366,13 +366,16 @@ export async function GET(request: NextRequest) {
 
     const defaultBrushCommission = integrationConfig.defaultBrushCommission || 0;
 
-    const rangeMode = request.nextUrl.searchParams.get("range");
+    const leaderboardToday = isLeaderboardExpenses && !canAccessMemberOrderTab(user, "all")
+      ? formatDateKey(new Date())
+      : null;
+    const rangeMode = leaderboardToday ? null : request.nextUrl.searchParams.get("range");
     const shopName = (request.nextUrl.searchParams.get("shopName") || "").trim();
     const platformFilter = (request.nextUrl.searchParams.get("platform") || "").trim();
     const threshold = settings?.lowStockThreshold ?? 10;
 
-    const endDateKey = (request.nextUrl.searchParams.get("endDate") || formatDateKey(new Date())).trim();
-    let startDateKey = (request.nextUrl.searchParams.get("startDate") || "").trim();
+    const endDateKey = leaderboardToday ?? (request.nextUrl.searchParams.get("endDate") || formatDateKey(new Date())).trim();
+    let startDateKey = leaderboardToday ?? (request.nextUrl.searchParams.get("startDate") || "").trim();
     if (!startDateKey) {
       const defaultStart = new Date(parseAsShanghaiTime(endDateKey).getTime() - 6 * SHANGHAI_DAY_MS);
       startDateKey = formatDateKey(defaultStart);

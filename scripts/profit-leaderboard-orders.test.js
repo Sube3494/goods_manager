@@ -2,6 +2,7 @@ import { beforeEach, expect, mock, test } from "bun:test";
 import { NextRequest } from "next/server";
 import { buildOutboundReturnMetaNote, repairBrushInventoryReturnNote } from "../src/lib/outboundReturnMeta";
 import { getOrderGroup } from "../src/lib/orderGroups";
+import { formatLocalDate, parseAsShanghaiTime } from "../src/lib/dateUtils";
 
 let viewer;
 let cookieValid;
@@ -256,6 +257,34 @@ test("仅利润排行榜权限即可读榜单，且不返回订单、成本或�
   const response = await GET(new NextRequest("http://localhost/api/orders?_leaderboard=1&userId=member-1"));
   expect(await response.json()).toEqual({ eligible: true, pureProfit: 1002.75 });
   expect(autoCompleteCalls).toBe(0);
+});
+
+test.each([
+  [{ "members:orders:leaderboard": true }, false],
+  [{ "members:orders:leaderboard": true, "members:orders:today": true, "members:orders:trend": true }, false],
+  [{ "members:orders:leaderboard": true, "members:orders:all": true }, true],
+  [{ all: true, "members:orders:all": false }, false],
+])("排行榜日期范围服从麦芽田全部订单权限 %j", async (permissions, canSelectRange) => {
+  viewer = { id: "viewer", role: "USER", permissions };
+  for (const dateQuery of ["&startDate=2026-10-01&endDate=2026-10-15", ""]) {
+    orderQueries = [];
+    const response = await GET(new NextRequest(`http://localhost/api/orders?_leaderboard=1&userId=member-1${dateQuery}`));
+    expect(response.status).toBe(200);
+    expect(orderQueries.length).toBeGreaterThan(0);
+    const findOrderTime = (where) => where.orderTime || where.AND?.map(findOrderTime).find(Boolean);
+    for (const query of orderQueries) {
+      if (canSelectRange && !dateQuery) {
+        expect(findOrderTime(query.where)).toBeUndefined();
+      } else {
+        const start = canSelectRange ? "2026-10-01" : formatLocalDate(new Date());
+        const end = canSelectRange ? "2026-10-15" : start;
+        expect(findOrderTime(query.where)).toEqual({
+          gte: parseAsShanghaiTime(start),
+          lte: parseAsShanghaiTime(`${end} 23:59:59.999`),
+        });
+      }
+    }
+  }
 });
 
 test("旧权限和三个麦芽田页面权限无法访问排行榜接口", async () => {

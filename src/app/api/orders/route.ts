@@ -779,7 +779,9 @@ export async function GET(request: NextRequest) {
     const productCostStatusFilter = status === "pending-outbound" || status === "pending-backfill"
       ? status
       : "";
-    const today = memberView === "today" ? formatLocalDate(new Date()) : null;
+    const today = memberView === "today" || (isLeaderboard && !canAccessMemberOrderTab(session, "all"))
+      ? formatLocalDate(new Date())
+      : null;
     const startDate = today ?? (searchParams.get("startDate")?.trim() || "");
     const endDate = today ?? (searchParams.get("endDate")?.trim() || "");
     const hasDelivery = toBooleanFilter(searchParams.get("hasDelivery"));

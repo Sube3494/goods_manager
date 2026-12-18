@@ -948,7 +948,9 @@ export function UserManager() {
   const [leaderboardRefreshToken, setLeaderboardRefreshToken] = useState(0);
   const [isLeaderboardPending, setIsLeaderboardPending] = useState(false);
   const resolvedLeaderboardRange =
-    leaderboardDateRange.rangePreset === "custom"
+    !canViewMemberOrdersAll
+      ? presetDashboardDateRange("today", todayDateKey)
+      : leaderboardDateRange.rangePreset === "custom"
       ? leaderboardDateRange
       : presetDashboardDateRange(leaderboardDateRange.rangePreset, todayDateKey);
 
@@ -1761,6 +1763,7 @@ export function UserManager() {
           {/* 移动端排行榜日期选择单独成行 */}
           {showLeaderboard ? (
             <div className="flex w-full items-center gap-2 sm:w-auto">
+              {canViewMemberOrdersAll ? (
               <DateRangePicker
                 startDate={
                   resolvedLeaderboardRange.rangePreset === "all"
@@ -1788,6 +1791,9 @@ export function UserManager() {
                 className="h-9.5 min-w-0 flex-1 sm:flex-none"
                 triggerClassName="h-9.5 w-full [&>div>span]:truncate rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-[#111622]"
               />
+              ) : (
+                <span className="text-xs font-bold text-muted-foreground">今日排行</span>
+              )}
               <button
                 type="button"
                 onClick={() => setLeaderboardRefreshToken((value) => value + 1)}
