@@ -21,6 +21,7 @@ import { SupplierModal } from "@/components/Suppliers/SupplierModal";
 import { PurchaseOrderModal } from "@/components/Purchases/PurchaseOrderModal";
 
 import { useUser } from "@/hooks/useUser";
+import { hasPermission, type SessionUser } from "@/lib/permissions";
 import { readRecordedCost } from "@/lib/outboundCostSnapshot";
 
 function cn(...inputs: ClassValue[]) {
@@ -653,6 +654,26 @@ export function ProductFormModal({
       showToast("网络请求失败", "error");
     } finally {
       setIsSavingCost(false);
+    }
+  };
+
+  const handleSavePurchaseCosts = async (data: PurchaseOrder & { costBackfill?: boolean }) => {
+    try {
+      const res = await fetch(`/api/purchases/${data.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, costBackfill: true }),
+      });
+      const saved = await res.json();
+      if (!res.ok) throw new Error(saved?.error || "保存成本失败");
+      setInboundHistory((current) => current.map((order) => order.id === saved.id ? saved : order));
+      setViewingPurchase(null);
+      setEditingItemId(null);
+      setEditingCostValue("");
+      showToast("采购单金额已更新，关联出库成本已同步", "success");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "保存成本失败", "error");
+      throw error;
     }
   };
 
@@ -3267,9 +3288,10 @@ export function ProductFormModal({
             <PurchaseOrderModal
                 isOpen={Boolean(viewingPurchase)}
                 onClose={() => setViewingPurchase(null)}
-                onSubmit={() => {}}
+                onSubmit={handleSavePurchaseCosts}
                 initialData={viewingPurchase}
                 readOnly
+                allowCostEdit={hasPermission(user as SessionUser | null, "purchase:update")}
                 defaultType="Purchase"
             />
           </motion.div>

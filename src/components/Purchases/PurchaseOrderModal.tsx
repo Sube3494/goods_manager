@@ -22,11 +22,12 @@ import { isAddressDisabled } from "@/lib/addressBook";
 interface PurchaseOrderModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: PurchaseOrder) => void | Promise<void>;
+  onSubmit: (data: PurchaseOrder & { costBackfill?: boolean }) => void | Promise<void>;
   onExport?: (po: PurchaseOrder) => void;
   onOverview?: (po: PurchaseOrder) => void;
   initialData?: (PurchaseOrder & { isDraft?: boolean }) | null;
   readOnly?: boolean;
+  allowCostEdit?: boolean;
   costBackfillItemId?: string | null;
   defaultType?: "Purchase" | "Inbound";
   onCreateNew?: () => void;
@@ -257,6 +258,7 @@ const PurchaseItemRow = memo(({
                                 type="number"
                                 step="any"
                                 inputMode="decimal"
+                                aria-label="单价"
                                 value={costPriceInput ?? ""}
                                 onChange={(e) => onCostPriceInputChange?.(itemKey, e.target.value.replace(/[。．，]/g, "."))}
                                 onBlur={() => onCostPriceInputBlur?.(itemKey)}
@@ -367,6 +369,7 @@ export function PurchaseOrderModal({
   onOverview,
   initialData,
   readOnly = false,
+  allowCostEdit = false,
   costBackfillItemId = null,
   defaultType = "Purchase",
   lockShop = false,
@@ -422,10 +425,10 @@ export function PurchaseOrderModal({
     formData.type === "Return" ||
     formData.type === "InternalReturn" ||
     formData.type === AUTO_INBOUND_TYPE;
-  const canBackfillReceivedCosts = !readOnly
+  const canBackfillReceivedCosts = (!readOnly || allowCostEdit)
     && !isSystemGenerated
     && formData.status === "Received"
-    && Boolean(costBackfillItemId);
+    && (formData.type === "Purchase" || Boolean(costBackfillItemId));
 
 
 
@@ -945,6 +948,16 @@ export function PurchaseOrderModal({
     resetInput(String(numeric));
   }, [formData, parseDraftNumber]);
 
+  const handleFeeInputChange = (
+    field: "shippingFees" | "extraFees" | "discountAmount",
+    value: string,
+    setInput: (value: string) => void,
+  ) => {
+    setInput(value);
+    const numeric = parseDraftNumber(value);
+    if (numeric !== null) setFormData((prev) => ({ ...prev, [field]: numeric }));
+  };
+
   const inferStatus = (currentData: PurchaseOrder): PurchaseStatus => {
     if (currentData.status === "Received") return "Received";
     return "Confirmed";
@@ -960,7 +973,8 @@ export function PurchaseOrderModal({
       await onSubmit({
         ...formData,
         totalAmount: calculateTotal(),
-        status: targetStatus
+        status: targetStatus,
+        ...(canBackfillReceivedCosts && targetStatus === "Received" ? { costBackfill: true } : {}),
       });
     } catch (error) {
       console.error("Failed to submit purchase order:", error);
@@ -1620,9 +1634,9 @@ export function PurchaseOrderModal({
                         label="运费"
                         value={formData.shippingFees}
                         inputValue={shippingFeeInput}
-                        onChange={setShippingFeeInput}
+                        onChange={(value) => handleFeeInputChange("shippingFees", value, setShippingFeeInput)}
                         onBlur={() => commitFeeInput("shippingFees", shippingFeeInput, setShippingFeeInput)}
-                        readOnly={effectiveReadOnly}
+                        readOnly={effectiveReadOnly && !canBackfillReceivedCosts}
                         colorClass="focus-within:border-sky-500/45"
                       />
                       <FeePill
@@ -1630,9 +1644,9 @@ export function PurchaseOrderModal({
                         label="其它"
                         value={formData.extraFees}
                         inputValue={extraFeeInput}
-                        onChange={setExtraFeeInput}
+                        onChange={(value) => handleFeeInputChange("extraFees", value, setExtraFeeInput)}
                         onBlur={() => commitFeeInput("extraFees", extraFeeInput, setExtraFeeInput)}
-                        readOnly={effectiveReadOnly}
+                        readOnly={effectiveReadOnly && !canBackfillReceivedCosts}
                         colorClass="focus-within:border-sky-500/45"
                       />
                       <FeePill
@@ -1640,14 +1654,14 @@ export function PurchaseOrderModal({
                         label="折扣"
                         value={formData.discountAmount || 0}
                         inputValue={discountInput}
-                        onChange={setDiscountInput}
+                        onChange={(value) => handleFeeInputChange("discountAmount", value, setDiscountInput)}
                         onBlur={() => commitFeeInput("discountAmount", discountInput, setDiscountInput)}
-                        readOnly={effectiveReadOnly}
+                        readOnly={effectiveReadOnly && !canBackfillReceivedCosts}
                         colorClass="border-amber-500/25 bg-amber-500/[0.05] dark:bg-amber-500/[0.08]"
                       />
                     </div>
                     <p className="text-[11px] leading-snug text-muted-foreground">
-                      运费与其它费用按总件数均摊至单件成本，折扣仅抵扣整单实付。
+                      运费与其它费用按商品货值比例分摊至单件成本，货值为零时按件数均摊；折扣仅抵扣整单实付。
                     </p>
                   </div>
                 ) : null}
@@ -1663,7 +1677,7 @@ export function PurchaseOrderModal({
                     </div>
                   </div>
 
-                  {!readOnly ? (
+                  {!readOnly || canBackfillReceivedCosts ? (
                     <div className="flex items-center gap-2 sm:border-l sm:border-black/[0.08] sm:pl-5 dark:sm:border-white/[0.1]">
                       {canBackfillReceivedCosts ? (
                         <button
@@ -1675,7 +1689,7 @@ export function PurchaseOrderModal({
                           <span>{isSubmitting ? "保存中..." : "保存成本"}</span>
                         </button>
                       ) : null}
-                      {formData.status === "Received" && !isSystemGenerated ? (
+                      {!readOnly && formData.status === "Received" && !isSystemGenerated ? (
                         <button
                           type="button"
                           disabled={isSubmitting}
