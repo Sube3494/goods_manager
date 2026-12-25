@@ -7483,12 +7483,15 @@ async function resolveOutboundItemsForAutoPickOrder(
 export async function createOutboundFromAutoPickOrder(
   userId: string,
   orderId: string,
-  options?: { requireCompleted?: boolean; preferredMappedShopName?: string | null }
+  options?: { requireCompleted?: boolean; preferredMappedShopName?: string | null; transaction?: Prisma.TransactionClient }
 ) {
   const requireCompleted = options?.requireCompleted === true;
+  const db = options?.transaction || prisma;
+  const withTransaction = <T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> =>
+    options?.transaction ? work(options.transaction) : prisma.$transaction(work);
   const storage = await getStorageStrategy();
 
-  const order = await prisma.autoPickOrder.findFirst({
+  const order = await db.autoPickOrder.findFirst({
     where: {
       id: orderId,
       userId,
@@ -7516,7 +7519,7 @@ export async function createOutboundFromAutoPickOrder(
     return { ok: false, skipped: true, reason: "order-not-completed" as const };
   }
 
-  const existingOutboundCandidates = await prisma.outboundOrder.findMany({
+  const existingOutboundCandidates = await db.outboundOrder.findMany({
     where: {
       userId,
       status: {
@@ -7554,11 +7557,11 @@ export async function createOutboundFromAutoPickOrder(
   if (existingOutbound) {
     if (hasOrderFulfillmentItems && (!existingOutbound.items || existingOutbound.items.length === 0)) {
       // 历史残留的空出库单（无商品明细），自动清理并重新生成包含商品明细的有效出库单
-      await prisma.outboundOrder.delete({
+      await db.outboundOrder.delete({
         where: { id: existingOutbound.id },
       }).catch(() => null);
     } else {
-      const expectedResolved = await prisma.$transaction((tx) =>
+      const expectedResolved = await withTransaction((tx) =>
         resolveOutboundItemsForAutoPickOrder(tx, userId, {
           platform: order.platform,
           shopId: order.shopId,
@@ -7592,7 +7595,7 @@ export async function createOutboundFromAutoPickOrder(
       const quantityChanged = expectedQuantities.size !== existingQuantities.size
         || Array.from(expectedQuantities.entries()).some(([key, quantity]) => existingQuantities.get(key) !== quantity);
       if (quantityChanged) {
-        await returnOutboundOrderById(userId, existingOutbound.id, "订单商品匹配数量变更，自动重建出库单");
+        await returnOutboundOrderById(userId, existingOutbound.id, "订单商品匹配数量变更，自动重建出库单", options?.transaction);
       } else {
         return { ok: true, duplicated: true, outboundOrderId: existingOutbound.id };
       }
@@ -7607,7 +7610,7 @@ export async function createOutboundFromAutoPickOrder(
     return { ok: false, skipped: true, reason: "no-items" as const };
   }
 
-  const created = await prisma.$transaction(async (tx) => {
+  const created = await withTransaction(async (tx) => {
     const resolved = await resolveOutboundItemsForAutoPickOrder(tx, userId, {
       platform: order.platform,
       shopId: order.shopId,

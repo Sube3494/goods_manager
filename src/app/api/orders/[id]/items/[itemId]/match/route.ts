@@ -26,6 +26,9 @@ import { readShopIdFromRawPayload } from "@/lib/shopCommission";
 import { normalizeOrderBundleItems } from "@/lib/orderBundleItems";
 import { isAutoPickOrderCancelledStatus, isAutoPickOrderDeletedStatus } from "@/lib/autoPickOrderStatus";
 import { hasOrderRefundState } from "@/lib/orderFinancials";
+import { isRematchReturnReason, parseOutboundReturnMeta } from "@/lib/outboundReturnMeta";
+
+class OrderReplacementError extends Error {}
 
 function readRawPayloadRecord(rawPayload: unknown) {
   return rawPayload && typeof rawPayload === "object" && !Array.isArray(rawPayload)
@@ -283,6 +286,7 @@ export async function PATCH(
         }
       }
     }
+    let hasReplacementOutbound = false;
     if (isOrderOnlyReplacement) {
       if (!orderMatchedShopId) {
         return NextResponse.json({ error: "请先确认订单所属店铺" }, { status: 400 });
@@ -296,9 +300,7 @@ export async function PATCH(
         where: { userId: targetUserId, status: { not: "Returned" }, note: { contains: orderNo, mode: "insensitive" } },
         select: { note: true },
       });
-      if (outbounds.some((outbound) => outbound.note?.match(/平台单号:\s*([^\s|]+)/)?.[1].toLowerCase() === orderNo)) {
-        return NextResponse.json({ error: "订单已出库，无法在这里换货" }, { status: 409 });
-      }
+      hasReplacementOutbound = outbounds.some((outbound) => outbound.note?.match(/平台单号:\s*([^\s|]+)/)?.[1].toLowerCase() === orderNo);
     }
     if (!orderMatchedShopId) {
       const resolvedInternal = await resolveAutoPickInternalShop(prisma, targetUserId, {
@@ -375,6 +377,78 @@ export async function PATCH(
     const previousAutoMatchedProduct = readAutoMatchedProductSnapshot(orderItem.rawPayload);
     const requestedAutoMatchedProduct = normalizeMatchedProductCandidate(body?.autoMatchedProduct);
     const autoMatchedProduct = previousAutoMatchedProduct || requestedAutoMatchedProduct;
+
+    const saveOrderReplacement = async (matchedProduct: Record<string, unknown>) => {
+      const outboundUpdated = await prisma.$transaction(async (tx) => {
+        // Keep the item edit, old batch restoration and new FIFO deduction atomic.
+        await tx.$queryRaw`SELECT "id" FROM "AutoPickOrder" WHERE "id" = ${id} AND "userId" = ${targetUserId} FOR UPDATE`;
+        const currentOrder = await tx.autoPickOrder.findFirst({
+          where: { id, userId: targetUserId },
+          include: { items: true },
+        });
+        const currentItem = currentOrder?.items.find((item) => item.id === itemId);
+        if (!currentOrder || !currentItem
+          || JSON.stringify(currentItem.rawPayload) !== JSON.stringify(orderItem.rawPayload)) {
+          throw new OrderReplacementError("订单商品已变更，请刷新后重新换货");
+        }
+        if (isAutoPickOrderDeletedStatus(currentOrder.status) || isAutoPickOrderCancelledStatus(currentOrder.status)
+          || hasOrderRefundState(currentOrder)) {
+          throw new OrderReplacementError("已取消、作废或退款的订单不能换货");
+        }
+        const outboundPattern = `%平台单号: ${currentOrder.orderNo}%`;
+        await tx.$queryRaw`SELECT "id" FROM "OutboundOrder" WHERE "userId" = ${targetUserId} AND "note" ILIKE ${outboundPattern} ORDER BY "id" FOR UPDATE`;
+        const candidates = await tx.outboundOrder.findMany({
+          where: { userId: targetUserId, note: { contains: `平台单号: ${currentOrder.orderNo}`, mode: "insensitive" } },
+          select: { id: true, note: true, status: true },
+        });
+        const linkedOutbounds = candidates.filter((outbound) =>
+          outbound.note?.match(/平台单号:\s*([^\s|]+)/)?.[1].toLowerCase() === currentOrder.orderNo.trim().toLowerCase());
+        if (linkedOutbounds.some((outbound) => {
+          const returns = parseOutboundReturnMeta(outbound.note).returns;
+          return outbound.status === "PartialReturned" || returns.some((entry) => !isRematchReturnReason(entry.reason))
+            || (outbound.status === "Returned" && !returns.length && !isRematchReturnReason(outbound.note));
+        })) {
+          throw new OrderReplacementError("订单已有退货记录，请先核对售后，不能直接更正出库商品");
+        }
+        const activeOutbounds = linkedOutbounds.filter((outbound) => outbound.status !== "Returned");
+        await tx.autoPickOrderItem.update({
+          where: { id: itemId },
+          data: {
+            rawPayload: {
+              ...restPayload,
+              manualMatchedProduct: { ...matchedProduct, ...(autoMatchedProduct ? { autoMatchedProduct } : {}) },
+              orderReplacementHistory: [
+                ...(Array.isArray(basePayload.orderReplacementHistory) ? basePayload.orderReplacementHistory : []),
+                { replacedAt: new Date().toISOString(), operatorId: user.id,
+                  originalProductName: orderItem.productName, previousMatch: basePayload.manualMatchedProduct || null,
+                  replacement: matchedProduct, correctedOutbound: activeOutbounds.length > 0 },
+              ],
+            } as Prisma.InputJsonValue,
+          },
+        });
+        if (!activeOutbounds.length) return false;
+        for (const outbound of activeOutbounds) {
+          await returnOutboundOrderById(targetUserId, outbound.id, "订单商品重匹配自动回滚旧出库", tx);
+        }
+        const result = await createOutboundFromAutoPickOrder(targetUserId, id, { transaction: tx });
+        if (!result.ok || !result.outboundOrderId) {
+          throw new OrderReplacementError(result.reason === "insufficient-stock"
+            ? "替代商品或订单其他商品的可出库库存不足，换货未保存"
+            : "换货出库失败，请核对商品和库存后重试");
+        }
+        const raw = readRawPayloadRecord(currentOrder.rawPayload);
+        const meta = readRawPayloadRecord(raw.systemMeta);
+        await tx.autoPickOrder.update({
+          where: { id },
+          data: { rawPayload: { ...raw, systemMeta: { ...meta,
+            autoOutbound: { status: "success", resolvedAt: new Date().toISOString(), outboundOrderId: result.outboundOrderId },
+          } } as Prisma.InputJsonValue },
+        });
+        return true;
+      }, { timeout: 30000 });
+      if (!outboundUpdated) await rebuildOutbound();
+      return NextResponse.json({ ok: true, matchedProduct, outboundUpdated });
+    };
 
     const previousShopProductIds = Array.from(new Set([
       ...extractShopProductIdsFromCandidate(basePayload.manualMatchedProduct),
@@ -850,7 +924,7 @@ export async function PATCH(
         const product = productsById.get(id);
         return product ? [product] : [];
       });
-      if (isOrderOnlyReplacement) {
+      if (isOrderOnlyReplacement && !hasReplacementOutbound) {
         const shortages = await Promise.all(shopProducts
           .filter((product) => !product.isBundle && !product.product?.isBundle)
           .map(async (product) => {
@@ -906,6 +980,8 @@ export async function PATCH(
         String(orderItem.productName || "").trim() === "手工配送占位商品" ||
         (basePayload && typeof basePayload === "object" && (basePayload as any).isManualDeliveryPlaceholder === true);
 
+      if (isOrderOnlyReplacement) return await saveOrderReplacement(matchedProduct);
+
       await prisma.$transaction(async (tx) => {
         const bundleNames = shopProducts.map((p) => p.productName).filter(Boolean).join(" + ");
         const bundleSkus = shopProducts.map((p) => p.sku).filter(Boolean).join(" + ");
@@ -928,11 +1004,6 @@ export async function PATCH(
           },
         });
       });
-
-      if (isOrderOnlyReplacement) {
-        await rebuildOutbound();
-        return NextResponse.json({ ok: true, matchedProduct });
-      }
 
       await returnLegacyOutbound(orderItem.order.orderNo);
 
@@ -997,7 +1068,7 @@ export async function PATCH(
       if (!Number.isSafeInteger(singleQty) || Number(singleQty) < 1) {
         return NextResponse.json({ error: "换货数量必须为正整数" }, { status: 400 });
       }
-      if (!shopProduct.isBundle && !shopProduct.product?.isBundle) {
+      if (!hasReplacementOutbound && !shopProduct.isBundle && !shopProduct.product?.isBundle) {
         const { _sum } = await prisma.purchaseOrderItem.aggregate({
           where: { shopProductId: shopProduct.id, remainingQuantity: { gt: 0 }, purchaseOrder: { userId: targetUserId, status: "Received" } },
           _sum: { remainingQuantity: true },
@@ -1023,6 +1094,8 @@ export async function PATCH(
       ...(isOrderOnlyReplacement ? { orderOnlyReplacement: true } : {}),
       ...(singleQty && singleQty > 0 ? { quantity: singleQty } : {}),
     };
+
+    if (isOrderOnlyReplacement) return await saveOrderReplacement(matchedProduct);
 
     await prisma.$transaction(async (tx) => {
       const isPlaceholderItem =
@@ -1061,11 +1134,6 @@ export async function PATCH(
       });
     });
 
-    if (isOrderOnlyReplacement) {
-      await rebuildOutbound();
-      return NextResponse.json({ ok: true, matchedProduct });
-    }
-
     await returnLegacyOutbound(orderItem.order.orderNo);
 
     if (currentPlatformSkuId && previousShopProductIds.length > 0) {
@@ -1092,6 +1160,9 @@ export async function PATCH(
       matchedProduct,
     });
   } catch (error) {
+    if (error instanceof OrderReplacementError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     console.error("Failed to patch auto-pick order item match:", error);
     return NextResponse.json(
       {

@@ -311,7 +311,9 @@ export function UserOrdersModal({
         if (!outbound.ok) throw new Error(result.error || "匹配已保存，但出库失败");
       }
       setMatchTarget(null);
-      showToast(options?.orderOnlyReplacement ? "已保存本单换货" : "商品匹配已更新", "success");
+      showToast(options?.orderOnlyReplacement
+        ? (data.outboundUpdated ? "本单换货成功，已更正出库并重新计算成本" : "已保存本单换货")
+        : "商品匹配已更新", "success");
     } catch (error) {
       showToast(error instanceof Error ? error.message : "更新失败", "error");
     } finally {
@@ -1614,6 +1616,13 @@ export function UserOrdersModal({
           defaultProductQuantity={isOrderOnlyReplacement ? (matchTarget[1].matchedProduct?.orderOnlyReplacement ? matchTarget[1].matchedProduct.quantity || matchTarget[1].quantity : matchTarget[1].quantity) : undefined}
           closeOnSelect={!isOrderOnlyReplacement}
           confirmLabel={isOrderOnlyReplacement ? "确认本单换货" : undefined}
+          headerBanner={isOrderOnlyReplacement ? (
+            <p className="px-4 py-2 text-xs text-muted-foreground">
+              {matchTarget[0].hasOutbound
+                ? "客户同意替换后，选择实际发出的商品。确认将恢复原商品库存、扣减替代商品库存并重算成本，订单金额和状态保持不变。"
+                : "仅替换本单实际出库商品，保留原下单信息和订单金额。"}
+            </p>
+          ) : undefined}
           allowMultipleToggle={!matchTarget[2]?.isAddingBundleItem && matchTarget[2]?.componentIndex === undefined && !isOrderOnlyReplacement}
           loadAllOnOpen showPlatformSelector={false} allowLibrarySwitch={false} fetchPath="/api/shop-products"
           query={{ all: "true", scope: "all", userId, shopId: matchShopId || "all" }}

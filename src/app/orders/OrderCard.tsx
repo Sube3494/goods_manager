@@ -3653,8 +3653,8 @@ export function OrderItemBundleGroup({
   const rawReturnedQuantity = returnedItemQuantityMap?.get(getReturnedProductKey(item)) || 0;
   const platformRefundQuantity = readMaiyatianItemRefundQuantity(item.rawPayload, order.rawPayload);
   const isItemReturned = platformRefundQuantity > 0 || rawReturnedQuantity > 0 || isOrderFullyReturned || (isSingleItemOrder && (hasOutboundReturn || Number(order.refundAmount || 0) > 0));
-  const canReplaceForOrder = !readOnly && !deleted && !order.hasOutbound && !isCancelledStatus(order.status)
-    && !hasOrderRefundState(order) && !isItemReturned && Boolean(order.matchedShopId)
+  const canReplaceForOrder = !readOnly && !deleted && !isCancelledStatus(order.status)
+    && !hasOrderRefundState(order) && !isItemReturned && !hasOutboundReturn && Boolean(order.matchedShopId)
     && Boolean(item.matchedProduct?.shopProductId && item.matchedProduct.sourceType === "shopProduct")
     && (!isCompositeMatch || item.matchedProduct?.orderOnlyReplacement === true);
   const onReplaceForOrder = canReplaceForOrder ? () => onOpenMatchEditor(order, item, { orderOnlyReplacement: true }) : undefined;

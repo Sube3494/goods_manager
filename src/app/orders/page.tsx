@@ -2801,7 +2801,7 @@ export default function OrdersPage() {
         setIsMatchPickerOpen(false);
         setMatchEditorTarget(null);
         triggerParentRefresh();
-        showToast("已保存本单换货", "success");
+        showToast(data.outboundUpdated ? "本单换货成功，已更正出库并重新计算成本" : "已保存本单换货", "success");
         return;
       }
 
@@ -4208,6 +4208,13 @@ export default function OrdersPage() {
         headerBanner={
           matchEditorTarget ? (
             <div className="shrink-0 space-y-2 rounded-2xl border border-black/[0.07] bg-black/[0.02] p-2.5 text-left dark:border-white/[0.08] dark:bg-white/[0.03] sm:p-3">
+              {matchEditorTarget.orderOnlyReplacement && (
+                <p className="text-xs text-muted-foreground">
+                  {matchEditorTarget.order?.hasOutbound
+                    ? "客户同意替换后，选择实际发出的商品。确认将恢复原商品库存、扣减替代商品库存并重算成本，订单金额和状态保持不变。"
+                    : "仅替换本单实际出库商品，保留原下单信息和订单金额。"}
+                </p>
+              )}
               {matchEditorTarget.isAddingBundleItem ? (
                 /* 添加配件专用卡片：展示所属主商品信息及操作提示 */
                 <div className="flex min-w-0 items-center gap-3">

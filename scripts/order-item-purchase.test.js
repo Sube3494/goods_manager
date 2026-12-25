@@ -123,6 +123,22 @@ test("组合换货主行只展示原下单商品，替代组合通过详情入�
   expect(html).not.toContain("替代商品乙");
 });
 
+test("已完成且已出库订单保留换货入口，只读和售后订单隐藏", () => {
+  const item = { id: "item-1", productName: "原商品", quantity: 1, matchedProduct: {
+    id: "product-1", shopProductId: "product-1", name: "原商品", sourceType: "shopProduct",
+  } };
+  const order = { id: "order-1", platform: "美团", status: "已完成", hasOutbound: true,
+    matchedShopId: "shop-1", items: [item] };
+  const render = (overrides = {}, props = {}) => renderToStaticMarkup(createElement(OrderItemBundleGroup, {
+    item, index: 0, order: { ...order, ...overrides }, onOpenMatchEditor() {}, ...props,
+  }));
+  expect(render()).toContain('aria-label="仅本单换货"');
+  expect(render({}, { readOnly: true })).not.toContain('aria-label="仅本单换货"');
+  expect(render({ status: "已取消" })).not.toContain('aria-label="仅本单换货"');
+  expect(render({ status: "已退款" })).not.toContain('aria-label="仅本单换货"');
+  expect(render({ outboundReturnDetails: [{ reason: "客户退货", items: [] }] })).not.toContain('aria-label="仅本单换货"');
+});
+
 test("自动出库失败提示根据原因给出操作指引，不列出商品", () => {
   const shortage = "库存不足，请先创建采购单：长标题商品 缺 1 件";
   expect(getAutoOutboundRecoveryMessage(shortage, true))

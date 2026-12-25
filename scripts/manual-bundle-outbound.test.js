@@ -6,10 +6,22 @@ let products;
 let order;
 let hasOldOutbound;
 let returned;
+let stockOverrides;
+let oldOutboundNote;
+let trackInventory;
+let failDeduction;
+let replacementOutbound;
+let transactionCalls;
+const oldOutboundItems = [{ shopProductId: "main", quantity: 3 }];
+const findOutbounds = async () => hasOldOutbound
+  ? [{ id: "old-outbound", note: oldOutboundNote, status: "Completed", items: oldOutboundItems }]
+  : replacementOutbound ? [replacementOutbound] : [];
 const accessory = (id) => ({ id, shopProductId: id, name: id, quantity: 2 });
 const tx = {
+  $queryRaw: async () => [{ id: "order-1" }],
   autoPickOrder: {
-    findFirst: async () => null,
+    findFirst: async ({ where } = {}) => where?.id ? order : null,
+    update: async ({ data }) => { Object.assign(order, data); return order; },
     create: async ({ data }) => {
       order = { id: "order-1", ...data, items: data.items.create };
       return order;
@@ -26,16 +38,26 @@ const tx = {
         : products,
     findFirst: async ({ where } = {}) => where?.id
       ? products.find((p) => p.id === where.id && (!where.shopId || p.shopId === where.shopId))
-      : products[0],
+      : where?.OR
+        ? products.find((p) => (!where.shopId || p.shopId === where.shopId)
+          && where.OR.some((condition) => Object.entries(condition).every(([key, value]) => p[key] === value)))
+        : products[0],
     findUnique: async ({ where }) => products.find((p) => p.id === where.id),
   },
   purchaseOrderItem: {
     aggregate: async ({ where, _sum }) => ({ _sum: _sum.remainingQuantity
-      ? { remainingQuantity: where.shopProductId === "removed" ? 0 : 20 }
+      ? { remainingQuantity: stockOverrides.get(where.shopProductId) ?? (where.shopProductId === "removed" ? 0 : 20) }
       : { quantity: 0 } }),
     findMany: async () => [],
   },
-  outboundOrder: { create: async ({ data }) => { created = data; return { id: "outbound-1" }; } },
+  outboundOrder: {
+    findMany: findOutbounds,
+    create: async ({ data }) => {
+      created = data;
+      if (trackInventory) replacementOutbound = { id: "outbound-1", note: data.note, status: "Normal", items: data.items.create };
+      return { id: "outbound-1" };
+    },
+  },
 };
 const db = {
   ...tx,
@@ -44,20 +66,38 @@ const db = {
   },
   shop: { findFirst: async () => ({ id: "shop-1", name: "测试店" }) },
   autoPickOrder: { findFirst: async () => order, findUnique: async () => null, update: async () => order },
-  outboundOrder: { findMany: async () => hasOldOutbound
-    ? [{ id: "old-outbound", note: "平台单号: bundle-order", status: "Completed" }]
-    : [] },
-  $transaction: async (callback) => callback(tx),
+  outboundOrder: { findMany: findOutbounds },
+  $transaction: async (callback) => {
+    transactionCalls++;
+    const snapshot = structuredClone({ order, hasOldOutbound, returned, created, deducted, stockOverrides, replacementOutbound });
+    try { return await callback(tx); }
+    catch (error) {
+      ({ order, hasOldOutbound, returned, created, deducted, stockOverrides, replacementOutbound } = snapshot);
+      throw error;
+    }
+  },
 };
 mock.module("../src/lib/prisma", () => ({ default: db }));
 mock.module("../src/lib/catalogPrisma", () => ({ default: db }));
 mock.module("../src/lib/auth", () => ({ getAuthorizedUser: async () => ({ id: "user-1" }) }));
-mock.module("../src/lib/outboundReturns", () => ({ returnOutboundOrderById: async () => {
+mock.module("../src/lib/outboundReturns", () => ({ returnOutboundOrderById: async (_user, _id, _reason, transaction) => {
+  if (trackInventory) {
+    expect(transaction).toBe(tx);
+    for (const item of hasOldOutbound ? oldOutboundItems : replacementOutbound.items) {
+      stockOverrides.set(item.shopProductId, (stockOverrides.get(item.shopProductId) ?? 20) + item.quantity);
+    }
+    replacementOutbound = null;
+  }
   hasOldOutbound = false;
   returned++;
 } }));
 mock.module("../src/services/inventoryService", () => ({ InventoryService: {
   processOutboundFIFO: async (_tx, _user, items) => {
+    if (failDeduction) throw new Error("模拟扣库存失败");
+    if (trackInventory) {
+      expect(_tx).toBe(tx);
+      for (const item of items) stockOverrides.set(item.shopProductId, (stockOverrides.get(item.shopProductId) ?? 20) - item.quantity);
+    }
     deducted = items;
     return items.map(() => ({ totalCost: 10 }));
   },
@@ -82,6 +122,12 @@ beforeEach(() => {
   deducted = null;
   hasOldOutbound = false;
   returned = 0;
+  stockOverrides = new Map();
+  oldOutboundNote = "平台单号: bundle-order";
+  trackInventory = false;
+  failDeduction = false;
+  replacementOutbound = null;
+  transactionCalls = 0;
   products = ["main", "kept", "removed"].map((id) => ({
     id, shopId: "shop-1", productId: null, sourceProductId: null, productName: id, sku: id, stock: id === "removed" ? 0 : 20,
     shop: { id: "shop-1", name: "测试店" },
@@ -204,14 +250,92 @@ test("本单换货保留原下单商品和平台规格，仅按选择的替代�
   expect(created.items.create[0].costSnapshot.salesQuantity).toBe(1);
 });
 
-test("本单换货拦截错误门店、库存不足和已出库订单", async () => {
+test("本单换货拦截错误门店和库存不足", async () => {
   const original = order.items[0].rawPayload;
   products.find((product) => product.id === "kept").shopId = "other-shop";
   expect((await replace("kept", 1)).status).toBe(404);
   expect((await replace("removed", 1)).status).toBe(409);
-  hasOldOutbound = true;
-  expect((await replace("main", 1)).status).toBe(409);
   expect(order.items[0].rawPayload).toBe(original);
+  expect(returned).toBe(0);
+});
+
+test("已完成订单换货原子恢复原库存并按替代品更正出库，保留订单金额和状态", async () => {
+  hasOldOutbound = trackInventory = true;
+  stockOverrides.set("main", 0);
+  order.items[0].platformSkuId = "123456789012";
+  products[0].meituanSkuId = "123456789012";
+  const response = await replace("kept", 2);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ outboundUpdated: true });
+  expect(transactionCalls).toBe(1);
+  expect(returned).toBe(1);
+  expect(stockOverrides.get("main")).toBe(3);
+  expect(stockOverrides.get("kept")).toBe(18);
+  expect(deducted).toEqual([expect.objectContaining({ shopProductId: "kept", quantity: 2 })]);
+  expect(created.items.create[0]).toMatchObject({ shopProductId: "kept", costSnapshot: { totalCost: 10 } });
+  expect(order).toMatchObject({ status: "已完成", actualPaid: 10000 });
+  expect(order.items[0]).toMatchObject({ productName: "main", quantity: 3, platformSkuId: "123456789012" });
+  expect(products[0].meituanSkuId).toBe("123456789012");
+  expect(order.rawPayload.systemMeta.autoOutbound).toMatchObject({ status: "success", outboundOrderId: "outbound-1" });
+  expect(order.items[0].rawPayload.orderReplacementHistory[0]).toMatchObject({
+    operatorId: "user-1", correctedOutbound: true, previousMatch: { shopProductId: "main" }, replacement: { shopProductId: "kept" },
+  });
+});
+
+test("已出库组合换货可复用原先扣减的库存，整单按替代组合重建", async () => {
+  hasOldOutbound = trackInventory = true;
+  products[0].isBundle = false;
+  products[0].bundleItems = [];
+  stockOverrides.set("main", 0);
+  const response = await replaceItems([{ id: "main", quantity: 2 }, { id: "kept", quantity: 1 }]);
+  expect({ status: response.status, body: await response.json() }).toMatchObject({ status: 200 });
+  expect(stockOverrides.get("main")).toBe(1);
+  expect(stockOverrides.get("kept")).toBe(19);
+  expect(created.items.create.map(({ shopProductId, quantity }) => ({ shopProductId, quantity }))).toEqual([
+    { shopProductId: "main", quantity: 2 }, { shopProductId: "kept", quantity: 1 },
+  ]);
+});
+
+test("已出库换货库存不足或扣库失败时，恢复原匹配、原出库及库存", async () => {
+  hasOldOutbound = trackInventory = true;
+  const original = structuredClone(order);
+  expect((await replace("removed", 1)).status).toBe(409);
+  expect(order).toEqual(original);
+  expect(hasOldOutbound).toBe(true);
+  expect(returned).toBe(0);
+  expect(created).toBeNull();
+  expect(stockOverrides.size).toBe(0);
+  failDeduction = true;
+  expect((await replace("kept", 1)).status).toBe(500);
+  expect(order).toEqual(original);
+  expect(hasOldOutbound).toBe(true);
+  expect(stockOverrides.size).toBe(0);
+});
+
+test("已出库换货保留其他商品和数量，重复提交不会重复扣减", async () => {
+  hasOldOutbound = trackInventory = true;
+  order.items.push({ id: "item-2", productName: "kept", quantity: 2, rawPayload: {
+    manualMatchedProduct: { id: "kept", shopProductId: "kept", name: "kept", sourceType: "shopProduct", isManual: true },
+  } });
+  const response = await replace("kept", 1);
+  expect({ status: response.status, body: await response.json() }).toMatchObject({ status: 200 });
+  expect(deducted).toEqual([expect.objectContaining({ shopProductId: "kept", quantity: 3 })]);
+  expect(stockOverrides.get("kept")).toBe(17);
+  expect((await replace("kept", 1)).status).toBe(200);
+  expect(stockOverrides.get("kept")).toBe(17);
+  expect(stockOverrides.get("main")).toBe(23);
+});
+
+test("退货、退款和取消订单不能通过换货更正出库", async () => {
+  hasOldOutbound = true;
+  const original = structuredClone(order);
+  oldOutboundNote += '\n[RETURN_META]' + JSON.stringify([{ id: "return-1", createdAt: new Date().toISOString(), reason: "客户退货", items: [{ outboundOrderItemId: "item", quantity: 1 }] }]) + '[/RETURN_META]';
+  expect((await replace("kept", 1)).status).toBe(409);
+  expect(order).toEqual(original);
+  for (const status of ["已取消", "已退款"]) {
+    order.status = status;
+    expect((await replace("kept", 1)).status).toBe(409);
+  }
   expect(returned).toBe(0);
 });
 
