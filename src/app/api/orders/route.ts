@@ -883,36 +883,50 @@ export async function GET(request: NextRequest) {
           ...(endDate ? { lte: parseAsShanghaiTime(`${endDate} 23:59:59.999`) } : {}),
         },
       } : {}),
-      ...(query ? {
-        OR: [
-          { orderNo: { contains: query, mode: "insensitive" as const } },
-          { userAddress: { contains: query, mode: "insensitive" as const } },
-          { platform: { contains: query, mode: "insensitive" as const } },
-          { sourceId: { contains: query, mode: "insensitive" as const } },
-          { customerRemark: { contains: query, mode: "insensitive" as const } },
-          { rawPayload: { path: ["customerMaskedPhone"], string_contains: query } },
-          { rawPayload: { path: ["secret_phone"], string_contains: query } },
-          { rawPayload: { path: ["userInfo", "secret_phone"], string_contains: query } },
-          {
-            items: {
-              some: {
-                OR: [
-                  { productName: { contains: query, mode: "insensitive" as const } },
-                  { productNo: { contains: query, mode: "insensitive" as const } },
-                ],
-              },
-            },
-          },
-        ],
-      } : {}),
+      ...(query ? (
+        /^\d{4}$/.test(query)
+          ? {
+              // 输入恰好 4 位纯数字时按手机尾号精准匹配，避免模糊命中长订单号或 sourceId
+              OR: [
+                { customerPhoneTail: query },
+                { rawPayload: { path: ["customerMaskedPhone"], string_ends_with: query } },
+                { rawPayload: { path: ["secret_phone"], string_ends_with: query } },
+                { rawPayload: { path: ["userInfo", "secret_phone"], string_ends_with: query } },
+                {
+                  items: {
+                    some: {
+                      productNo: { equals: query, mode: "insensitive" as const },
+                    },
+                  },
+                },
+              ],
+            }
+          : {
+              OR: [
+                { orderNo: { contains: query, mode: "insensitive" as const } },
+                { userAddress: { contains: query, mode: "insensitive" as const } },
+                { platform: { contains: query, mode: "insensitive" as const } },
+                { sourceId: { contains: query, mode: "insensitive" as const } },
+                { customerRemark: { contains: query, mode: "insensitive" as const } },
+                { customerPhoneTail: query },
+                { rawPayload: { path: ["customerMaskedPhone"], string_contains: query } },
+                { rawPayload: { path: ["secret_phone"], string_contains: query } },
+                { rawPayload: { path: ["userInfo", "secret_phone"], string_contains: query } },
+                {
+                  items: {
+                    some: {
+                      OR: [
+                        { productName: { contains: query, mode: "insensitive" as const } },
+                        { productNo: { contains: query, mode: "insensitive" as const } },
+                      ],
+                    },
+                  },
+                },
+              ],
+            }
+      ) : {}),
       ...(hasDelivery === true ? { delivery: { not: Prisma.AnyNull } } : {}),
       ...(hasDelivery === false ? { delivery: { equals: Prisma.DbNull } } : {}),
-      ...(mainSystemSelfDelivery === true ? { rawPayload: { path: ["systemMeta", "mainSystemSelfDelivery", "triggered"], equals: true } } : {}),
-      ...(mainSystemSelfDelivery === false ? {
-        NOT: {
-          rawPayload: { path: ["systemMeta", "mainSystemSelfDelivery", "triggered"], equals: true },
-        },
-      } : {}),
     };
     const baseWhere: Prisma.AutoPickOrderWhereInput = shopWhereFilter
       ? { AND: [baseWhereWithoutShop, shopWhereFilter, ...(subscriptionWhere ? [subscriptionWhere] : [])] }
@@ -931,7 +945,30 @@ export async function GET(request: NextRequest) {
     const whereConditions: Prisma.AutoPickOrderWhereInput[] = [baseWhere];
     if (platformWhere) whereConditions.push(platformWhere);
     if (statusWhere) whereConditions.push(statusWhere);
-    const where: Prisma.AutoPickOrderWhereInput = whereConditions.length === 1 ? whereConditions[0] : { AND: whereConditions };
+    let where: Prisma.AutoPickOrderWhereInput = whereConditions.length === 1 ? whereConditions[0] : { AND: whereConditions };
+
+    // 统一使用业务函数 readMainSystemSelfDeliveryFlag(rawPayload, delivery) 界定刷单与真实订单：
+    // 1. 避免 PostgreSQL JSONB NOT(NULL) 漏掉缺少 systemMeta.mainSystemSelfDelivery 路径的真实订单；
+    // 2. 确保“曾点自配后改叫第三方骑手”的订单与卡片显示口径 100% 一致。
+    if (mainSystemSelfDelivery !== null) {
+      const candidates = await prisma.autoPickOrder.findMany({
+        where,
+        select: {
+          id: true,
+          rawPayload: true,
+          delivery: true,
+        },
+      });
+      const matchedIds = candidates
+        .filter((candidate) => readMainSystemSelfDeliveryFlag(candidate.rawPayload, candidate.delivery) === mainSystemSelfDelivery)
+        .map((candidate) => candidate.id);
+      where = {
+        AND: [
+          where,
+          { id: { in: matchedIds.length > 0 ? matchedIds : ["__impossible__"] } },
+        ],
+      };
+    }
 
     const platformFilterConditions: Prisma.AutoPickOrderWhereInput[] = [baseWhere];
     if (statusWhere) platformFilterConditions.push(statusWhere);
@@ -1737,7 +1774,7 @@ export async function GET(request: NextRequest) {
             }
           }
           if (!cancelled && !deleted) {
-            const isBrush = readMainSystemSelfDeliveryFlag(order.rawPayload);
+            const isBrush = readMainSystemSelfDeliveryFlag(order.rawPayload, order.delivery);
             const adjustedMetrics = resolveRefundAdjustedIncomeMetrics({
               platform: order.platform,
               expectedIncome: metrics.expectedIncome,
@@ -1918,7 +1955,7 @@ export async function GET(request: NextRequest) {
         if (cancelled) {
           cancelledPlatformCounts[platform] = (cancelledPlatformCounts[platform] || 0) + 1;
         } else {
-          const isBrush = readMainSystemSelfDeliveryFlag(order.rawPayload);
+          const isBrush = readMainSystemSelfDeliveryFlag(order.rawPayload, order.delivery);
           if (isBrush) {
             brushPlatformCounts[platform] = (brushPlatformCounts[platform] || 0) + 1;
           } else {

@@ -261,6 +261,7 @@ export function AllOrdersView({
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [platform, setPlatform] = useState("all");
   const [shop, setShop] = useState("all");
+  const [orderType, setOrderType] = useState<"all" | "real" | "brush">("all");
   const [status, setStatus] = useState("all");
 
   useEffect(() => {
@@ -325,11 +326,12 @@ export function AllOrdersView({
 
       if (debouncedQuery.trim()) params.set("query", debouncedQuery.trim());
       if (platform !== "all") params.set("platform", platform);
-      if (status === "brush") {
+      if (orderType === "brush") {
         params.set("mainSystemSelfDelivery", "true");
-      } else if (status === "real") {
+      } else if (orderType === "real") {
         params.set("mainSystemSelfDelivery", "false");
-      } else if (status !== "all") {
+      }
+      if (status !== "all") {
         params.set("status", status);
       }
       if (startDate) params.set("startDate", startDate);
@@ -403,7 +405,7 @@ export function AllOrdersView({
         setIsLoadingMore(false);
       }
     }
-  }, [platform, debouncedQuery, startDate, endDate, status, shop, showToast, userId, mode, customerHistoryOrderId, memberView]);
+  }, [platform, debouncedQuery, startDate, endDate, orderType, status, shop, showToast, userId, mode, customerHistoryOrderId, memberView]);
 
   // 外部刷新信号监听
   useEffect(() => {
@@ -414,7 +416,7 @@ export function AllOrdersView({
   useEffect(() => {
     setCurrentPage(1);
     void fetchOrders({ force: true });
-  }, [platform, debouncedQuery, startDate, endDate, status, shop, fetchOrders]);
+  }, [platform, debouncedQuery, startDate, endDate, orderType, status, shop, fetchOrders]);
 
   // 日期范围自适应
   useEffect(() => {
@@ -849,12 +851,16 @@ export function AllOrdersView({
     );
     return [
       { value: "all", label: "全部状态" },
-      { value: "brush", label: "刷单" },
-      { value: "real", label: "真实订单" },
       ...AUTO_PICK_EXTRA_STATUS_FILTERS,
       ...baseStatusOptions,
     ];
   }, [statuses]);
+
+  const orderTypeOptions = useMemo(() => ([
+    { value: "all", label: "全部类型" },
+    { value: "real", label: "真实订单" },
+    { value: "brush", label: "刷单" },
+  ]), []);
 
   useEffect(() => {
     if (status === "all") return;
@@ -937,12 +943,13 @@ export function AllOrdersView({
     });
   }, [displayedSummary, orderOverviewCounts, meta.total, eligibleBrushSyncOrders, isLoading, onDataLoad, startDate, todayDate]);
 
-  const hasActiveFilters = Boolean(query.trim() || platform !== "all" || shop !== "all" || status !== "all" || (mode === "all" && (startDate || endDate)));
+  const hasActiveFilters = Boolean(query.trim() || platform !== "all" || shop !== "all" || orderType !== "all" || status !== "all" || (mode === "all" && (startDate || endDate)));
 
   const resetFilters = () => {
     setQuery("");
     setPlatform("all");
     setShop("all");
+    setOrderType("all");
     setStatus("all");
     setStartDate("");
     setEndDate("");
@@ -962,7 +969,7 @@ export function AllOrdersView({
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="搜索订单号、地址、商品名、SKU、电话尾号"
+                  placeholder="搜索订单号、地址、商品或尾号"
                   className="w-full bg-transparent text-xs font-medium outline-none sm:text-[13px]"
                 />
               </label>
@@ -987,16 +994,25 @@ export function AllOrdersView({
               />
             </div>
 
-            {/* 第二组：平台、状态、日期范围（移动端网格排列，中大屏自适应单行） */}
-            <div className={mode === "appointments" ? "grid shrink-0 grid-cols-2 gap-2 lg:flex lg:items-center" : "grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center"}>
+            {/* 第二组：平台、类型、状态、日期范围（移动端网格排列，中大屏自适应单行） */}
+            <div className={mode === "appointments" ? "grid shrink-0 grid-cols-3 gap-1.5 sm:gap-2 lg:flex lg:items-center" : "grid shrink-0 grid-cols-3 gap-1.5 sm:flex sm:items-center sm:gap-2"}>
               <CustomSelect
                 value={platform}
                 onChange={setPlatform}
                 options={platformOptions}
                 align="center"
                 matchTriggerWidth
-                className="h-10 w-full lg:w-[124px]"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
+                className="h-9 sm:h-10 w-full lg:w-[116px]"
+                triggerClassName="h-full rounded-full border border-black/8 bg-white px-2 sm:px-3.5 text-[11px] sm:text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
+              />
+              <CustomSelect
+                value={orderType}
+                onChange={(val) => setOrderType(val as "all" | "real" | "brush")}
+                options={orderTypeOptions}
+                align="center"
+                matchTriggerWidth
+                className="h-9 sm:h-10 w-full lg:w-[116px]"
+                triggerClassName="h-full rounded-full border border-black/8 bg-white px-2 sm:px-3.5 text-[11px] sm:text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
               />
               <CustomSelect
                 value={status}
@@ -1004,8 +1020,8 @@ export function AllOrdersView({
                 options={statusOptions}
                 align="center"
                 matchTriggerWidth
-                className="h-10 w-full lg:w-[124px]"
-                triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
+                className="h-9 sm:h-10 w-full lg:w-[116px]"
+                triggerClassName="h-full rounded-full border border-black/8 bg-white px-2 sm:px-3.5 text-[11px] sm:text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
               />
               {mode === "all" ? (
                 <DateRangePicker
@@ -1018,8 +1034,8 @@ export function AllOrdersView({
                   }}
                   placeholder="选择日期范围"
                   maxDate={todayDate}
-                  className="col-span-2 h-10 w-full sm:w-auto"
-                  triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
+                  className="col-span-3 h-9 sm:h-10 w-full sm:w-auto"
+                  triggerClassName="h-full rounded-full border border-black/8 bg-white px-3.5 text-[11px] sm:text-xs font-bold shadow-none dark:border-white/10 dark:bg-white/[0.04] whitespace-nowrap text-center justify-center"
                 />
               ) : null}
             </div>

@@ -3682,12 +3682,12 @@ export default function OrdersPage() {
               <button
                 type="button"
                 onClick={() => setIsShopProfitOpen(true)}
-                className="group flex h-full min-w-0 cursor-pointer flex-col gap-3 rounded-[28px] border border-black/8 bg-white/80 px-4 py-4 text-left shadow-xs transition-colors hover:border-black/18 focus:outline-none dark:border-white/10 dark:bg-white/[0.035] dark:hover:border-white/20 sm:px-5 sm:py-4.5"
+                className="group flex h-full min-w-0 cursor-pointer flex-col justify-start gap-2 rounded-[24px] sm:rounded-[28px] border border-black/8 bg-white/80 px-4 py-3.5 text-left shadow-xs transition-colors hover:border-black/18 focus:outline-none dark:border-white/10 dark:bg-white/[0.035] dark:hover:border-white/20 sm:gap-3 sm:px-5 sm:py-4.5"
               >
                 <div className="flex w-full flex-col">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-muted-foreground">纯利润</span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                  <div className="flex h-5 items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold leading-none text-muted-foreground">纯利润</span>
+                    <span className="inline-flex h-5 items-center gap-1 rounded-full bg-emerald-500/10 px-2 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                       <Store size={10.5} />
                       <span>分店</span>
                     </span>
@@ -3703,15 +3703,15 @@ export default function OrdersPage() {
                   </div>
                 </div>
                 {activeSummary.platformProfit && Object.entries(activeSummary.platformProfit).some(([, info]) => info.amount !== 0) ? (
-                  <div className="flex w-full flex-wrap items-start gap-1.5 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.07]">
+                  <div className="flex w-full flex-col gap-0.5 sm:gap-1 border-t border-black/[0.06] pt-2 dark:border-white/[0.07] sm:pt-2.5">
                     {Object.entries(activeSummary.platformProfit)
                       .sort((a, b) => b[1].amount - a[1].amount)
                       .map(([platform, info]) => {
                       if (info.amount === 0) return null;
                       const meta = getPlatformBadgeMeta(platform);
                       return (
-                        <div key={platform} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-black/[0.04] bg-black/[0.02] px-2 py-1.5 text-[11px] text-foreground/85 dark:border-white/[0.05] dark:bg-white/[0.03]">
-                          <span className="inline-flex min-w-0 items-center gap-1">
+                        <div key={platform} className="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-0.5 sm:py-1 text-[11px] sm:text-[11.5px] text-foreground/85 transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+                          <span className="inline-flex min-w-0 items-center gap-1.5">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 shrink-0 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                             <span className="truncate font-medium">{platform}</span>
@@ -3754,33 +3754,33 @@ export default function OrdersPage() {
                     </div>
                   </>
                 ) : (
-                  <div className="flex h-full min-w-0 flex-col gap-3 rounded-[28px] border border-black/8 bg-white/80 px-4 py-4 shadow-xs dark:border-white/10 dark:bg-white/[0.035] sm:px-5 sm:py-4.5">
+                  <div className="flex h-full min-w-0 flex-col gap-2 rounded-[24px] sm:rounded-[28px] border border-black/8 bg-white/80 px-4 py-3.5 shadow-xs dark:border-white/10 dark:bg-white/[0.035] sm:gap-3 sm:px-5 sm:py-4.5">
                     <div className="flex w-full flex-col">
-                      <div className="text-[11px] font-bold text-muted-foreground">总配送费</div>
+                      <div className="flex h-5 items-center text-[11px] font-bold leading-none text-muted-foreground">总配送费</div>
                       <div className="mt-2 font-mono text-[26px] font-black leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[30px]">
                         {toCurrency(activeSummary.totalDeliveryFee)}
                       </div>
                       <div className="mt-1.5 text-[11.5px] text-muted-foreground">当前筛选各平台汇总</div>
                     </div>
-                    <div className="mt-auto grid grid-cols-2 gap-1.5 border-t border-black/[0.06] pt-3 dark:border-white/[0.07]">
+                    <div className="flex w-full flex-col gap-0.5 sm:gap-1 border-t border-black/[0.06] pt-2 dark:border-white/[0.07] sm:pt-2.5">
                       {activeSummary.platformDelivery && Object.keys(activeSummary.platformDelivery).length > 0 ? (
                         Object.entries(activeSummary.platformDelivery)
                           .sort(([, a], [, b]) => b - a)
                           .map(([platform, fee]) => {
                             const meta = getPlatformBadgeMeta(platform);
                             return (
-                              <div key={platform} className="flex min-w-0 items-center justify-between rounded-xl border border-black/[0.04] bg-black/[0.02] px-2.5 py-1.5 text-[11px] text-foreground/85 dark:border-white/[0.05] dark:bg-white/[0.03]">
-                                <span className="flex min-w-0 shrink items-center gap-1.5">
+                              <div key={platform} className="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-0.5 sm:py-1 text-[11px] sm:text-[11.5px] text-foreground/85 transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+                                <span className="inline-flex min-w-0 items-center gap-1.5">
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 shrink-0 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                                   <span className="truncate font-medium">{platform}</span>
                                 </span>
-                                <span className="ml-1 shrink-0 font-mono font-bold tabular-nums text-sky-600 dark:text-sky-400">{toCurrency(fee)}</span>
+                                <span className="shrink-0 font-mono font-bold tabular-nums text-sky-600 dark:text-sky-400">{toCurrency(fee)}</span>
                               </div>
                             );
                           })
                       ) : (
-                        <div className="col-span-2 py-1.5 text-center text-[11px] text-muted-foreground/40">-</div>
+                        <div className="py-1.5 text-center text-[11px] text-muted-foreground/40">-</div>
                       )}
                     </div>
                   </div>

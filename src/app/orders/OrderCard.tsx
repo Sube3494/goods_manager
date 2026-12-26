@@ -4350,7 +4350,7 @@ export const OrderProfitBadge = memo(function OrderProfitBadge({
               ref={profitTooltipContentRef}
               style={profitPlacement.maxHeight ? { maxHeight: profitPlacement.maxHeight } : undefined}
               className={cn(
-                "fixed left-1/2 top-1/2 z-50 w-[min(320px,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-200/90 bg-white/98 p-3 text-left shadow-[0_22px_60px_rgba(15,23,42,0.22)] dark:border-white/12 dark:bg-[#171b22]/96 dark:shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:absolute sm:z-30 sm:w-70 sm:translate-y-0",
+                "fixed left-1/2 top-1/2 z-50 w-[min(328px,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-black/10 bg-white p-3.5 text-left shadow-[0_24px_64px_rgba(15,23,42,0.28)] dark:border-white/12 dark:bg-[#111622] dark:shadow-[0_28px_72px_rgba(0,0,0,0.7)] sm:absolute sm:z-30 sm:w-[296px] sm:translate-y-0",
                 profitPlacement.above ? "sm:top-auto sm:bottom-full sm:mb-3" : "sm:top-full sm:mt-3",
                 align === "right"
                   ? "sm:right-0 sm:left-auto sm:translate-x-0"
@@ -4368,97 +4368,131 @@ export const OrderProfitBadge = memo(function OrderProfitBadge({
                   event.stopPropagation();
                   closeProfitTooltip();
                 }}
-                className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200/80 bg-white/90 text-slate-500 transition-colors hover:text-slate-900 dark:border-white/10 dark:bg-white/6 dark:text-white/55 dark:hover:text-white sm:hidden"
+                className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-full border border-black/10 bg-black/[0.03] text-muted-foreground transition-colors hover:text-foreground dark:border-white/10 dark:bg-white/[0.06] sm:hidden"
                 aria-label="关闭利润计算"
               >
-                <X size={14} />
+                <X size={13} />
               </button>
-              <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-2 pr-10 dark:border-white/8 sm:items-center sm:pr-0">
+
+              <div className="flex items-center gap-2.5 border-b border-black/[0.06] pb-2.5 pr-8 dark:border-white/[0.07] sm:pr-0">
+                <span className={cn(
+                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border",
+                  hasPureProfit
+                    ? (pureProfit >= 0
+                      ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                      : "border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400")
+                    : "border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                )}>
+                  <Wallet size={13} />
+                </span>
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold tracking-[0.12em] text-slate-500 dark:text-white/45">
+                  <div className="text-[10.5px] font-semibold tracking-wider text-muted-foreground">
                     利润拆解
                   </div>
-                  <div className="mt-0.5 text-[13px] font-semibold text-slate-900 dark:text-white">
-                    {estimated ? "这单的预计利润计算" : hasPureProfit ? "这单的纯利润计算" : "这单的成本状态"}
+                  <div className="text-[13px] font-bold leading-tight text-foreground">
+                    {estimated ? "预计利润计算" : hasPureProfit ? "纯利润计算" : "成本状态"}
                   </div>
                 </div>
               </div>
-              {cancelReason ? <div className="mt-2 text-xs text-slate-600 dark:text-white/68">取消原因：{cancelReason}</div> : null}
-              <div className="mt-3 space-y-2">
-                {pureProfitTooltipRows.map((row, index) => (
-                  <div
-                    key={row.label}
-                    className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 px-3 py-2 text-[12px] leading-5 dark:bg-white/5"
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-slate-500 shadow-sm dark:bg-white/10 dark:text-white/55">
-                        {index + 1}
-                      </span>
-                      <span className="truncate text-slate-600 dark:text-white/68">
-                        {row.label}
-                      </span>
-                    </div>
-                    <span className="flex shrink-0 items-center gap-1.5 font-semibold text-slate-950 dark:text-white">
-                      <span>{row.value}</span>
-                      {row.editable ? (
-                        <button
-                          type="button"
-                          aria-label={row.onEdit ? "修改明细" : "修改货品成本"}
-                          title={row.onEdit ? "修改明细" : "修改货品成本"}
-                          onClick={() => {
-                            closeProfitTooltip();
-                            if (row.onEdit) {
-                              row.onEdit();
-                            } else if (onOpenCostBackfill) {
-                              onOpenCostBackfill(order);
-                            }
-                          }}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-sky-500/22 bg-sky-500/10 text-sky-700 transition-all hover:border-sky-500/38 hover:bg-sky-500/16 dark:text-sky-300 cursor-pointer"
-                        >
-                          <Pencil size={11} className="shrink-0" />
-                        </button>
-                      ) : null}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              {!readOnly && onEditExtraExpenses ? (
-                <div className="mt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeProfitTooltip();
-                      onEditExtraExpenses();
-                    }}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-amber-500/30 bg-amber-500/6 py-1.5 text-[11px] font-medium text-amber-700 transition-all hover:border-amber-500/50 hover:bg-amber-500/12 dark:border-amber-400/20 dark:bg-amber-400/6 dark:text-amber-300 dark:hover:border-amber-400/40 dark:hover:bg-amber-400/12 cursor-pointer"
-                  >
-                    <Plus size={12} />
-                    <span>{extraExpenses.length > 0 ? "管理意外花费明细" : "添加意外花费 (不固定支出)"}</span>
-                  </button>
+
+              {cancelReason ? (
+                <div className="mt-2.5 rounded-xl border border-rose-500/15 bg-rose-500/[0.06] px-2.5 py-1.5 text-[11.5px] text-rose-600 dark:text-rose-300">
+                  取消原因：{cancelReason}
                 </div>
               ) : null}
+
+              <div className="mt-2.5 divide-y divide-black/[0.05] rounded-xl border border-black/[0.06] bg-black/[0.015] dark:divide-white/[0.05] dark:border-white/[0.07] dark:bg-white/[0.025]">
+                {pureProfitTooltipRows.map((row) => {
+                  const labelText = row.label || "";
+                  const iconMeta = /到手|实收|收入|实付/.test(labelText)
+                    ? { Icon: Wallet, tone: "bg-sky-500/12 text-sky-600 dark:text-sky-400" }
+                    : /抽出|佣金|服务费|扣点/.test(labelText)
+                      ? { Icon: Coins, tone: "bg-violet-500/12 text-violet-600 dark:text-violet-400" }
+                      : /配送|运费/.test(labelText)
+                        ? { Icon: Truck, tone: "bg-amber-500/12 text-amber-600 dark:text-amber-400" }
+                        : /货品|成本/.test(labelText)
+                          ? { Icon: Package2, tone: "bg-cyan-500/12 text-cyan-600 dark:text-cyan-400" }
+                          : /意外|额外|花费/.test(labelText)
+                            ? { Icon: NotebookPen, tone: "bg-orange-500/12 text-orange-600 dark:text-orange-400" }
+                            : { Icon: Minus, tone: "bg-black/[0.06] text-muted-foreground dark:bg-white/[0.08]" };
+                  const RowIcon = iconMeta.Icon;
+
+                  return (
+                    <div
+                      key={row.label}
+                      className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className={cn("flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-lg", iconMeta.tone)}>
+                          <RowIcon size={12} />
+                        </span>
+                        <span className="truncate text-foreground/80 dark:text-white/75">
+                          {row.label}
+                        </span>
+                      </div>
+                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12.5px] font-bold tabular-nums text-foreground">
+                        <span>{row.value}</span>
+                        {row.editable ? (
+                          <button
+                            type="button"
+                            aria-label={row.onEdit ? "修改明细" : "修改货品成本"}
+                            title={row.onEdit ? "修改明细" : "修改货品成本"}
+                            onClick={() => {
+                              closeProfitTooltip();
+                              if (row.onEdit) {
+                                row.onEdit();
+                              } else if (onOpenCostBackfill) {
+                                onOpenCostBackfill(order);
+                              }
+                            }}
+                            className="inline-flex h-5.5 w-5.5 cursor-pointer items-center justify-center rounded-md border border-sky-500/20 bg-sky-500/10 text-sky-600 transition-colors hover:bg-sky-500/20 dark:text-sky-400"
+                          >
+                            <Pencil size={10.5} className="shrink-0" />
+                          </button>
+                        ) : null}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {!readOnly && onEditExtraExpenses ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeProfitTooltip();
+                    onEditExtraExpenses();
+                  }}
+                  className="mt-2 inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-amber-500/30 bg-amber-500/[0.06] text-[11px] font-semibold text-amber-700 transition-colors hover:border-amber-500/50 hover:bg-amber-500/12 dark:border-amber-400/25 dark:bg-amber-400/[0.06] dark:text-amber-300"
+                >
+                  <Plus size={12} />
+                  <span>{extraExpenses.length > 0 ? "管理意外花费明细" : "添加意外花费"}</span>
+                </button>
+              ) : null}
+
               {canViewProductCosts && hasPureProfit && productCostBreakdown.length > 0 ? (
-                <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-white/8 dark:bg-white/4">
-                  <div className="text-[11px] font-semibold tracking-[0.08em] text-slate-500 dark:text-white/45">
-                    货品成本明细
+                <div className="mt-2.5 rounded-xl border border-black/[0.06] bg-black/[0.015] p-2.5 dark:border-white/[0.07] dark:bg-white/[0.025]">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-muted-foreground">
+                    <ShoppingBag size={11} className="opacity-70" />
+                    <span>货品成本明细</span>
                   </div>
-                  <div className="mt-2 space-y-2">
+                  <div className="mt-2 divide-y divide-black/[0.05] dark:divide-white/[0.05]">
                     {productCostBreakdown.map((item, index) => {
                       const costComposition = getProductCostComposition(item);
                       return (
-                        <div key={`${item.name}-${index}`} className="flex items-start justify-between gap-3 text-[12px]">
+                        <div key={`${item.name}-${index}`} className="flex items-start justify-between gap-2.5 py-1.5 first:pt-0 last:pb-0 text-[11.5px]">
                           <div className="min-w-0">
-                            <div className="truncate font-medium text-slate-900 dark:text-white">
+                            <div className="truncate font-medium text-foreground">
                               {item.name}
                             </div>
-                            <div className="mt-0.5 flex flex-wrap gap-x-1 text-[11px] text-slate-500 dark:text-white/45">
-                              <span>x{item.quantity} · {toCurrency(item.unitCost)}/件</span>
+                            <div className="mt-0.5 flex flex-wrap gap-x-1 font-mono text-[10.5px] tabular-nums text-muted-foreground">
+                              <span>×{item.quantity} · {toCurrency(item.unitCost)}/件</span>
                               {costComposition ? (
-                                <span>（{toCurrency(costComposition.baseUnitCost)}进价 + {toCurrency(costComposition.additionalFee)}{costComposition.feeLabel}）</span>
+                                <span>({toCurrency(costComposition.baseUnitCost)}+{toCurrency(costComposition.additionalFee)}{costComposition.feeLabel})</span>
                               ) : null}
                             </div>
                           </div>
-                          <div className="shrink-0 font-semibold text-slate-900 dark:text-white">
+                          <div className="shrink-0 font-mono text-[11.5px] font-bold tabular-nums text-foreground">
                             {toCurrency(item.totalCost)}
                           </div>
                         </div>
@@ -4467,27 +4501,26 @@ export const OrderProfitBadge = memo(function OrderProfitBadge({
                   </div>
                 </div>
               ) : null}
+
               <div className={cn(
-                "mt-3 rounded-xl border px-3 py-2.5",
+                "mt-2.5 flex items-center justify-between gap-4 rounded-xl border px-3 py-2.5",
                 hasPureProfit
                   ? (pureProfit >= 0
-                    ? "border-emerald-500/20 bg-emerald-500/8 dark:border-emerald-500/20 dark:bg-emerald-500/10"
-                    : "border-rose-500/20 bg-rose-500/8 dark:border-rose-500/20 dark:bg-rose-500/10")
-                  : "border-orange-500/20 bg-orange-500/8 dark:border-orange-500/20 dark:bg-orange-500/10"
+                    ? "border-emerald-500/25 bg-emerald-500/10"
+                    : "border-rose-500/25 bg-rose-500/10")
+                  : "border-amber-500/25 bg-amber-500/10"
               )}>
-                <div className="flex items-center justify-between gap-4 text-[13px]">
-                  <span className="whitespace-nowrap font-semibold text-slate-900 dark:text-white">
-                    {estimated ? "预计纯利润" : hasPureProfit ? "最终纯利润" : "当前状态"}
-                  </span>
-                  <span className={cn(
-                    "whitespace-nowrap text-[15px] font-bold",
-                    hasPureProfit
-                      ? (pureProfit >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300")
-                      : "text-orange-700 dark:text-orange-300"
-                  )}>
-                    {hasPureProfit ? toCurrency(pureProfit) : productCostStatusText}
-                  </span>
-                </div>
+                <span className="whitespace-nowrap text-[12.5px] font-bold text-foreground">
+                  {estimated ? "预计纯利润" : hasPureProfit ? "最终纯利润" : "当前状态"}
+                </span>
+                <span className={cn(
+                  "whitespace-nowrap font-mono text-[15px] font-black tabular-nums",
+                  hasPureProfit
+                    ? (pureProfit >= 0 ? "text-emerald-600 dark:text-emerald-300" : "text-rose-600 dark:text-rose-300")
+                    : "text-amber-600 dark:text-amber-300"
+                )}>
+                  {hasPureProfit ? toCurrency(pureProfit) : productCostStatusText}
+                </span>
               </div>
             </div>
           ) : null}
