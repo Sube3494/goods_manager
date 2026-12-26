@@ -844,6 +844,7 @@ async function loadAndConvertImageForExcel(imageUrl: string): Promise<{ buffer: 
         onClose={() => setIsProductSelectOpen(false)}
         onSelect={handleBatchProductSelect}
         selectedIds={selectedProductIds}
+        pinSelected={false}
         defaultViewMode="list"
       />
     </div>

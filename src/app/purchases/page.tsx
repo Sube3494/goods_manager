@@ -1961,21 +1961,12 @@ async function loadAndConvertImageForExcel(imageUrl: string): Promise<{ buffer: 
 
                 {/* 中间：横向紧凑商品胶囊与汇总 */}
                 <div className="mt-3 space-y-2 border-t border-black/[0.05] pt-3 dark:border-white/[0.06]">
-                  <div
-                    className={cn(
-                      "grid items-center justify-items-start gap-1.5",
-                      summary.hasMore
-                        ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
-                        : summary.items.length > 1
-                          ? "grid-cols-2"
-                          : "grid-cols-1"
-                    )}
-                  >
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {summary.items.length > 0 ? (
                       summary.items.map((item) => (
                         <div
                           key={item.key}
-                          className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-black/8 bg-black/[0.025] p-0.5 pr-2.5 dark:border-white/10 dark:bg-[#161c2a]"
+                          className="flex min-w-0 max-w-[min(100%,14rem)] items-center gap-1.5 rounded-full border border-black/8 bg-black/[0.025] p-0.5 pr-2.5 dark:border-white/10 dark:bg-[#161c2a]"
                           title={item.name}
                         >
                           <div className="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-black/[0.04] dark:bg-white/[0.08]">

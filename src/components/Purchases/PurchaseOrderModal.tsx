@@ -180,7 +180,7 @@ const PurchaseItemRow = memo(({
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                             {productData.productSku ? (
-                                <span className="rounded-full border border-black/8 bg-black/[0.03] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-muted-foreground dark:border-white/10 dark:bg-white/[0.05]">
+                                <span className="rounded-md border border-black/8 bg-black/[0.03] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground dark:border-white/10 dark:bg-white/[0.05]">
                                     #{productData.productSku}
                                 </span>
                             ) : null}
@@ -229,7 +229,7 @@ const PurchaseItemRow = memo(({
                 <div className="flex flex-col items-center justify-center sm:block">
                     <label className="mb-1 text-[10px] font-semibold text-muted-foreground sm:hidden">数量</label>
                     {readOnly ? (
-                        <div className="flex h-9 w-full items-center justify-center rounded-full border border-black/8 bg-black/[0.025] font-mono text-xs font-bold tabular-nums text-foreground dark:border-white/10 dark:bg-white/[0.04]">
+                        <div className="flex h-9 w-full items-center justify-center rounded-xl border border-black/8 bg-black/[0.025] font-mono text-xs font-bold tabular-nums text-foreground dark:border-white/10 dark:bg-white/[0.04]">
                             {item.quantity}
                         </div>
                     ) : (
@@ -239,7 +239,7 @@ const PurchaseItemRow = memo(({
                             value={quantityInput ?? ""}
                             onChange={(e) => onQuantityInputChange?.(itemKey, e.target.value)}
                             onBlur={() => onQuantityInputBlur?.(itemKey)}
-                            className="h-9 w-full rounded-full border border-black/10 bg-black/[0.02] px-2 py-1 text-center font-mono text-xs font-bold tabular-nums text-foreground outline-none transition-colors focus:border-sky-500/50 focus:bg-white no-spinner dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
+                            className="h-9 w-full rounded-xl border border-black/10 bg-black/[0.02] px-2.5 py-1 text-center font-mono text-xs font-bold tabular-nums text-foreground outline-none transition-colors focus:border-foreground/35 focus:bg-white no-spinner dark:border-white/10 dark:bg-white/[0.04] dark:focus:border-white/30 dark:focus:bg-[#0e131e]"
                         />
                     )}
                 </div>
@@ -247,13 +247,13 @@ const PurchaseItemRow = memo(({
                 <div className="flex flex-col items-center justify-center sm:block">
                     <label className="mb-1 text-[10px] font-semibold text-muted-foreground sm:hidden">单价</label>
                     {readOnly && !allowCostEdit ? (
-                        <div className="flex h-9 w-full items-center justify-center rounded-full border border-black/8 bg-black/[0.025] font-mono text-xs font-bold tabular-nums text-foreground dark:border-white/10 dark:bg-white/[0.04]">
+                        <div className="flex h-9 w-full items-center justify-center rounded-xl border border-black/8 bg-black/[0.025] font-mono text-xs font-bold tabular-nums text-foreground dark:border-white/10 dark:bg-white/[0.04]">
                             <span className="mr-0.5 text-[10.5px] font-normal text-muted-foreground">¥</span>
                             {item.costPrice.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                         </div>
                     ) : (
                         <div className="relative w-full">
-                            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[11px] font-semibold text-muted-foreground">¥</span>
+                            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[11px] font-medium text-muted-foreground">¥</span>
                             <input
                                 type="number"
                                 step="any"
@@ -262,7 +262,7 @@ const PurchaseItemRow = memo(({
                                 value={costPriceInput ?? ""}
                                 onChange={(e) => onCostPriceInputChange?.(itemKey, e.target.value.replace(/[。．，]/g, "."))}
                                 onBlur={() => onCostPriceInputBlur?.(itemKey)}
-                                className="h-9 w-full rounded-full border border-black/10 bg-black/[0.02] py-1 pl-6 pr-2 text-center font-mono text-xs font-bold tabular-nums text-foreground outline-none transition-colors focus:border-sky-500/50 focus:bg-white no-spinner dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
+                                className="h-9 w-full rounded-xl border border-black/10 bg-black/[0.02] py-1 pl-6 pr-2.5 text-right font-mono text-xs font-bold tabular-nums text-foreground outline-none transition-colors focus:border-foreground/35 focus:bg-white no-spinner dark:border-white/10 dark:bg-white/[0.04] dark:focus:border-white/30 dark:focus:bg-[#0e131e]"
                             />
                         </div>
                     )}
@@ -271,13 +271,13 @@ const PurchaseItemRow = memo(({
                 <div className="flex flex-col items-center justify-center sm:block">
                     <label className="mb-1 text-[10px] font-semibold text-muted-foreground sm:hidden">小计</label>
                     {readOnly || allowCostEdit ? (
-                        <div className="flex h-9 items-center justify-end overflow-hidden whitespace-nowrap rounded-full border border-black/8 bg-black/[0.025] px-3 font-mono text-xs font-bold tabular-nums text-foreground dark:border-white/10 dark:bg-white/[0.04]">
+                        <div className="flex h-9 items-center justify-end overflow-hidden whitespace-nowrap rounded-xl border border-black/8 bg-black/[0.025] px-3 font-mono text-xs font-bold tabular-nums text-foreground dark:border-white/10 dark:bg-white/[0.04]">
                             <span className="mr-0.5 text-[10.5px] font-normal text-muted-foreground">¥</span>
                             {(item.quantity * item.costPrice).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
                     ) : (
                         <div className="relative w-full">
-                            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[11px] font-semibold text-muted-foreground">¥</span>
+                            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[11px] font-medium text-muted-foreground">¥</span>
                             <input
                                 type="number"
                                 step="0.01"
@@ -285,7 +285,7 @@ const PurchaseItemRow = memo(({
                                 value={lineTotalInput ?? ""}
                                 onChange={(e) => onLineTotalInputChange?.(itemKey, e.target.value)}
                                 onBlur={() => onLineTotalInputBlur?.(itemKey)}
-                                className="h-9 w-full rounded-full border border-black/10 bg-black/[0.02] py-1 pl-6 pr-3 text-right font-mono text-xs font-bold tabular-nums text-foreground outline-none transition-colors focus:border-sky-500/50 focus:bg-white no-spinner dark:border-white/10 dark:bg-white/[0.04] dark:focus:bg-[#0e131e]"
+                                className="h-9 w-full rounded-xl border border-black/10 bg-black/[0.02] py-1 pl-6 pr-3 text-right font-mono text-xs font-bold tabular-nums text-foreground outline-none transition-colors focus:border-foreground/35 focus:bg-white no-spinner dark:border-white/10 dark:bg-white/[0.04] dark:focus:border-white/30 dark:focus:bg-[#0e131e]"
                             />
                         </div>
                     )}
@@ -338,7 +338,7 @@ const FeePill = memo(({
     colorClass: string;
     prefix?: string;
 }) => (
-    <div className={cn("flex h-9.5 min-w-0 items-center gap-1.5 rounded-full border border-black/10 bg-white px-2.5 transition-colors dark:border-white/10 dark:bg-[#161c2a] sm:gap-2 sm:px-3", colorClass)}>
+    <div className={cn("flex h-9.5 min-w-0 items-center gap-1.5 rounded-xl border border-black/10 bg-white px-2.5 transition-colors dark:border-white/10 dark:bg-[#161c2a] sm:gap-2 sm:px-3", colorClass)}>
         <Icon size={12} className="hidden shrink-0 text-muted-foreground sm:block" />
         <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-muted-foreground">{label}</span>
         {readOnly ? (
@@ -1118,7 +1118,7 @@ export function PurchaseOrderModal({
             if (!isSubmitting) onClose();
           }}
         />
-        <div className="relative z-10 flex h-full max-h-[min(100dvh,920px)] w-full max-w-5xl flex-col overflow-hidden rounded-[24px] border border-black/10 bg-white shadow-2xl animate-modal-content sm:max-h-[min(92dvh,920px)] sm:rounded-[28px] dark:border-white/12 dark:bg-[#111622]">
+        <div className="relative z-10 flex max-h-[min(96dvh,880px)] w-full max-w-5xl flex-col overflow-hidden rounded-[22px] border border-black/10 bg-white shadow-2xl animate-modal-content sm:max-h-[min(90dvh,880px)] sm:rounded-[26px] dark:border-white/12 dark:bg-[#111622]">
           {/* 保质期批次子弹窗 */}
           {shelfLifeModalOpen && activeShelfLifeItem ? (
             <div className="fixed inset-0 z-90000 flex items-center justify-center p-4">
@@ -1315,26 +1315,26 @@ export function PurchaseOrderModal({
                 </p>
               ) : null}
               {/* 基础信息区 */}
-              <div className="rounded-2xl border border-black/[0.07] bg-black/[0.015] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.02] sm:p-4">
+              <div className="pb-1">
                 {formData.type === "Purchase" ? (
-                  <div className="grid grid-cols-[minmax(7.25rem,1fr)_minmax(0,1fr)] gap-x-2.5 gap-y-3 sm:gap-x-3.5 lg:grid-cols-3">
+                  <div className="grid grid-cols-[minmax(7.25rem,1fr)_minmax(0,1fr)] gap-x-2.5 gap-y-3 sm:gap-x-4 lg:grid-cols-3">
                     <div className="min-w-0 space-y-1.5">
-                      <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                        <FileText size={12.5} className="text-sky-600 dark:text-sky-400" />
+                      <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                        <FileText size={12.5} className="opacity-70" />
                         <span>单据编号</span>
                       </label>
-                      <div className="flex h-10.5 items-center truncate rounded-2xl border border-black/8 bg-white px-3.5 font-mono text-xs font-semibold text-foreground/90 dark:border-white/10 dark:bg-[#151c2b] sm:text-sm">
+                      <div className="flex h-10 items-center truncate rounded-xl border border-black/[0.08] bg-black/[0.025] px-3.5 font-mono text-xs font-semibold text-foreground/85 dark:border-white/[0.08] dark:bg-white/[0.03] sm:text-sm">
                         {formData.id}
                       </div>
                     </div>
 
                     <div className="min-w-0 space-y-1.5">
-                      <label className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                        <Calendar size={12.5} className="text-sky-600 dark:text-sky-400" />
+                      <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                        <Calendar size={12.5} className="opacity-70" />
                         <span>下单时间</span>
                       </label>
                       {effectiveReadOnly ? (
-                        <div className="flex min-h-10.5 flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-2xl border border-black/8 bg-white px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-foreground dark:border-white/10 dark:bg-[#151c2b] sm:px-3.5 sm:text-sm">
+                        <div className="flex min-h-10 flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-xl border border-black/[0.08] bg-black/[0.025] px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-foreground dark:border-white/[0.08] dark:bg-white/[0.03] sm:px-3.5 sm:text-sm">
                           <span className="whitespace-nowrap">{purchaseDate || "未设置时间"}</span>
                           {purchaseTime ? <span className="whitespace-nowrap text-muted-foreground">{purchaseTime}</span> : null}
                         </div>
@@ -1352,19 +1352,26 @@ export function PurchaseOrderModal({
                           showClear={false}
                           isCompact
                           secondaryLabel={purchaseTime}
-                          className="h-10.5 w-full"
-                          triggerClassName="h-10.5 rounded-2xl border border-black/8 bg-white px-2.5 font-mono text-xs font-semibold text-foreground shadow-none dark:border-white/10 dark:bg-[#151c2b] sm:px-3.5 sm:text-sm"
+                          className="h-10 w-full"
+                          triggerClassName="h-10 rounded-xl border border-black/[0.1] bg-black/[0.02] px-2.5 font-mono text-xs font-semibold text-foreground shadow-none dark:border-white/[0.1] dark:bg-white/[0.04] sm:px-3.5 sm:text-sm"
                         />
                       )}
                     </div>
 
                     <div className="col-span-2 min-w-0 space-y-1.5 lg:col-span-1">
-                      <label className="flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-muted-foreground">
-                        <MapPin size={12.5} className="shrink-0 text-sky-600 dark:text-sky-400" />
-                        <span>收货店铺</span>
+                      <label className="flex items-center justify-between gap-2 whitespace-nowrap text-xs font-medium text-muted-foreground">
+                        <span className="flex items-center gap-1.5">
+                          <MapPin size={12.5} className="shrink-0 opacity-70" />
+                          <span>收货店铺</span>
+                        </span>
+                        {isPurchaseShopLocked && !effectiveReadOnly ? (
+                          <span className="truncate text-[10.5px] font-normal text-muted-foreground/75">
+                            更换请新建
+                          </span>
+                        ) : null}
                       </label>
                       {effectiveReadOnly || isPurchaseShopLocked ? (
-                        <div className="flex h-10.5 items-center rounded-2xl border border-black/8 bg-white px-3 text-xs font-semibold text-foreground dark:border-white/10 dark:bg-[#151c2b] sm:px-3.5 sm:text-sm">
+                        <div className="flex h-10 items-center rounded-xl border border-black/[0.08] bg-black/[0.025] px-3 text-xs font-semibold text-foreground dark:border-white/[0.08] dark:bg-white/[0.03] sm:px-3.5 sm:text-sm">
                           <span className="min-w-0 truncate">
                             {formData.shopName?.trim()
                               || addressList.find((item) => item.address && item.address === formData.shippingAddress)?.label?.trim()
@@ -1390,18 +1397,13 @@ export function PurchaseOrderModal({
                               label: item.label?.trim() || "未命名店铺",
                             }))}
                           placeholder="选择店铺"
-                          className="h-10.5"
-                          triggerClassName="h-10.5 rounded-2xl border border-black/8 bg-white px-3 text-xs font-semibold shadow-none dark:border-white/10 dark:bg-[#151c2b] sm:px-3.5 sm:text-sm"
+                          className="h-10"
+                          triggerClassName="h-10 rounded-xl border border-black/[0.1] bg-black/[0.02] px-3 text-xs font-semibold shadow-none dark:border-white/[0.1] dark:bg-white/[0.04] sm:px-3.5 sm:text-sm"
                           onAddNew={() => router.push("/profile#address-library")}
                           addNewLabel="管理地址"
                         />
                       )}
                     </div>
-                    {isPurchaseShopLocked && !effectiveReadOnly ? (
-                      <p className="col-span-full text-[11px] leading-snug text-muted-foreground lg:col-start-3">
-                        如需更换归属店铺，请新建采购单。
-                      </p>
-                    ) : null}
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -1528,7 +1530,7 @@ export function PurchaseOrderModal({
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="搜索本单商品名称或货号..."
-                      className="h-9.5 w-full rounded-full border border-black/10 bg-black/[0.02] pl-9.5 pr-8 text-xs font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-foreground/30 focus:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus:border-white/25 dark:focus:bg-[#0e131e]"
+                      className="h-9.5 w-full rounded-xl border border-black/10 bg-black/[0.02] pl-9.5 pr-8 text-xs font-medium text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-foreground/30 focus:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:focus:border-white/25 dark:focus:bg-[#0e131e]"
                     />
                     {searchQuery ? (
                       <button
@@ -1748,6 +1750,7 @@ export function PurchaseOrderModal({
         onSelect={handleBatchAdd}
         showPrice={true}
         selectedIds={selectedProductIds}
+        pinSelected={false}
         selectedBadgeLabel="已在采购单中"
         unselectedOnlyLabel="显示未添加"
         unselectedOnlyTitle="切换是否只显示当前采购单未添加的商品"

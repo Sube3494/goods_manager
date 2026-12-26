@@ -96,23 +96,28 @@ export function DeviceSessionManager() {
   const otherDeviceCount = devices.filter((device) => !device.isCurrent).length;
 
   return (
-    <div className="rounded-[20px] border border-border/60 bg-white/78 p-4 shadow-sm dark:bg-white/[0.05] sm:rounded-[24px] sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h4 className="text-sm font-black text-foreground">登录设备</h4>
-            <span className="rounded-full border border-border/60 bg-muted/35 px-2 py-0.5 text-[10px] font-black text-muted-foreground">
-              {devices.length} / {maxLoginDevices} 台
-            </span>
+    <section className="overflow-hidden rounded-[22px] sm:rounded-[28px] border border-black/[0.08] bg-white dark:border-white/[0.08] dark:bg-[#111622]">
+      <div className="flex flex-col gap-3 border-b border-black/[0.06] px-4 py-3.5 dark:border-white/[0.07] sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <Laptop size={15} />
           </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground/70">管理仍占用登录名额的设备；退出后，该设备下次请求时需要重新登录。</p>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm sm:text-base font-black text-foreground">登录设备</h3>
+              <span className="rounded-full border border-black/[0.08] bg-black/[0.03] px-2 py-0.5 text-[10px] font-bold text-muted-foreground dark:border-white/[0.1] dark:bg-white/[0.05]">
+                {devices.length} / {maxLoginDevices} 台
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] sm:text-xs text-muted-foreground">管理仍占用登录名额的设备，退出后需重新登录</p>
+          </div>
         </div>
         <div className="flex w-full shrink-0 gap-2 sm:w-auto">
           <button
             type="button"
             onClick={() => void loadDevices()}
             disabled={isLoading || Boolean(revokingId)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border/70 bg-white text-muted-foreground transition-all hover:border-primary/30 hover:text-primary disabled:opacity-40 dark:bg-white/5"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/[0.1] bg-white text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-40 dark:border-white/[0.12] dark:bg-white/[0.04] dark:hover:bg-white/10"
             title="刷新设备列表"
           >
             <RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
@@ -121,47 +126,53 @@ export function DeviceSessionManager() {
             type="button"
             onClick={() => setPendingRevoke({ kind: "others" })}
             disabled={otherDeviceCount === 0 || Boolean(revokingId)}
-            className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border border-black/8 bg-black/[0.025] px-3 text-xs font-black text-red-500 shadow-xs transition-all hover:border-red-500/25 hover:bg-red-500/8 disabled:cursor-not-allowed disabled:opacity-35 dark:border-white/10 dark:bg-white/[0.045] dark:text-red-400 dark:hover:border-red-400/30 dark:hover:bg-red-400/10 sm:flex-none"
+            className="inline-flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rose-500/20 bg-rose-500/10 px-3.5 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-35 dark:text-rose-400 sm:flex-none"
           >
-            {revokingId === "others" ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
+            {revokingId === "others" ? <Loader2 size={13} className="animate-spin" /> : <LogOut size={13} />}
             退出其他设备
           </button>
         </div>
       </div>
 
-      <div className="mt-4 grid gap-2.5">
+      <div className="divide-y divide-black/[0.06] dark:divide-white/[0.06]">
         {isLoading && devices.length === 0 ? (
           <div className="flex min-h-24 items-center justify-center gap-2 text-xs text-muted-foreground">
-            <Loader2 size={16} className="animate-spin" /> 正在加载设备
+            <Loader2 size={15} className="animate-spin" /> 正在加载设备…
           </div>
         ) : devices.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border/70 px-4 py-6 text-center text-xs text-muted-foreground">暂无可管理的登录设备</div>
+          <div className="px-6 py-8 text-center text-xs text-muted-foreground">暂无可管理的登录设备</div>
         ) : devices.map((device) => (
           <div key={device.id} className={cn(
-            "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border px-3.5 py-3",
-            device.isCurrent ? "border-emerald-500/20 bg-emerald-500/[0.06]" : "border-border/55 bg-white/55 dark:bg-white/[0.03]"
+            "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3.5 px-4 py-3.5 sm:px-6",
+            device.isCurrent && "bg-emerald-500/[0.03] dark:bg-emerald-500/[0.05]"
           )}>
             <div className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border",
-              device.isCurrent ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-border/60 bg-muted/35 text-muted-foreground"
+              "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border",
+              device.isCurrent
+                ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                : "border-black/[0.08] bg-black/[0.03] text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.04]"
             )}>
               <DeviceIcon type={device.deviceType} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="truncate text-xs font-black text-foreground">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="truncate text-sm font-black text-foreground">
                   {device.deviceLabel || "未知设备"}
                 </span>
-                {device.isCurrent ? <span className="rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[9px] font-black text-emerald-600 dark:text-emerald-400">当前设备</span> : null}
-                <span className={cn("inline-flex items-center gap-1 text-[9px] font-bold", device.isOnline ? "text-emerald-500" : "text-muted-foreground/60")}>
+                {device.isCurrent ? (
+                  <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                    当前设备
+                  </span>
+                ) : null}
+                <span className={cn("inline-flex items-center gap-1 text-[11px] font-medium", device.isOnline ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
                   <span className={cn("h-1.5 w-1.5 rounded-full", device.isOnline ? "bg-emerald-500" : "bg-muted-foreground/40")} />
-                  {device.isOnline ? "在线" : "近期未活动"}
+                  {device.isOnline ? "在线" : "离线"}
                 </span>
               </div>
-              <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] leading-tight text-muted-foreground/65 sm:gap-x-3">
-                <span className="inline-flex items-center gap-1"><Clock3 size={10} />最后活动 {formatDate(device.lastSeenAt)}</span>
-                {device.ipAddress ? <span>IP {formatIpAddress(device.ipAddress)}</span> : <span>IP 未提供</span>}
-                <span>登录于 {formatDate(device.createdAt)}</span>
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1"><Clock3 size={11} />最后活动 {formatDate(device.lastSeenAt)}</span>
+                <span>{device.ipAddress ? formatIpAddress(device.ipAddress) : "IP 未提供"}</span>
+                <span className="hidden sm:inline">登录于 {formatDate(device.createdAt)}</span>
               </div>
             </div>
             {!device.isCurrent ? (
@@ -169,12 +180,12 @@ export function DeviceSessionManager() {
                 type="button"
                 onClick={() => setPendingRevoke({ kind: "single", device })}
                 disabled={Boolean(revokingId)}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 self-center rounded-xl border border-black/8 bg-white/80 text-xs font-black text-red-500/85 shadow-xs transition-all hover:border-red-500/25 hover:bg-red-500/8 hover:text-red-600 disabled:opacity-40 dark:border-white/10 dark:bg-white/[0.045] dark:text-red-400/90 dark:hover:border-red-400/30 dark:hover:bg-red-400/10 dark:hover:text-red-300 sm:w-auto sm:px-3"
+                className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-black/[0.1] bg-white text-xs font-bold text-rose-600 transition-colors hover:border-rose-500/30 hover:bg-rose-500/10 disabled:opacity-40 dark:border-white/[0.12] dark:bg-white/[0.04] dark:text-rose-400 sm:w-auto sm:px-3.5"
                 title={`退出 ${device.deviceLabel || "该设备"}`}
                 aria-label={`退出 ${device.deviceLabel || "该设备"}`}
               >
-                {revokingId === device.id ? <Loader2 size={13} className="animate-spin" /> : <LogOut size={13} />}
-                <span className="hidden sm:inline">退出设备</span>
+                {revokingId === device.id ? <Loader2 size={12} className="animate-spin" /> : <LogOut size={12} />}
+                <span className="hidden sm:inline">退出</span>
               </button>
             ) : null}
           </div>
@@ -193,6 +204,6 @@ export function DeviceSessionManager() {
         variant="danger"
         confirmDisabled={Boolean(revokingId)}
       />
-    </div>
+    </section>
   );
 }

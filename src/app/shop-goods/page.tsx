@@ -3097,6 +3097,7 @@ export default function ShopGoodsPage() {
           onSubmit={handleSavePurchase}
           initialData={purchaseDraft}
           defaultType="Purchase"
+          allowDirectReceipt
         />
       ) : null}
 
