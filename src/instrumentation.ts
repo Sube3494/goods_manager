@@ -3,6 +3,7 @@ export async function register() {
     const { BackupService } = await import('@/lib/backup-service');
     const { startAutoCompleteScheduler } = await import('@/lib/autoPickAutoComplete');
     const { startQueuedSelfDeliveryScheduler } = await import('@/lib/queuedSelfDelivery');
+    const { startAutoPickCancelReconcileScheduler } = await import('@/lib/autoPickOrders');
     
     console.log('--- Initializing Backup Service Watcher ---');
     
@@ -22,5 +23,6 @@ export async function register() {
     console.log('--- Initializing Auto Pick Auto Complete Scheduler ---');
     await startAutoCompleteScheduler();
     startQueuedSelfDeliveryScheduler();
+    startAutoPickCancelReconcileScheduler();
   }
 }

@@ -223,6 +223,8 @@ const MAIYATIAN_CANCEL_DETAIL_PATH = "/cancel/detail/?f=json&id=";
 const MAIYATIAN_MEAL_COMPLETE_PATH = "/order/mealComplete/?f=json";
 const AUTO_PICK_CONFIRM_LISTEN_INTERVAL_MS = 1500;
 const AUTO_PICK_STATE_LISTEN_INTERVAL_MS = 5000;
+const AUTO_PICK_CANCEL_RECONCILE_INTERVAL_MS = 60 * 1000;
+const AUTO_PICK_CANCEL_RECHECK_DELAYS_MS = [1500, 4000, 12000];
 
 type MaiyatianRawOrder = {
   id?: string;
@@ -4772,6 +4774,141 @@ export async function startAutoPickCookieListener() {
   }, AUTO_PICK_CONFIRM_LISTEN_INTERVAL_MS);
 }
 
+type AutoPickCancelReconcileState = {
+  started: boolean;
+  running: boolean;
+  timer?: NodeJS.Timeout;
+};
+
+function getAutoPickCancelReconcileState() {
+  const scoped = globalThis as typeof globalThis & {
+    autoPickCancelReconcileState?: AutoPickCancelReconcileState;
+  };
+  if (!scoped.autoPickCancelReconcileState) {
+    scoped.autoPickCancelReconcileState = {
+      started: false,
+      running: false,
+    };
+  }
+  return scoped.autoPickCancelReconcileState;
+}
+
+async function runAutoPickCancelReconcileCycle() {
+  const state = getAutoPickCancelReconcileState();
+  if (state.running) {
+    return;
+  }
+
+  state.running = true;
+  try {
+    const users = await listAutoPickCookieUsers();
+    for (const user of users) {
+      try {
+        const cancelRows = await fetchMaiyatianRawOrderListByCookie(user.cookie, "cancel");
+        if (cancelRows.length === 0) {
+          continue;
+        }
+
+        const sourceIds = Array.from(new Set(
+          cancelRows.map((row) => String(row.id || "").trim()).filter(Boolean)
+        ));
+        const orderNos = Array.from(new Set(
+          cancelRows.map((row) => readMaiyatianOrderNo(row as Record<string, unknown>)).filter(Boolean)
+        ));
+        if (sourceIds.length === 0 && orderNos.length === 0) {
+          continue;
+        }
+
+        const localOrders = await prisma.autoPickOrder.findMany({
+          where: {
+            userId: user.id,
+            OR: [
+              ...(sourceIds.length > 0 ? [{ sourceId: { in: sourceIds } }] : []),
+              ...(orderNos.length > 0 ? [{ orderNo: { in: orderNos } }] : []),
+            ],
+          },
+          select: {
+            id: true,
+            sourceId: true,
+            platform: true,
+            orderNo: true,
+            orderTime: true,
+            status: true,
+          },
+        });
+
+        for (const localOrder of localOrders) {
+          if (isAutoPickOrderCancelledStatus(localOrder.status) || isAutoPickOrderDeletedStatus(localOrder.status)) {
+            continue;
+          }
+          await refreshAutoPickOrderFromPlugin(user.id, {
+            id: localOrder.sourceId,
+            platform: resolveAutoPickCommandPlatform(localOrder),
+            orderNo: localOrder.orderNo,
+            orderTime: localOrder.orderTime,
+          }).catch((error) => {
+            console.warn("Auto-pick cancel reconcile refresh failed:", {
+              userId: user.id,
+              orderNo: localOrder.orderNo,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          });
+        }
+      } catch (error) {
+        console.warn("Auto-pick cancel reconcile failed for user:", {
+          userId: user.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  } finally {
+    state.running = false;
+  }
+}
+
+export function startAutoPickCancelReconcileScheduler() {
+  const state = getAutoPickCancelReconcileState();
+  if (state.started) {
+    return;
+  }
+  state.started = true;
+  state.timer = setInterval(() => {
+    void runAutoPickCancelReconcileCycle();
+  }, AUTO_PICK_CANCEL_RECONCILE_INTERVAL_MS);
+}
+
+function scheduleDelayedCancellationRecheck(
+  userId: string,
+  lookup: { id?: string; platform?: string; orderNo?: string; orderTime?: Date | string | null },
+  attemptIndex = 0,
+) {
+  const delayMs = AUTO_PICK_CANCEL_RECHECK_DELAYS_MS[attemptIndex];
+  if (!delayMs) {
+    return;
+  }
+  const timer = setTimeout(() => {
+    void (async () => {
+      try {
+        const refreshed = await refreshAutoPickOrderFromPlugin(userId, lookup).catch(() => null);
+        if (refreshed && isAutoPickOrderTerminalStatus(refreshed.status)) {
+          return;
+        }
+        scheduleDelayedCancellationRecheck(userId, lookup, attemptIndex + 1);
+      } catch (error) {
+        console.warn("Delayed cancellation recheck failed:", {
+          userId,
+          orderNo: lookup.orderNo,
+          attemptIndex,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    })();
+  }, delayMs);
+  if (typeof timer.unref === "function") {
+    timer.unref();
+  }
+}
+
 function extractOrderInfoFromProgressMessage(msgText: string): {
   platform?: string;
   orderNo?: string;
@@ -5961,6 +6098,7 @@ export async function applyAutoPickProgress(userId: string, payload: unknown) {
   const isJdOrder = isJdPlatform(order.platform) || isJdPlatform(resolveAutoPickCommandPlatform(order));
   const isCountdown = typeof progress.pickRemainingSeconds === "number" && !progress.statusHint && !progress.pickCompleted;
   const shouldRefreshJd = isJdOrder && !isCountdown;
+  const isCancellationHint = ["cancel", "refund", "close", "closed", "rollback"].includes(String(progress.statusHint || "").trim().toLowerCase());
   if (!isPureManualOfflineOrder && (shouldRefreshJd || shouldRefreshAutoPickOrderOnProgressStatusHint(progress.statusHint))) {
     const lookup = {
       id: order.sourceId,
@@ -5971,13 +6109,18 @@ export async function applyAutoPickProgress(userId: string, payload: unknown) {
     const previousStatus = getBaseAutoPickStatusDisplay(order.status);
     let refreshedOrder = await refreshAutoPickOrderFromPlugin(userId, lookup).catch(() => null);
 
-    // 通知有时先于平台详情更新。仅对京东非倒计时通知补查一次。
-    if (shouldRefreshJd && (!refreshedOrder || (
+    // 通知有时先于平台详情更新。京东非倒计时通知和所有平台的取消类通知都补查一次；
+    // 若取消通知仍未查到终态，则在后台继续做有限次数延迟复核，避免阻塞接口或漏掉延迟取消。
+    if ((shouldRefreshJd || isCancellationHint) && (!refreshedOrder || (
       !isAutoPickOrderTerminalStatus(refreshedOrder.status)
       && getBaseAutoPickStatusDisplay(refreshedOrder.status) === previousStatus
     ))) {
       await new Promise<void>((resolve) => setTimeout(resolve, 1_000));
       refreshedOrder = await refreshAutoPickOrderFromPlugin(userId, lookup).catch(() => null) || refreshedOrder;
+    }
+
+    if (isCancellationHint && (!refreshedOrder || !isAutoPickOrderTerminalStatus(refreshedOrder.status))) {
+      scheduleDelayedCancellationRecheck(userId, lookup);
     }
 
     if (refreshedOrder) {
