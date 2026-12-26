@@ -932,193 +932,210 @@ export function PromotionCalendarModal({
           <div className="flex w-full flex-col overflow-hidden border-t border-border/60 bg-zinc-50/65 dark:bg-white/[0.035] md:h-full md:w-[328px] md:shrink-0 md:border-t-0">
           
             {/* 选中日期标题与关闭按钮 */}
-            <div className="flex shrink-0 items-start justify-between gap-3 px-3.5 pt-3.5 sm:px-5 sm:pt-5 md:border-b md:border-border/60 md:pb-3.5">
-              <div>
-                <span className="text-[11px] font-bold text-muted-foreground">推广费录入</span>
-                <h3 className="mt-0.5 flex items-center gap-2 font-mono text-base font-black tabular-nums text-foreground">
-                  <span>{selectedDateStr}</span>
-                  {selectedDateStr === formatDate(today) && (
-                    <span className="inline-flex items-center rounded-full bg-sky-500/12 px-2 py-0.5 font-sans text-[10px] font-bold text-sky-600 dark:text-sky-400">今天</span>
-                  )}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="hidden h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08] md:inline-flex"
-                title="关闭"
-                aria-label="关闭"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 sm:p-5">
-            {/* 店铺推广费手风琴列表 */}
-            {!readOnly && (
-              <div className="space-y-2">
-                <div className="flex gap-1 rounded-full border border-black/8 bg-black/[0.03] p-1 dark:border-white/10 dark:bg-white/[0.04]" role="group" aria-label="推广费录入方式">
-                  {([{ key: "daily", label: "当日费用" }, { key: "fixed", label: "每日固定" }] as const).map((mode) => (
-                    <button key={mode.key} type="button" disabled={isSaving} aria-pressed={entryMode === mode.key} onClick={() => setEntryMode(mode.key)} className={cn("flex-1 cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-50", entryMode === mode.key ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black" : "text-muted-foreground hover:text-foreground")}>{mode.label}</button>
-                  ))}
+            <div className="shrink-0 space-y-3 border-b border-black/[0.06] px-4 py-3.5 dark:border-white/[0.07] sm:px-5 sm:py-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="text-[11px] font-bold text-muted-foreground">推广费录入</span>
+                  <h3 className="mt-0.5 flex items-center gap-2 font-mono text-base font-black tabular-nums text-foreground">
+                    <span>{selectedDateStr}</span>
+                    {selectedDateStr === formatDate(today) && (
+                      <span className="inline-flex items-center rounded-full bg-sky-500/12 px-2 py-0.5 font-sans text-[10px] font-bold text-sky-600 dark:text-sky-400">今天</span>
+                    )}
+                  </h3>
                 </div>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
-                  {entryMode === "fixed" ? "在选定日期范围内每天生效，包含开始和结束当天。保存后覆盖范围内已填写的每日费用；之后单独修改某天，以新金额为准。未来费用只在日历预览，到当天才计入概览。" : "保存后覆盖当天的固定推广费；之后重新保存固定费用，将覆盖该金额。"}
-                </p>
-                {entryMode === "fixed" && (
-                  <div className={cn("space-y-1.5", isSaving && "pointer-events-none opacity-50")}>
-                    <span className="text-[11px] font-bold text-muted-foreground">生效日期范围</span>
-                    <DateRangePicker
-                      startDate={selectedDateStr}
-                      endDate={fixedEndDate}
-                      showClear={false}
-                      hasAllPreset={false}
-                      className="h-10 w-full"
-                      onChange={(range) => {
-                        if (isSaving || !range.startDate || !range.endDate) return;
-                        setFixedRange(range);
-                        setSelectedDateStr(range.startDate);
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">
-                  {readOnly ? "各店铺推广费明细" : "各店铺推广费录入"}
-                </span>
-                {readOnly ? (
-                  <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full">只读模式</span>
-                ) : null}
-                {isDetailLoading && (
-                  <Loader2 size={12} className="animate-spin text-primary" />
-                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="hidden h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08] md:inline-flex"
+                  title="关闭"
+                  aria-label="关闭"
+                >
+                  <X size={16} />
+                </button>
               </div>
 
-              <div className="space-y-2.5">
-                {availableShops.map((shop) => {
-                  const isExpanded = expandedShopName === shop.name;
-                  const shopTotal = getShopTotal(shop.name);
-                  const inputs = shopInputs[shop.name] || {
-                    amountMeituan: "",
-                    amountJingdong: "",
-                    amountTaobao: "",
-                    amountOther: "",
-                  };
-
-                  return (
-                    <div
-                      key={shop.id || shop.name}
-                      className={cn(
-                        "overflow-hidden rounded-2xl border transition-all duration-250 ease-in-out",
-                        isExpanded
-                          ? "border-primary/40 bg-white shadow-xs dark:border-primary/40 dark:bg-white/[0.06]"
-                          : "border-border/70 bg-white/75 hover:border-border hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
-                      )}
-                    >
-                      {/* 店铺卡片头部：点击切换展开/折叠 */}
+              {!readOnly && (
+                <div className="space-y-2">
+                  <div className="flex gap-1 rounded-full border border-black/8 bg-black/[0.03] p-1 dark:border-white/10 dark:bg-white/[0.04]" role="group" aria-label="推广费录入方式">
+                    {([{ key: "daily", label: "当日费用" }, { key: "fixed", label: "每日固定" }] as const).map((mode) => (
                       <button
+                        key={mode.key}
                         type="button"
-                        onClick={() => toggleShopExpand(shop.name)}
-                        aria-expanded={isExpanded}
-                        className="flex w-full cursor-pointer items-center justify-between px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                          <div
-                            className={cn(
-                              "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-250",
-                              isExpanded
-                                ? "bg-primary/10 text-primary ring-1 ring-primary/25"
-                                : "bg-muted text-muted-foreground"
-                            )}
-                          >
-                            <Store size={15} />
-                          </div>
-                          <span className="text-xs font-bold text-foreground truncate max-w-[140px] sm:max-w-[160px]">
-                            {shop.name}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={cn(
-                              "text-xs font-mono font-bold tabular-nums transition-colors duration-250",
-                              shopTotal > 0 ? "text-primary" : "text-muted-foreground/60"
-                            )}
-                          >
-                            ¥{shopTotal.toFixed(2)}
-                          </span>
-                          <ChevronDown
-                            size={16}
-                            className={cn(
-                              "text-muted-foreground transition-transform duration-250 ease-in-out",
-                              isExpanded && "rotate-180 text-primary"
-                            )}
-                          />
-                        </div>
-                      </button>
-
-                      {/* 展开的渠道单列输入框（平滑折叠动画） */}
-                      <div
+                        disabled={isSaving}
+                        aria-pressed={entryMode === mode.key}
+                        onClick={() => setEntryMode(mode.key)}
                         className={cn(
-                          "grid transition-[grid-template-rows,opacity] duration-250 ease-in-out",
-                          isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                          "flex-1 cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold transition-all disabled:opacity-50",
+                          entryMode === mode.key
+                            ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black"
+                            : "text-muted-foreground hover:text-foreground"
                         )}
                       >
-                        <div className="overflow-hidden">
-                          <div className="divide-y divide-border/50 border-t border-border/50 px-3 dark:divide-white/8 dark:border-white/8">
-                            {PROMOTION_PLATFORM_ROWS.map((row) => (
-                              <label
-                                key={row.key}
-                                className={cn(
-                                  "flex items-center gap-2.5 py-0.5 transition-colors",
-                                  readOnly
-                                    ? "cursor-default opacity-85"
-                                    : "cursor-text focus-within:text-primary"
-                                )}
-                              >
-                                {/* 平台 Logo */}
-                                <img
-                                  src={row.logo}
-                                  alt={row.label}
-                                  className="h-4 w-4 shrink-0 object-contain"
-                                  onError={(e) => {
-                                    e.currentTarget.style.display = "none";
-                                  }}
-                                />
-                                <span className="w-8 shrink-0 text-[11px] font-bold text-foreground">{row.label}</span>
-                                <span aria-hidden="true" className="ml-auto text-[11px] font-mono text-muted-foreground">¥</span>
-                                <input
-                                  type="text"
-                                  aria-label={`${shop.name} ${row.label}推广费`}
-                                  inputMode="decimal"
-                                  pattern="^\d*(\.\d{0,2})?$"
-                                  placeholder="0.00"
-                                  value={inputs[row.key]}
-                                  onChange={(e) => !readOnly && handleFieldChange(shop.name, row.key, e.target.value)}
-                                  disabled={!isExpanded || isSaving || isDetailLoading || !isDetailReady || readOnly}
-                                  readOnly={readOnly}
-                                  onKeyDown={(e) => {
-                                    if (!readOnly && e.key === "Enter") handleSave();
-                                  }}
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] leading-snug text-muted-foreground/85">
+                    {entryMode === "fixed"
+                      ? "按选定范围每日生效，覆盖已有每日费用；未来仅预览。"
+                      : "保存后覆盖当天固定费用；重设固定费用会再次覆盖。"}
+                  </p>
+                  {entryMode === "fixed" && (
+                    <div className={cn("space-y-1", isSaving && "pointer-events-none opacity-50")}>
+                      <span className="text-[11px] font-bold text-muted-foreground">生效日期范围</span>
+                      <DateRangePicker
+                        startDate={selectedDateStr}
+                        endDate={fixedEndDate}
+                        showClear={false}
+                        hasAllPreset={false}
+                        className="h-9.5 w-full"
+                        onChange={(range) => {
+                          if (isSaving || !range.startDate || !range.endDate) return;
+                          setFixedRange(range);
+                          setSelectedDateStr(range.startDate);
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-4">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-[10.5px] font-bold text-muted-foreground">
+                    {readOnly ? "各店铺推广费明细" : "各店铺推广费录入"}
+                  </span>
+                  {readOnly ? (
+                    <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">只读模式</span>
+                  ) : null}
+                  {isDetailLoading && (
+                    <Loader2 size={12} className="animate-spin text-primary" />
+                  )}
+                </div>
+
+                <div className="divide-y divide-black/[0.06] overflow-hidden rounded-2xl border border-black/[0.08] bg-white dark:divide-white/[0.06] dark:border-white/[0.08] dark:bg-[#111622]">
+                  {availableShops.map((shop) => {
+                    const isExpanded = expandedShopName === shop.name;
+                    const shopTotal = getShopTotal(shop.name);
+                    const inputs = shopInputs[shop.name] || {
+                      amountMeituan: "",
+                      amountJingdong: "",
+                      amountTaobao: "",
+                      amountOther: "",
+                    };
+
+                    return (
+                      <div
+                        key={shop.id || shop.name}
+                        className={cn(
+                          "transition-colors",
+                          isExpanded && "bg-black/[0.015] dark:bg-white/[0.025]"
+                        )}
+                      >
+                        {/* 店铺行头部：点击切换展开/折叠 */}
+                        <button
+                          type="button"
+                          onClick={() => toggleShopExpand(shop.name)}
+                          aria-expanded={isExpanded}
+                          className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.03] focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5 pr-2">
+                            <div
+                              className={cn(
+                                "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-200",
+                                isExpanded
+                                  ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                  : shopTotal > 0
+                                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                                    : "bg-black/[0.04] text-muted-foreground dark:bg-white/[0.06]"
+                              )}
+                            >
+                              <Store size={14} />
+                            </div>
+                            <span className="truncate text-xs font-bold text-foreground">
+                              {shop.name}
+                            </span>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span
+                              className={cn(
+                                "font-mono text-xs font-bold tabular-nums transition-colors duration-200",
+                                shopTotal > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground/55"
+                              )}
+                            >
+                              ¥{shopTotal.toFixed(2)}
+                            </span>
+                            <ChevronDown
+                              size={15}
+                              className={cn(
+                                "text-muted-foreground/70 transition-transform duration-200",
+                                isExpanded && "rotate-180 text-foreground"
+                              )}
+                            />
+                          </div>
+                        </button>
+
+                        {/* 展开的渠道单列输入框（平滑折叠动画） */}
+                        <div
+                          className={cn(
+                            "grid transition-[grid-template-rows,opacity] duration-200 ease-in-out",
+                            isExpanded ? "grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0"
+                          )}
+                        >
+                          <div className="overflow-hidden">
+                            <div className="divide-y divide-black/[0.05] border-t border-black/[0.05] bg-black/[0.015] px-3.5 dark:divide-white/[0.06] dark:border-white/[0.06] dark:bg-white/[0.02]">
+                              {PROMOTION_PLATFORM_ROWS.map((row) => (
+                                <label
+                                  key={row.key}
                                   className={cn(
-                                    "h-8 w-24 min-w-0 bg-transparent px-1.5 text-right font-mono text-xs font-bold text-foreground tabular-nums outline-none placeholder:text-muted-foreground/45",
-                                    readOnly && "cursor-default"
+                                    "flex items-center gap-2.5 py-1 transition-colors",
+                                    readOnly
+                                      ? "cursor-default opacity-85"
+                                      : "cursor-text focus-within:text-primary"
                                   )}
-                                />
-                              </label>
-                            ))}
+                                >
+                                  <img
+                                    src={row.logo}
+                                    alt={row.label}
+                                    className="h-4 w-4 shrink-0 object-contain"
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = "none";
+                                    }}
+                                  />
+                                  <span className="w-8 shrink-0 text-[11px] font-bold text-foreground">{row.label}</span>
+                                  <span aria-hidden="true" className="ml-auto font-mono text-[11px] text-muted-foreground">¥</span>
+                                  <input
+                                    type="text"
+                                    aria-label={`${shop.name} ${row.label}推广费`}
+                                    inputMode="decimal"
+                                    pattern="^\d*(\.\d{0,2})?$"
+                                    placeholder="0.00"
+                                    value={inputs[row.key]}
+                                    onChange={(e) => !readOnly && handleFieldChange(shop.name, row.key, e.target.value)}
+                                    disabled={!isExpanded || isSaving || isDetailLoading || !isDetailReady || readOnly}
+                                    readOnly={readOnly}
+                                    onKeyDown={(e) => {
+                                      if (!readOnly && e.key === "Enter") handleSave();
+                                    }}
+                                    className={cn(
+                                      "h-8 w-24 min-w-0 bg-transparent px-1.5 text-right font-mono text-xs font-bold tabular-nums text-foreground outline-none placeholder:text-muted-foreground/45",
+                                      readOnly && "cursor-default"
+                                    )}
+                                  />
+                                </label>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
-          </div>
 
           {/* 表单底部合计与保存按钮 */}
             <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/[0.06] bg-black/[0.015] p-4 dark:border-white/[0.07] dark:bg-white/[0.02] md:px-6 md:py-4">

@@ -1699,6 +1699,7 @@ export async function GET(request: NextRequest) {
                 platformCommission: 0,
                 platformProfit: {} as Record<string, number>,
                 platformCount: {} as Record<string, number>,
+                platformBrushCount: {} as Record<string, number>,
               };
             }
             return acc.shopProfit[shopProfitKey];
@@ -1893,6 +1894,8 @@ export async function GET(request: NextRequest) {
             shopProfit.platformProfit[platform] = (shopProfit.platformProfit[platform] || 0) + profitValue;
             if (!isBrush) {
               shopProfit.platformCount[platform] = (shopProfit.platformCount[platform] || 0) + 1;
+            } else {
+              shopProfit.platformBrushCount[platform] = (shopProfit.platformBrushCount[platform] || 0) + 1;
             }
           }
           acc.itemCount += order.items.reduce((sum: number, item) => sum + item.quantity, 0);
@@ -1927,6 +1930,7 @@ export async function GET(request: NextRequest) {
             platformCommission: number;
             platformProfit: Record<string, number>;
             platformCount: Record<string, number>;
+            platformBrushCount: Record<string, number>;
           }>,
         });
 
