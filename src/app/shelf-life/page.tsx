@@ -13,6 +13,8 @@ import {
   Package,
   Store,
   Loader2,
+  Minus,
+  Plus,
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
@@ -878,10 +880,10 @@ export default function ShelfLifeDashboard() {
                 {/* 表单内容 */}
                 <form onSubmit={(e) => void handleAdjustBatch(e)} className="flex flex-col flex-1 min-h-0 overflow-hidden">
                   <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 space-y-4 custom-scrollbar">
-                    {/* 批次档案信息卡 */}
-                    <div className="rounded-2xl border border-black/[0.07] bg-black/[0.015] p-4 text-xs space-y-3 dark:border-white/[0.07] dark:bg-white/[0.025]">
-                      <div className="flex items-center gap-3 border-b border-black/[0.06] pb-3 dark:border-white/[0.06]">
-                        <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-black/[0.08] bg-black/[0.03] dark:border-white/[0.08] dark:bg-white/[0.05]">
+                    {/* 批次档案信息卡（紧凑双层结构） */}
+                    <div className="overflow-hidden rounded-2xl border border-black/[0.08] bg-black/[0.015] dark:border-white/[0.08] dark:bg-white/[0.025]">
+                      <div className="flex items-start gap-3 p-3.5">
+                        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-black/[0.08] bg-black/[0.03] dark:border-white/[0.08] dark:bg-white/[0.05]">
                           {activeAdjustBatch.productImage ? (
                             <Image
                               src={activeAdjustBatch.productImage}
@@ -897,102 +899,170 @@ export default function ShelfLifeDashboard() {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[10px] font-bold text-muted-foreground">当前修改商品</p>
-                          <p className="mt-0.5 text-xs font-bold text-foreground leading-snug line-clamp-2" title={activeAdjustBatch.productName}>
-                            {activeAdjustBatch.productName}
-                          </p>
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-xs font-bold text-foreground leading-snug line-clamp-2" title={activeAdjustBatch.productName}>
+                              {activeAdjustBatch.productName}
+                            </p>
+                            <span
+                              className={cn(
+                                "shrink-0 inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums whitespace-nowrap",
+                                activeAdjustBatch.status === "expired" && "border-rose-500/25 bg-rose-500/10 text-rose-600 dark:text-rose-400",
+                                activeAdjustBatch.status === "critical" && "border-orange-500/25 bg-orange-500/10 text-orange-600 dark:text-orange-400",
+                                activeAdjustBatch.status === "warning" && "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+                                activeAdjustBatch.status === "safe" && "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                              )}
+                            >
+                              {activeAdjustBatch.status === "expired"
+                                ? `过期 ${Math.abs(activeAdjustBatch.remainingDays)} 天`
+                                : `剩 ${activeAdjustBatch.remainingDays} 天`}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] text-muted-foreground">
+                            <span className="inline-flex items-center gap-1 rounded-md border border-black/[0.06] bg-white px-1.5 py-0.5 font-semibold text-foreground/80 dark:border-white/[0.08] dark:bg-white/[0.05]">
+                              <Store size={10} className="opacity-70" />
+                              {activeAdjustBatch.shopName}
+                            </span>
+                            <span className="font-mono select-all truncate max-w-[200px]" title={activeAdjustBatch.purchaseOrderId || activeAdjustBatch.batchNo || ""}>
+                              {activeAdjustBatch.purchaseOrderId || activeAdjustBatch.batchNo || "—"}
+                            </span>
+                          </div>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[11px]">
-                        <div className="col-span-2">
-                          <span className="block text-muted-foreground mb-0.5">批次号 / 单号</span>
-                          <span className="font-mono font-bold text-foreground break-all select-all">
-                            {activeAdjustBatch.purchaseOrderId || activeAdjustBatch.batchNo || "—"}
+                      <div className="grid grid-cols-3 divide-x divide-black/[0.06] border-t border-black/[0.06] bg-black/[0.02] text-[11px] dark:divide-white/[0.06] dark:border-white/[0.06] dark:bg-white/[0.02]">
+                        <div className="px-3 py-2 text-center">
+                          <span className="block text-[10px] text-muted-foreground">原始到货</span>
+                          <span className="mt-0.5 block font-mono text-xs font-bold tabular-nums text-foreground">
+                            {formatInt(activeAdjustBatch.quantity)}
+                            <span className="ml-0.5 text-[10px] font-medium text-muted-foreground">件</span>
                           </span>
                         </div>
-                        <div>
-                          <span className="block text-muted-foreground mb-0.5">所属店铺</span>
-                          <span className="font-bold text-foreground">{activeAdjustBatch.shopName}</span>
-                        </div>
-                        <div>
-                          <span className="block text-muted-foreground mb-0.5">原始到货</span>
-                          <span className="font-mono font-bold tabular-nums text-foreground">
-                            {formatInt(activeAdjustBatch.quantity)} 件
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-muted-foreground mb-0.5">生产日期</span>
-                          <span className="font-mono tabular-nums text-foreground">
+                        <div className="px-3 py-2 text-center">
+                          <span className="block text-[10px] text-muted-foreground">生产日期</span>
+                          <span className="mt-0.5 block font-mono text-[11px] font-semibold tabular-nums text-foreground">
                             {activeAdjustBatch.productionDate || "未填"}
                           </span>
                         </div>
-                        <div>
-                          <span className="block text-muted-foreground mb-0.5">保质到期日</span>
-                          <span className="font-mono tabular-nums text-foreground">
+                        <div className="px-3 py-2 text-center">
+                          <span className="block text-[10px] text-muted-foreground">保质到期</span>
+                          <span className="mt-0.5 block font-mono text-[11px] font-semibold tabular-nums text-foreground">
                             {activeAdjustBatch.expirationDate}
                           </span>
                         </div>
                       </div>
+                    </div>
 
-                      <div className="flex items-center justify-between border-t border-black/[0.06] pt-2.5 text-[11px] dark:border-white/[0.06]">
-                        <span className="text-muted-foreground">当前效期判定</span>
-                        <span
-                          className={cn(
-                            "inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums",
-                            activeAdjustBatch.status === "expired" && "border-rose-500/25 bg-rose-500/10 text-rose-600 dark:text-rose-400",
-                            activeAdjustBatch.status === "critical" && "border-orange-500/25 bg-orange-500/10 text-orange-600 dark:text-orange-400",
-                            activeAdjustBatch.status === "warning" && "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-                            activeAdjustBatch.status === "safe" && "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    {/* 在库剩余库存（步进器 + 差值实时提示） */}
+                    {(() => {
+                      const prevStock = Number(activeAdjustBatch.remainingStock || 0);
+                      const nextStock = adjustStock === "" ? null : Number(adjustStock);
+                      const diff = nextStock === null || Number.isNaN(nextStock) ? null : nextStock - prevStock;
+                      return (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <label className="text-xs font-bold text-foreground">在库剩余库存</label>
+                              {diff !== null && diff !== 0 ? (
+                                <span
+                                  className={cn(
+                                    "rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums",
+                                    nextStock === 0
+                                      ? "bg-rose-500/12 text-rose-600 dark:text-rose-400"
+                                      : diff < 0
+                                      ? "bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                                      : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                                  )}
+                                >
+                                  {nextStock === 0 ? "报废核销" : diff > 0 ? `+${diff} 件` : `${diff} 件`}
+                                </span>
+                              ) : (
+                                <span className="text-[10.5px] font-mono tabular-nums text-muted-foreground">
+                                  当前 {formatInt(prevStock)} 件
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setAdjustStock(0)}
+                              className="cursor-pointer rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-bold text-rose-600 transition-colors hover:bg-rose-500 hover:text-white dark:text-rose-400"
+                            >
+                              设为 0 核销
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const cur = adjustStock === "" ? prevStock : Number(adjustStock);
+                                setAdjustStock(Math.max(0, cur - 1));
+                              }}
+                              aria-label="减少1件"
+                              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-black/10 bg-white text-foreground transition-colors hover:bg-black/5 active:scale-95 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10"
+                            >
+                              <Minus size={15} />
+                            </button>
+                            <input
+                              type="number"
+                              min="0"
+                              placeholder="输入实盘数量"
+                              value={adjustStock}
+                              onChange={(e) => setAdjustStock(e.target.value !== "" ? Math.max(0, Number(e.target.value)) : "")}
+                              className="h-10 flex-1 rounded-xl border border-black/10 bg-white px-4 text-center font-mono text-base font-black tabular-nums text-foreground outline-none transition-colors focus:border-sky-500/60 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none dark:border-white/12 dark:bg-white/[0.04]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const cur = adjustStock === "" ? prevStock : Number(adjustStock);
+                                setAdjustStock(cur + 1);
+                              }}
+                              aria-label="增加1件"
+                              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-black/10 bg-white text-foreground transition-colors hover:bg-black/5 active:scale-95 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10"
+                            >
+                              <Plus size={15} />
+                            </button>
+                          </div>
+
+                          {adjustStock === 0 && (
+                            <div className="flex items-start gap-2 rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                              <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                              <span>数量设为 0 后，该批次将执行核销下架，不再计入在库货值。</span>
+                            </div>
                           )}
-                        >
-                          {activeAdjustBatch.status === "expired"
-                            ? `已过期 ${Math.abs(activeAdjustBatch.remainingDays)} 天`
-                            : `剩余 ${activeAdjustBatch.remainingDays} 天`}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* 剩余库存输入 */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-bold text-muted-foreground">
-                          在库剩余库存数量
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => setAdjustStock(0)}
-                          className="cursor-pointer rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-bold text-rose-600 transition-colors hover:bg-rose-500 hover:text-white dark:text-rose-400"
-                        >
-                          设为 0 (核销报废)
-                        </button>
-                      </div>
-                      <input
-                        type="number"
-                        min="0"
-                        placeholder="修改当前在库实数..."
-                        value={adjustStock}
-                        onChange={(e) => setAdjustStock(e.target.value !== "" ? Number(e.target.value) : "")}
-                        className="h-10 w-full rounded-full border border-black/10 bg-white px-4 font-mono text-sm font-bold tabular-nums text-foreground outline-none transition-colors focus:border-sky-500/50 dark:border-white/12 dark:bg-white/[0.04]"
-                      />
-                      {adjustStock === 0 && (
-                        <div className="flex items-start gap-2 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-3 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                          <AlertCircle size={14} className="mt-0.5 shrink-0" />
-                          <span>数量设为 0 后，该批次将执行核销下架，不再占用在库货值。</span>
                         </div>
-                      )}
-                    </div>
+                      );
+                    })()}
 
-                    {/* 备注输入 */}
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-bold text-muted-foreground">更新备注</label>
+                    {/* 备注输入 + 快捷原因胶囊 */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-bold text-foreground">更新备注</label>
+                        <span className="text-[10.5px] text-muted-foreground">选填</span>
+                      </div>
                       <input
                         type="text"
-                        placeholder="例如：变质损耗 / 盘点数据更正..."
+                        placeholder="填写调整原因，例如：盘点更正 / 临期损耗..."
                         value={adjustRemark}
                         onChange={(e) => setAdjustRemark(e.target.value)}
-                        className="h-10 w-full rounded-full border border-black/10 bg-white px-4 text-xs sm:text-sm font-medium text-foreground outline-none transition-colors focus:border-sky-500/50 dark:border-white/12 dark:bg-white/[0.04]"
+                        className="h-10 w-full rounded-xl border border-black/10 bg-white px-3.5 text-xs font-medium text-foreground placeholder:text-muted-foreground/60 outline-none transition-colors focus:border-sky-500/60 dark:border-white/12 dark:bg-white/[0.04]"
                       />
+                      <div className="flex flex-wrap gap-1.5">
+                        {["盘点更正", "临期报废", "破损损耗", "线下售出"].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setAdjustRemark(preset)}
+                            className={cn(
+                              "cursor-pointer rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition-colors",
+                              adjustRemark === preset
+                                ? "border-foreground bg-foreground text-background dark:border-white dark:bg-white dark:text-black"
+                                : "border-black/[0.08] bg-black/[0.025] text-muted-foreground hover:border-black/15 hover:text-foreground dark:border-white/[0.08] dark:bg-white/[0.04] dark:hover:text-foreground"
+                            )}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
