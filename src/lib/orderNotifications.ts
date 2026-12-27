@@ -422,15 +422,48 @@ export async function playOrderNotificationSound(
 
 let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
 
+async function waitForActiveSw(reg: ServiceWorkerRegistration, timeoutMs = 2500): Promise<ServiceWorkerRegistration | null> {
+  if (reg.active) return reg;
+  const worker = reg.installing || reg.waiting;
+  if (!worker) return null;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: ServiceWorkerRegistration | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      worker.removeEventListener("statechange", onStateChange);
+      resolve(value);
+    };
+    const onStateChange = () => {
+      if (worker.state === "activated" || reg.active) {
+        finish(reg);
+      } else if (worker.state === "redundant") {
+        finish(null);
+      }
+    };
+    const timer = window.setTimeout(() => finish(reg.active ? reg : null), timeoutMs);
+    worker.addEventListener("statechange", onStateChange);
+  });
+}
+
 async function getNotificationSwRegistration(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return null;
   if (!swRegistrationPromise) {
     swRegistrationPromise = navigator.serviceWorker
       .register("/sw-notifications.js", { scope: "/" })
-      .then((reg) => reg)
-      .catch(() => null);
+      .then((reg) => waitForActiveSw(reg))
+      .catch((error) => {
+        console.warn("[OrderNotification] Service Worker 注册失败，将降级使用普通桌面通知:", error);
+        swRegistrationPromise = null;
+        return null;
+      });
   }
-  return swRegistrationPromise;
+  const reg = await swRegistrationPromise;
+  if (reg && !reg.active) {
+    return waitForActiveSw(reg);
+  }
+  return reg;
 }
 
 export async function showDesktopNotification(
@@ -449,10 +482,15 @@ export async function showDesktopNotification(
 ) {
   if (typeof window === "undefined" || !("Notification" in window)) return false;
   if (Notification.permission !== "granted") return false;
+
+  const icon = platform
+    ? await resolvePlatformNotificationIcon(platform).catch(() => "/picknote.png")
+    : "/picknote.png";
+
+  // 1) 优先通过已激活的 Service Worker 弹出（支持「拣货后自配」快捷按钮与商品大图）
   try {
-    const icon = platform ? await resolvePlatformNotificationIcon(platform) : "/picknote.png";
     const reg = await getNotificationSwRegistration();
-    if (reg && typeof reg.showNotification === "function") {
+    if (reg && reg.active && typeof reg.showNotification === "function") {
       const actions = options?.canQuickSelfDelivery
         ? [
             { action: "self_delivery", title: "拣货后自配" },
@@ -460,28 +498,55 @@ export async function showDesktopNotification(
           ]
         : [{ action: "open", title: "查看订单" }];
 
-      await reg.showNotification(title, {
+      const baseOptions: NotificationOptions & { actions?: Array<{ action: string; title: string }> } = {
         body,
         icon,
-        ...(options?.image ? { image: options.image } : {}),
         tag,
+        requireInteraction: false,
         data: {
           url: onClickUrl,
           orderId: options?.orderId || "",
           orderNo: options?.orderNo || "",
           isTest: Boolean(options?.isTest),
         },
-        ...(actions ? { actions } : {}),
-      } as NotificationOptions);
+        actions,
+      };
+
+      await reg.showNotification(title, baseOptions as NotificationOptions);
+      if (tag && typeof reg.getNotifications === "function") {
+        window.setTimeout(() => {
+          void reg
+            .getNotifications({ tag })
+            .then((list) => {
+              list.forEach((n) => n.close());
+            })
+            .catch(() => {});
+        }, 5000);
+      }
       return true;
     }
+  } catch (swError) {
+    console.warn("[OrderNotification] Service Worker 弹窗失败，降级使用普通桌面通知:", swError);
+  }
 
+  // 2) 降级使用普通 Notification API，确保线上不丢弹窗
+  try {
     const n = new Notification(title, {
       body,
       icon,
       tag,
+      requireInteraction: false,
     });
+    const timer = window.setTimeout(() => {
+      try {
+        n.close();
+      } catch {
+        // ignore
+      }
+    }, 5000);
+    n.onclose = () => window.clearTimeout(timer);
     n.onclick = () => {
+      window.clearTimeout(timer);
       try {
         window.focus();
         if (onClickUrl && window.location.pathname !== onClickUrl) {
@@ -492,7 +557,8 @@ export async function showDesktopNotification(
       }
     };
     return true;
-  } catch {
+  } catch (fallbackError) {
+    console.warn("[OrderNotification] 普通桌面通知也失败:", fallbackError);
     return false;
   }
 }

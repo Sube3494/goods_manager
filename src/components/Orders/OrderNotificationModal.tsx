@@ -339,7 +339,7 @@ export function OrderNotificationModal({ isOpen, onClose, availableShops = [] }:
                   </span>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-foreground">系统桌面弹窗</div>
-                    <div className="mt-0.5 text-[11px] text-muted-foreground">显示平台图标、商品图文与「拣货后自配」快捷按钮</div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">显示平台图标、商品信息、地址与「拣货后自配」按钮</div>
                   </div>
                 </div>
                 <Switch checked={settings.desktopEnabled} onChange={(v) => updateSettings((p) => ({ ...p, desktopEnabled: v }))} />
