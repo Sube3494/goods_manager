@@ -403,6 +403,7 @@ export function UserOrdersModal({
       platformCommission: number;
       platformProfit?: Record<string, number>;
       platformCount?: Record<string, number>;
+      platformBrushCount?: Record<string, number>;
     }>;
   }>({
     receivedAmount: 0,
@@ -1205,7 +1206,7 @@ export function UserOrdersModal({
                       </div>
                     </div>
 
-                    {/* 2. 平台纯利润分布卡片 */}
+                    {/* 2. 平台纯利润分布卡片（对齐 orders/page.tsx 新UI） */}
                     <div
                       role="button"
                       tabIndex={0}
@@ -1217,54 +1218,43 @@ export function UserOrdersModal({
                           setIsProfitDetailsOpen(true);
                         }
                       }}
-                      title="查看利润明细"
-                      className="group min-w-0 h-full rounded-[20px] border border-black/8 bg-white/76 px-4 py-3.5 text-left shadow-xs transition hover:border-emerald-400/40 hover:bg-emerald-50/60 dark:border-white/10 dark:bg-white/5 dark:hover:border-emerald-300/35 dark:hover:bg-emerald-400/8 flex flex-col gap-2.5 cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+                      title="查看店铺利润明细"
+                      className="group flex h-full min-w-0 cursor-pointer flex-col justify-start gap-2 rounded-[24px] sm:rounded-[28px] border border-black/8 bg-white/80 px-4 py-3.5 text-left shadow-xs transition-colors hover:border-black/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 dark:border-white/10 dark:bg-white/[0.035] dark:hover:border-white/20 sm:gap-3 sm:px-5 sm:py-4.5"
                     >
-                      <div className="flex flex-col w-full">
-                        <div className="flex items-center justify-between sm:block">
-                          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
-                            <span className="flex items-center gap-1.5">
-                              <span>纯利润</span>
-                              <Store className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 group-hover:underline font-bold">
-                              <span>查看明细</span>
-                              <ArrowUpRight size={11} />
-                            </span>
-                          </div>
-                          <div className={cn(
-                            "sm:hidden text-[22px] font-bold leading-none tracking-tight",
-                            activeSummary.pureProfit < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
-                          )}>
-                            {toCurrency(activeSummary.pureProfit || 0)}
-                          </div>
+                      <div className="flex w-full flex-col">
+                        <div className="flex h-5 items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold leading-none text-muted-foreground">纯利润</span>
+                          <span className="inline-flex h-5 items-center gap-1 rounded-full bg-emerald-500/10 px-2 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                            <Store size={10.5} />
+                            <span>分店</span>
+                          </span>
                         </div>
                         <div className={cn(
-                          "hidden sm:block mt-2 text-[26px] font-bold leading-none tracking-tight",
+                          "mt-2 font-mono text-[26px] font-black leading-none tracking-[-0.03em] tabular-nums sm:text-[30px]",
                           activeSummary.pureProfit < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
                         )}>
                           {toCurrency(activeSummary.pureProfit || 0)}
                         </div>
-                        <div className="mt-1.5 text-xs text-muted-foreground">
-                          {activeTab === "all-orders" ? "当前筛选各平台纯利润汇总" : "今日各平台纯利润汇总"}
+                        <div className="mt-1.5 text-[11.5px] text-muted-foreground">
+                          {activeTab === "all-orders" ? "点击查看当前筛选各店利润" : "点击查看今日各店利润明细"}
                         </div>
                       </div>
                       {activeSummary.platformProfit && Object.entries(activeSummary.platformProfit).some(([, info]) => info.amount !== 0) ? (
-                        <div className="grid grid-cols-2 gap-2 border-t border-black/4 pt-3 dark:border-white/5">
+                        <div className="flex w-full flex-col gap-0.5 sm:gap-1 border-t border-black/[0.06] pt-2 dark:border-white/[0.07] sm:pt-2.5">
                           {Object.entries(activeSummary.platformProfit)
                             .sort((a, b) => b[1].amount - a[1].amount)
                             .map(([platform, info]) => {
                             if (info.amount === 0) return null;
                             const meta = getPlatformBadgeMeta(platform);
                             return (
-                              <div key={platform} className="flex items-center justify-between min-w-0 rounded-xl bg-black/1.5 px-2.5 py-1.5 dark:bg-white/1.5 text-[11px] text-foreground/80 dark:text-white/80">
-                                <span className="flex items-center gap-1.5 min-w-0 shrink">
+                              <div key={platform} className="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-0.5 sm:py-1 text-[11px] sm:text-[11.5px] text-foreground/85 transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+                                <span className="inline-flex min-w-0 items-center gap-1.5">
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 object-contain shrink-0" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                                  <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 shrink-0 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                                   <span className="truncate font-medium">{platform}</span>
                                 </span>
                                 <span className={cn(
-                                  "font-bold shrink-0 tabular-nums ml-1",
+                                  "shrink-0 font-mono font-bold tabular-nums",
                                   info.amount < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
                                 )}>
                                   {toCurrency(info.amount)}
@@ -1276,7 +1266,7 @@ export function UserOrdersModal({
                       ) : null}
                       {typeof document !== "undefined" && isProfitDetailsOpen && createPortal(
                         <div
-                          className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/45 p-2 backdrop-blur-sm sm:p-4"
+                          className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/55 p-2 sm:p-4 animate-modal-overlay"
                           onMouseDown={(event) => {
                             event.stopPropagation();
                             setIsProfitDetailsOpen(false);
@@ -1285,18 +1275,23 @@ export function UserOrdersModal({
                         >
                           <div
                             ref={profitModalRef}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="店铺利润"
                             onMouseDown={(event) => event.stopPropagation()}
                             onClick={(event) => event.stopPropagation()}
-                            className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-[18px] border border-black/10 bg-white text-slate-950 shadow-2xl dark:border-white/10 dark:bg-[#111827] dark:text-white sm:max-h-[88vh] sm:rounded-[20px]"
+                            className="flex max-h-[92dvh] w-full max-w-[1320px] flex-col overflow-hidden rounded-[28px] border border-black/10 bg-white text-foreground shadow-2xl dark:border-white/12 dark:bg-[#111622] sm:max-h-[88dvh] animate-modal-content"
                           >
-                            <div className="flex items-start justify-between gap-3 border-b border-black/8 px-4 py-3 dark:border-white/10 sm:gap-4 sm:px-5 sm:py-4">
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2 text-lg font-bold sm:text-xl">
-                                  <Store className="h-5 w-5 text-emerald-500" />
-                                  <span className="truncate">店铺利润</span>
-                                </div>
-                                <div className="mt-1 text-xs leading-5 text-muted-foreground sm:text-sm">
-                                  {activeTab === "today-orders" ? "今日订单纯利润按店铺汇总" : "当前筛选订单纯利润按店铺汇总"}
+                            <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.07] sm:px-6">
+                              <div className="flex min-w-0 items-center gap-3">
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                                  <Store size={17} />
+                                </span>
+                                <div className="min-w-0">
+                                  <h2 className="truncate text-base font-black tracking-tight sm:text-lg">店铺利润</h2>
+                                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                                    {activeTab === "today-orders" ? "今日订单纯利润按店铺汇总" : "当前筛选订单纯利润按店铺汇总"}
+                                  </p>
                                 </div>
                               </div>
                               <button
@@ -1306,38 +1301,95 @@ export function UserOrdersModal({
                                   event.stopPropagation();
                                   setIsProfitDetailsOpen(false);
                                 }}
-                                className="rounded-full p-2 text-muted-foreground transition hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
+                                className="inline-flex h-8.5 w-8.5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/8 text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground dark:border-white/10 dark:hover:bg-white/[0.08]"
                                 aria-label="关闭"
                               >
-                                <X className="h-5 w-5" />
+                                <X size={16} />
                               </button>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-2 border-b border-black/8 px-4 py-2.5 dark:border-white/10 sm:grid-cols-4 sm:px-5 sm:py-3">
+                            <div className="grid grid-cols-2 gap-2 border-b border-black/[0.06] px-4 py-3 dark:border-white/[0.07] sm:grid-cols-4 sm:gap-2.5 sm:px-6">
                               {[
-                                { label: "总纯利润", value: toCurrency(activeSummary.pureProfit), tone: activeSummary.pureProfit < 0 ? "text-rose-500" : "text-emerald-500" },
-                                { label: "店铺", value: `${shopProfitEntries.length} 家`, tone: "text-foreground" },
-                                { label: "订单", value: `${activeSummary.validOrderCount} 单`, tone: "text-foreground" },
-                                { label: "配送费", value: toCurrency(activeSummary.totalDeliveryFee), tone: "text-foreground" },
+                                {
+                                  label: "总纯利润",
+                                  value: toCurrency(activeSummary.pureProfit),
+                                  sub: (() => {
+                                    const realReceived = shopProfitEntries.reduce((sum, s) => sum + (s.realReceivedAmount || 0), 0) || activeSummary.receivedAmount;
+                                    return activeSummary.validOrderCount > 0
+                                      ? `均 ${toCurrency(activeSummary.pureProfit / activeSummary.validOrderCount)}${realReceived > 0 ? ` · ${((activeSummary.pureProfit / realReceived) * 100).toFixed(1)}%` : ""}`
+                                      : "";
+                                  })(),
+                                  tone: activeSummary.pureProfit < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400",
+                                  highlight: activeSummary.pureProfit < 0
+                                    ? "border-rose-500/20 bg-rose-500/[0.06]"
+                                    : "border-emerald-500/20 bg-emerald-500/[0.06]",
+                                },
+                                {
+                                  label: "店铺",
+                                  value: `${shopProfitEntries.length} 家`,
+                                  sub: activeSummary.receivedAmount > 0 ? `实收 ${toCurrency(activeSummary.receivedAmount)}` : "",
+                                  tone: "text-foreground",
+                                  highlight: "",
+                                },
+                                {
+                                  label: "订单（真单 + 刷单）",
+                                  value: `${activeSummary.validOrderCount} 单`,
+                                  isOrderCard: true,
+                                  brushTotal: shopProfitEntries.reduce((sum, s) => sum + (s.brushOrderCount || 0), 0),
+                                  sub: "",
+                                  tone: "text-emerald-600 dark:text-emerald-400",
+                                  highlight: "",
+                                },
+                                {
+                                  label: "配送费",
+                                  value: toCurrency(activeSummary.totalDeliveryFee),
+                                  sub: activeSummary.validOrderCount > 0
+                                    ? `单均 ${toCurrency(activeSummary.totalDeliveryFee / activeSummary.validOrderCount)}`
+                                    : "",
+                                  tone: "text-foreground",
+                                  highlight: "",
+                                },
                               ].map((item) => (
-                                <div key={item.label} className="rounded-xl border border-black/6 bg-slate-100/80 px-3 py-2 dark:border-white/8 dark:bg-white/6">
-                                  <div className="text-[10px] font-bold text-muted-foreground">{item.label}</div>
-                                  <div className={cn("mt-0.5 text-base font-black tabular-nums leading-tight sm:text-lg", item.tone)}>
-                                    {item.value}
+                                <div
+                                  key={item.label}
+                                  className={cn(
+                                    "rounded-2xl border px-3.5 py-2.5",
+                                    item.highlight || "border-black/[0.06] bg-black/[0.02] dark:border-white/[0.07] dark:bg-white/[0.03]"
+                                  )}
+                                >
+                                  <div className="text-[10.5px] font-bold text-muted-foreground">{item.label}</div>
+                                  <div className={cn("mt-0.5 font-mono text-base font-black tabular-nums leading-tight sm:text-lg", item.tone)}>
+                                    {"isOrderCard" in item && item.isOrderCard ? (
+                                      <span className="inline-flex items-baseline gap-1.5">
+                                        <span className="text-emerald-600 dark:text-emerald-400">{activeSummary.validOrderCount}</span>
+                                        {item.brushTotal ? (
+                                          <>
+                                            <span className="text-xs font-bold text-muted-foreground">+</span>
+                                            <span className="text-rose-500 dark:text-rose-400">{item.brushTotal}</span>
+                                          </>
+                                        ) : null}
+                                        <span className="font-sans text-xs font-bold text-muted-foreground">单</span>
+                                      </span>
+                                    ) : item.value}
                                   </div>
+                                  {item.sub ? (
+                                    <div className="mt-1 truncate font-mono text-[10.5px] tabular-nums text-muted-foreground">
+                                      {item.sub}
+                                    </div>
+                                  ) : null}
                                 </div>
                               ))}
                             </div>
 
-                            <div className="overflow-y-auto px-3 py-3 sm:px-5">
+                            <div className="overflow-y-auto px-3 py-3 sm:px-6 sm:py-4">
                               {shopProfitEntries.length > 0 ? (
-                                <div className="overflow-hidden rounded-xl border border-black/8 bg-slate-50/80 text-sm dark:border-white/10 dark:bg-white/[0.035]">
+                                <div className="overflow-hidden rounded-2xl border border-black/[0.08] bg-white text-sm dark:border-white/[0.08] dark:bg-[#111622]">
                                   <div className="overflow-x-auto">
                                     <div className={cn(
-                                      "hidden min-w-[1040px] border-b border-black/6 bg-slate-100/80 px-3 py-2 text-[11px] font-bold text-muted-foreground dark:border-white/8 dark:bg-white/5 xl:grid",
+                                      "hidden min-w-[1160px] border-b border-black/[0.06] bg-black/[0.025] px-4 py-2.5 text-[11px] font-bold text-muted-foreground dark:border-white/[0.07] dark:bg-white/[0.03] xl:grid",
                                       canViewProductCosts
-                                        ? "grid-cols-[2.75rem_6.5rem_4.25rem_6.75rem_5.75rem_5.75rem_5.75rem_repeat(5,5.75rem)]"
-                                        : "grid-cols-[2.75rem_6.5rem_4.25rem_6.75rem_5.75rem_5.75rem_repeat(5,5.75rem)]"
+                                        ? "grid-cols-[3rem_7.25rem_5.75rem_9.25rem_6.25rem_6.25rem_6.25rem_repeat(5,1fr)]"
+                                        : "grid-cols-[3rem_7.25rem_5.75rem_9.25rem_6.25rem_6.25rem_repeat(5,1fr)]"
                                     )}>
                                       <div className="text-center">#</div>
                                       <div className="text-center">店铺</div>
@@ -1361,112 +1413,168 @@ export function UserOrdersModal({
                                     </div>
                                     {shopProfitEntries.map((shop, idx) => {
                                       const averageProfit = shop.count > 0 ? shop.amount / shop.count : 0;
-                                  const displayShopName = shop.name === "未匹配店铺" ? shop.name : simplifyShopName(shop.name) || shop.name;
-                                  return (
-                                    <div key={shop.key || idx} className={cn(
-                                      "border-b border-black/6 px-3 py-2.5 last:border-b-0 dark:border-white/8 xl:grid xl:min-w-[1040px] xl:items-center xl:px-3 xl:py-2",
-                                      canViewProductCosts
-                                        ? "xl:grid-cols-[2.75rem_6.5rem_4.25rem_6.75rem_5.75rem_5.75rem_5.75rem_repeat(5,5.75rem)]"
-                                        : "xl:grid-cols-[2.75rem_6.5rem_4.25rem_6.75rem_5.75rem_5.75rem_repeat(5,5.75rem)]"
-                                    )}>
-                                      <div className="hidden text-center text-xs font-black tabular-nums text-muted-foreground xl:block">
-                                        #{idx + 1}
-                                      </div>
-
-                                      <div className="flex min-w-0 items-center gap-2 xl:justify-center xl:px-2">
-                                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-black tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300 xl:hidden">
-                                          {idx + 1}
-                                        </span>
-                                        <div className="min-w-0 flex-1">
-                                          <div className="truncate text-base font-black leading-5 xl:text-center xl:text-sm" title={shop.name}>
-                                            {displayShopName}
+                                      const displayShopName = shop.name === "未匹配店铺" ? shop.name : simplifyShopName(shop.name) || shop.name;
+                                      return (
+                                        <div key={shop.key || idx} className={cn(
+                                          "border-b border-black/[0.05] px-4 py-2.5 transition-colors last:border-b-0 hover:bg-black/[0.02] dark:border-white/[0.06] dark:hover:bg-white/[0.025] xl:grid xl:min-w-[1160px] xl:items-center xl:px-4 xl:py-2.5",
+                                          canViewProductCosts
+                                            ? "xl:grid-cols-[3rem_7.25rem_5.75rem_9.25rem_6.25rem_6.25rem_6.25rem_repeat(5,1fr)]"
+                                            : "xl:grid-cols-[3rem_7.25rem_5.75rem_9.25rem_6.25rem_6.25rem_repeat(5,1fr)]"
+                                        )}>
+                                          <div className="hidden text-center font-mono text-xs font-bold tabular-nums text-muted-foreground xl:block">
+                                            #{idx + 1}
                                           </div>
-                                          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground xl:hidden">
-                                            <span>{shop.count} 单</span>
-                                            <span>均利 {toCurrency(averageProfit)}</span>
-                                          </div>
-                                        </div>
-                                        <div className={cn("shrink-0 text-lg font-black tabular-nums leading-none xl:hidden", shop.amount < 0 ? "text-rose-500" : "text-emerald-500")}>
-                                          {toCurrency(shop.amount)}
-                                        </div>
-                                      </div>
 
-                                      <div className="hidden text-center font-bold tabular-nums xl:block">{shop.count}</div>
-                                      <div className={cn("hidden text-center text-base font-black tabular-nums xl:block", shop.amount < 0 ? "text-rose-500" : "text-emerald-500")}>
-                                        {toCurrency(shop.amount)}
-                                      </div>
-                                      {canViewProductCosts ? <div className="hidden text-center font-bold tabular-nums xl:block">{toCurrency(shop.productCost)}</div> : null}
-                                      <div className="hidden text-center font-bold tabular-nums xl:block">{toCurrency(shop.deliveryFee)}</div>
-                                      <div className="hidden text-center font-bold tabular-nums xl:block">{toCurrency(shop.platformCommission)}</div>
-                                      {SHOP_PROFIT_PLATFORMS.map((platform) => {
-                                        const amount = shop.platformProfit?.[platform] || 0;
-                                        const count = shop.platformCount?.[platform] || 0;
-                                        return (
-                                          <div
-                                            key={platform}
-                                            className={cn(
-                                              "hidden text-center text-xs font-black tabular-nums leading-tight xl:block",
-                                              amount < 0 ? "text-rose-500" : amount > 0 ? "text-emerald-500" : "text-muted-foreground/55"
-                                            )}
-                                          >
-                                            {amount !== 0 || count > 0 ? (
-                                              <>
-                                                <div className="truncate">{toCurrency(amount)}</div>
-                                                <div className="mt-0.5 text-[10px] font-bold text-muted-foreground">{count} 单</div>
-                                              </>
-                                            ) : (
-                                              <span className="text-muted-foreground/35">-</span>
-                                            )}
-                                          </div>
-                                        );
-                                      })}
-
-                                      <div className={cn("mt-2 grid gap-1.5 text-xs xl:hidden", canViewProductCosts ? "grid-cols-4" : "grid-cols-3")}>
-                                        {canViewProductCosts ? <div className="rounded-lg bg-slate-200/50 px-2 py-1.5 dark:bg-white/6">
-                                          <div className="text-muted-foreground">货品</div>
-                                          <div className="font-bold tabular-nums">{toCurrency(shop.productCost)}</div>
-                                        </div> : null}
-                                        <div className="rounded-lg bg-slate-200/50 px-2 py-1.5 dark:bg-white/6">
-                                          <div className="text-muted-foreground">配送</div>
-                                          <div className="font-bold tabular-nums">{toCurrency(shop.deliveryFee)}</div>
-                                        </div>
-                                        <div className="rounded-lg bg-slate-200/50 px-2 py-1.5 dark:bg-white/6">
-                                          <div className="text-muted-foreground">佣金</div>
-                                          <div className="font-bold tabular-nums">{toCurrency(shop.platformCommission)}</div>
-                                        </div>
-                                        <div className="rounded-lg bg-slate-200/50 px-2 py-1.5 dark:bg-white/6">
-                                          <div className="text-muted-foreground">均利</div>
-                                          <div className={cn("font-bold tabular-nums", averageProfit < 0 ? "text-rose-500" : "text-emerald-500")}>{toCurrency(averageProfit)}</div>
-                                        </div>
-                                      </div>
-
-                                      <div className="mt-2 grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-5 xl:hidden">
-                                        {SHOP_PROFIT_PLATFORMS.map((platform) => {
-                                          const amount = shop.platformProfit?.[platform] || 0;
-                                          const count = shop.platformCount?.[platform] || 0;
-                                          return (
-                                            <div key={platform} className="flex min-w-0 items-center justify-between gap-1 rounded-lg bg-slate-200/50 px-2 py-1.5 dark:bg-white/6">
-                                              <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
-                                                <Image
-                                                  src={SHOP_PROFIT_PLATFORM_ICONS[platform]}
-                                                  alt=""
-                                                  width={16}
-                                                  height={16}
-                                                  className="h-3.5 w-3.5 shrink-0 rounded"
-                                                />
-                                                <span className="truncate">{platform}</span>
-                                              </span>
-                                              <span className="shrink-0 text-right tabular-nums">
-                                                <span className={cn("font-black", amount < 0 ? "text-rose-500" : amount > 0 ? "text-emerald-500" : "text-muted-foreground/55")}>{toCurrency(amount)}</span>
-                                                <span className="ml-1 rounded-md border border-white/10 bg-white/8 px-1 py-0.5 text-[10px] font-bold leading-none text-muted-foreground">{count}单</span>
-                                              </span>
+                                          <div className="flex min-w-0 items-center gap-2 xl:justify-center xl:px-2">
+                                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-black tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300 xl:hidden">
+                                              {idx + 1}
+                                            </span>
+                                            <div className="min-w-0 flex-1">
+                                              <div className="truncate text-base font-black leading-5 xl:text-center xl:text-sm" title={shop.name}>
+                                                {displayShopName}
+                                              </div>
+                                              <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[11px] text-muted-foreground xl:hidden">
+                                                <span className="inline-flex items-baseline gap-0.5 font-bold">
+                                                  <span className="text-emerald-600 dark:text-emerald-400">{shop.count}</span>
+                                                  {(shop.brushOrderCount || 0) > 0 ? (
+                                                    <>
+                                                      <span className="text-muted-foreground/70">+</span>
+                                                      <span className="text-rose-500 dark:text-rose-400">{shop.brushOrderCount}</span>
+                                                    </>
+                                                  ) : null}
+                                                  <span className="ml-0.5 font-sans font-medium text-muted-foreground">单</span>
+                                                </span>
+                                                {(shop.realReceivedAmount || shop.receivedAmount || 0) > 0 ? (
+                                                  <span>· {((shop.amount / (shop.realReceivedAmount || shop.receivedAmount || 1)) * 100).toFixed(1)}%</span>
+                                                ) : null}
+                                              </div>
                                             </div>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
+                                            <div className={cn("shrink-0 font-mono text-lg font-black tabular-nums leading-none xl:hidden", shop.amount < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400")}>
+                                              {toCurrency(shop.amount)}
+                                            </div>
+                                          </div>
+
+                                          <div className="hidden text-center font-mono xl:block">
+                                            <div className="inline-flex items-baseline justify-center gap-1 whitespace-nowrap font-bold tabular-nums">
+                                              <span className="text-emerald-600 dark:text-emerald-400">{shop.count}</span>
+                                              {(shop.brushOrderCount || 0) > 0 ? (
+                                                <>
+                                                  <span className="text-[10px] font-semibold text-muted-foreground">+</span>
+                                                  <span className="text-rose-500 dark:text-rose-400">{shop.brushOrderCount}</span>
+                                                </>
+                                              ) : null}
+                                            </div>
+                                          </div>
+                                          <div className="hidden text-center font-mono xl:block">
+                                            <div className={cn("whitespace-nowrap text-[15px] font-black tabular-nums", shop.amount < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400")}>
+                                              {toCurrency(shop.amount)}
+                                            </div>
+                                            <div className="mt-0.5 whitespace-nowrap text-[10px] font-medium tabular-nums text-muted-foreground">
+                                              均利 {toCurrency(averageProfit)}
+                                              {(shop.realReceivedAmount || shop.receivedAmount || 0) > 0 ? ` · ${((shop.amount / (shop.realReceivedAmount || shop.receivedAmount || 1)) * 100).toFixed(1)}%` : ""}
+                                            </div>
+                                          </div>
+                                          {canViewProductCosts ? <div className="hidden text-center font-mono text-[13px] font-semibold tabular-nums text-foreground/85 xl:block">{toCurrency(shop.productCost)}</div> : null}
+                                          <div className="hidden text-center font-mono xl:block">
+                                            <div className="text-[13px] font-semibold tabular-nums text-foreground/85">{toCurrency(shop.deliveryFee)}</div>
+                                            {shop.count > 0 ? (
+                                              <div className="mt-0.5 text-[10px] tabular-nums text-muted-foreground">
+                                                均 {toCurrency(shop.deliveryFee / shop.count)}
+                                              </div>
+                                            ) : null}
+                                          </div>
+                                          <div className="hidden text-center font-mono text-[13px] font-semibold tabular-nums text-foreground/85 xl:block">{toCurrency(shop.platformCommission)}</div>
+                                          {SHOP_PROFIT_PLATFORMS.map((platform) => {
+                                            const amount = shop.platformProfit?.[platform] || 0;
+                                            const count = shop.platformCount?.[platform] || 0;
+                                            const brushCount = shop.platformBrushCount?.[platform] || 0;
+                                            return (
+                                              <div
+                                                key={platform}
+                                                className={cn(
+                                                  "hidden text-center font-mono text-xs font-bold tabular-nums leading-tight xl:block",
+                                                  amount < 0 ? "text-rose-600 dark:text-rose-400" : amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground/25"
+                                                )}
+                                              >
+                                                {amount !== 0 || count > 0 || brushCount > 0 ? (
+                                                  <>
+                                                    <div className="truncate">{toCurrency(amount)}</div>
+                                                    <div className="mt-0.5 inline-flex items-baseline justify-center gap-0.5 text-[10px] font-semibold">
+                                                      <span className="text-emerald-600/90 dark:text-emerald-400/90">{count}</span>
+                                                      {brushCount > 0 ? (
+                                                        <>
+                                                          <span className="text-muted-foreground/70">+</span>
+                                                          <span className="text-rose-500 dark:text-rose-400">{brushCount}</span>
+                                                        </>
+                                                      ) : null}
+                                                      <span className="ml-0.5 font-sans font-medium text-muted-foreground">单</span>
+                                                    </div>
+                                                  </>
+                                                ) : (
+                                                  <span className="text-muted-foreground/25">-</span>
+                                                )}
+                                              </div>
+                                            );
+                                          })}
+
+                                          <div className={cn("mt-2 grid gap-1.5 text-xs xl:hidden", canViewProductCosts ? "grid-cols-4" : "grid-cols-3")}>
+                                            {canViewProductCosts ? <div className="rounded-lg bg-slate-200/50 px-2 py-1.5 dark:bg-white/6">
+                                              <div className="text-muted-foreground">货品</div>
+                                              <div className="font-mono font-bold tabular-nums">{toCurrency(shop.productCost)}</div>
+                                            </div> : null}
+                                            <div className="rounded-lg bg-slate-200/50 px-2 py-1.5 dark:bg-white/6">
+                                              <div className="text-muted-foreground">配送</div>
+                                              <div className="font-mono font-bold tabular-nums">{toCurrency(shop.deliveryFee)}</div>
+                                            </div>
+                                            <div className="rounded-lg bg-slate-200/50 px-2 py-1.5 dark:bg-white/6">
+                                              <div className="text-muted-foreground">佣金</div>
+                                              <div className="font-mono font-bold tabular-nums">{toCurrency(shop.platformCommission)}</div>
+                                            </div>
+                                            <div className="rounded-lg bg-slate-200/50 px-2 py-1.5 dark:bg-white/6">
+                                              <div className="text-muted-foreground">均利</div>
+                                              <div className={cn("font-mono font-bold tabular-nums", averageProfit < 0 ? "text-rose-500" : "text-emerald-500")}>{toCurrency(averageProfit)}</div>
+                                            </div>
+                                          </div>
+
+                                          <div className="mt-2 divide-y divide-black/[0.05] overflow-hidden rounded-xl border border-black/[0.05] bg-black/[0.02] text-xs dark:divide-white/[0.06] dark:border-white/[0.06] dark:bg-white/[0.03] xl:hidden">
+                                            {SHOP_PROFIT_PLATFORMS.map((platform) => {
+                                              const amount = shop.platformProfit?.[platform] || 0;
+                                              const count = shop.platformCount?.[platform] || 0;
+                                              const brushCount = shop.platformBrushCount?.[platform] || 0;
+                                              return (
+                                                <div key={platform} className="flex min-w-0 items-center justify-between gap-2 px-3 py-1.5">
+                                                  <span className="flex min-w-0 items-center gap-1.5 text-foreground/85">
+                                                    <Image
+                                                      src={SHOP_PROFIT_PLATFORM_ICONS[platform]}
+                                                      alt=""
+                                                      width={16}
+                                                      height={16}
+                                                      className="h-3.5 w-3.5 shrink-0 rounded"
+                                                    />
+                                                    <span className="truncate font-medium">{platform}</span>
+                                                  </span>
+                                                  <span className="flex shrink-0 items-center gap-2 font-mono tabular-nums">
+                                                    <span className={cn("font-bold", amount < 0 ? "text-rose-600 dark:text-rose-400" : amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground/35")}>
+                                                      {toCurrency(amount)}
+                                                    </span>
+                                                    <span className="inline-flex min-w-[3.75rem] items-baseline justify-end gap-0.5 rounded-md bg-black/[0.04] px-1.5 py-0.5 text-[10px] font-semibold dark:bg-white/[0.07]">
+                                                      <span className="text-emerald-600 dark:text-emerald-400">{count}</span>
+                                                      {brushCount > 0 ? (
+                                                        <>
+                                                          <span className="text-muted-foreground/70">+</span>
+                                                          <span className="text-rose-500 dark:text-rose-400">{brushCount}</span>
+                                                        </>
+                                                      ) : null}
+                                                      <span className="ml-0.5 font-sans font-medium text-muted-foreground">单</span>
+                                                    </span>
+                                                  </span>
+                                                </div>
+                                              );
+                                            })}
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
                                   </div>
                                 </div>
                               ) : (
@@ -1517,42 +1625,37 @@ export function UserOrdersModal({
                           </div>
                         </>
                       ) : (
-                        <div className="min-w-0 h-full rounded-[20px] border border-black/8 bg-white/76 px-4 py-3.5 shadow-xs dark:border-white/10 dark:bg-white/5 flex flex-col gap-2.5">
-                          <div className="flex flex-col w-full">
-                            <div className="flex items-center justify-between sm:block">
-                              <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">总配送费</div>
-                              <div className="sm:hidden text-[22px] font-bold leading-none tracking-tight text-foreground">
-                                {toCurrency(activeSummary.totalDeliveryFee || 0)}
-                              </div>
-                            </div>
-                            <div className="hidden sm:block mt-2 text-[26px] font-bold leading-none tracking-tight text-foreground">
+                        <div className="flex h-full min-w-0 flex-col gap-2 rounded-[24px] sm:rounded-[28px] border border-black/8 bg-white/80 px-4 py-3.5 shadow-xs dark:border-white/10 dark:bg-white/[0.035] sm:gap-3 sm:px-5 sm:py-4.5">
+                          <div className="flex w-full flex-col">
+                            <div className="flex h-5 items-center text-[11px] font-bold leading-none text-muted-foreground">总配送费</div>
+                            <div className="mt-2 font-mono text-[26px] font-black leading-none tracking-[-0.03em] tabular-nums text-foreground sm:text-[30px]">
                               {toCurrency(activeSummary.totalDeliveryFee || 0)}
                             </div>
-                            <div className="mt-1.5 text-xs text-muted-foreground">
-                              全部订单配送费汇总
-                            </div>
+                            <div className="mt-1.5 text-[11.5px] text-muted-foreground">当前筛选各平台汇总</div>
                           </div>
-                          {activeSummary.platformDelivery && Object.keys(activeSummary.platformDelivery).length > 0 ? (
-                            <div className="grid grid-cols-2 gap-2 border-t border-black/4 pt-3 dark:border-white/5">
-                              {Object.entries(activeSummary.platformDelivery)
+                          <div className="flex w-full flex-col gap-0.5 sm:gap-1 border-t border-black/[0.06] pt-2 dark:border-white/[0.07] sm:pt-2.5">
+                            {activeSummary.platformDelivery && Object.keys(activeSummary.platformDelivery).length > 0 ? (
+                              Object.entries(activeSummary.platformDelivery)
                                 .sort(([, a], [, b]) => b - a)
                                 .map(([platform, fee]) => {
                                   const meta = getPlatformBadgeMeta(platform);
                                   return (
-                                    <div key={platform} className="flex items-center justify-between min-w-0 rounded-xl bg-black/1.5 px-2.5 py-1.5 dark:bg-white/1.5 text-[11px] text-foreground/80 dark:text-white/80">
-                                      <span className="flex items-center gap-1.5 min-w-0 shrink">
+                                    <div key={platform} className="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-0.5 sm:py-1 text-[11px] sm:text-[11.5px] text-foreground/85 transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+                                      <span className="inline-flex min-w-0 items-center gap-1.5">
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 object-contain shrink-0" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                                        <img src={meta.iconSrc} alt={meta.iconAlt} className="h-3.5 w-3.5 shrink-0 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                                         <span className="truncate font-medium">{platform}</span>
                                       </span>
-                                      <span className="font-bold shrink-0 tabular-nums ml-1 text-foreground/90 dark:text-white/90">
+                                      <span className="shrink-0 font-mono font-bold tabular-nums text-sky-600 dark:text-sky-400">
                                         {toCurrency(fee)}
                                       </span>
                                     </div>
                                   );
-                                })}
-                            </div>
-                          ) : null}
+                                })
+                            ) : (
+                              <div className="py-1.5 text-center text-[11px] text-muted-foreground/40">-</div>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
