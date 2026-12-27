@@ -1,9 +1,19 @@
-type AutoPickOrderEvent = {
+export type AutoPickOrderEvent = {
   type: "upsert" | "progress" | "delete";
   userId: string;
   orderId?: string | null;
   orderNo?: string | null;
   platform?: string | null;
+  status?: string | null;
+  previousStatus?: string | null;
+  isNew?: boolean;
+  isBrush?: boolean;
+  shopName?: string | null;
+  actualPaid?: number | null;
+  dailySequence?: number | null;
+  productSummary?: string | null;
+  productImage?: string | null;
+  userAddress?: string | null;
   at: string;
 };
 

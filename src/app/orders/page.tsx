@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import {
   ArrowUp,
   ArrowUpRight,
+  Bell,
   Check,
   CheckCheck,
   ChevronDown,
@@ -42,6 +43,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { TodayOrdersView } from "./TodayOrdersView";
 import { AllOrdersView } from "./AllOrdersView";
 import { PromotionCalendarModal } from "./PromotionCalendarModal";
+import { OrderNotificationModal } from "@/components/Orders/OrderNotificationModal";
+import { loadOrderNotificationSettings, ORDER_NOTIFICATION_CHANGE_EVENT } from "@/lib/orderNotifications";
 import { ProductSelectionModal } from "@/components/Purchases/ProductSelectionModal";
 import { PurchaseOrderModal } from "@/components/Purchases/PurchaseOrderModal";
 import { CreateOfflineOrderModal } from "@/components/Orders/CreateOfflineOrderModal";
@@ -1855,6 +1858,25 @@ export default function OrdersPage() {
   const tabParam = searchParams ? searchParams.get("tab") : null;
   const { showToast } = useToast();
   const { user } = useUser();
+  const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
+  const [isNotificationEnabled, setIsNotificationEnabled] = useState(false);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setIsNotificationEnabled(false);
+      return;
+    }
+    const sync = () => {
+      setIsNotificationEnabled(loadOrderNotificationSettings(user.id).enabled);
+    };
+    sync();
+    window.addEventListener(ORDER_NOTIFICATION_CHANGE_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(ORDER_NOTIFICATION_CHANGE_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [user?.id]);
   const canPurchase = hasPermission(user as SessionUser | null, "purchase:manage");
   const [pageError, setPageError] = useState<string | null>(null);
 
@@ -3237,6 +3259,19 @@ export default function OrdersPage() {
                 </div>
                 <button
                   type="button"
+                  onClick={() => setIsNotificationModalOpen(true)}
+                  className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-black/10 bg-white px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-black/5 dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/10"
+                  title="订单提醒"
+                  aria-label="订单提醒"
+                >
+                  <Bell size={14} className={isNotificationEnabled ? "shrink-0 text-emerald-500" : "shrink-0 text-muted-foreground"} />
+                  <span>订单提醒</span>
+                  {isNotificationEnabled ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  ) : null}
+                </button>
+                <button
+                  type="button"
                   onClick={syncOrders}
                   disabled={isBulkSyncing || isSubComponentLoading}
                   className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-foreground px-3.5 text-xs font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
@@ -4564,6 +4599,12 @@ export default function OrdersPage() {
           }}
         />
       )}
+
+      <OrderNotificationModal
+        isOpen={isNotificationModalOpen}
+        onClose={() => setIsNotificationModalOpen(false)}
+        availableShops={localShops.map((shop) => shop.name)}
+      />
     </div>
   );
 }

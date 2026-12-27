@@ -15,6 +15,7 @@ import { TopRouteLoader } from "./TopRouteLoader";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { getVisibleNavItems } from "@/lib/navigation";
 import { SessionUser } from "@/lib/permissions";
+import { OrderNotificationListener } from "@/components/Notifications/OrderNotificationListener";
 
 export function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -91,6 +92,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
 
     return (
     <ToastProvider>
+        {!isFullScreenPage && user ? <OrderNotificationListener /> : null}
         <Suspense fallback={null}>
             <TopRouteLoader />
         </Suspense>

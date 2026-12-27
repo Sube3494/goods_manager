@@ -4252,6 +4252,15 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
       where: { orderId: existing.id },
       select: { id: true, productName: true, productNo: true, quantity: true, platformSkuId: true, thumb: true, rawPayload: true },
     }) : [];
+    const isIncomingAllPlaceholders = normalizedItems.length > 0 && normalizedItems.every(
+      (item) => item.productNo === "__manual_delivery_placeholder__"
+    );
+    const hasManualMatchedExistingItems = existingItems.some(
+      (item) => Boolean(readManualMatchedProductFromOrderItemRawPayload(item.rawPayload))
+    );
+    const shouldPreserveExistingItemsOnly = Boolean(
+      existing && isIncomingAllPlaceholders && (hasManualMatchedExistingItems || existingItems.some((item) => item.productNo !== "__manual_delivery_placeholder__"))
+    );
     const preservedItems = matchSyncedAutoPickOrderItems(normalized.platform, normalizedItems, existingItems);
     const items = normalizedItems.map((item, index) => {
       const preservedItem = preservedItems[index];
@@ -4355,16 +4364,20 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
       where: { id: existing.id },
       data: {
         ...updateData,
-        items: {
-          deleteMany: {
-            id: { notIn: items.map((item) => item.id).filter((id): id is string => Boolean(id)) },
-          },
-          upsert: items.map(({ id: existingItemId, ...item }) => ({
-            where: { id: existingItemId || randomUUID() },
-            update: item,
-            create: item,
-          })),
-        },
+        ...(shouldPreserveExistingItemsOnly
+          ? {}
+          : {
+              items: {
+                deleteMany: {
+                  id: { notIn: items.map((item) => item.id).filter((id): id is string => Boolean(id)) },
+                },
+                upsert: items.map(({ id: existingItemId, ...item }) => ({
+                  where: { id: existingItemId || randomUUID() },
+                  update: item,
+                  create: item,
+                })),
+              },
+            }),
       },
       include: {
         items: {
@@ -4374,12 +4387,30 @@ export async function upsertAutoPickOrder(userId: string, payload: AutoPickInbou
     });
   });
 
+  const firstOrderItem = order.items?.[0];
+  const totalOrderItemQty = (order.items || []).reduce((sum, it) => sum + Math.max(1, Number(it.quantity || 1)), 0);
+  const firstOrderItemName = String(firstOrderItem?.productName || "").trim();
+  const orderProductSummary = firstOrderItemName
+    ? (totalOrderItemQty > 1 ? `${firstOrderItemName} 等${totalOrderItemQty}件` : firstOrderItemName)
+    : null;
+  const orderProductImage = firstOrderItem?.thumb || null;
+
   emitAutoPickOrderEvent({
     type: "upsert",
     userId,
     orderId: order.id,
     orderNo: order.orderNo,
     platform: order.platform,
+    status: order.status,
+    previousStatus,
+    isNew: !previousStatus,
+    isBrush: Boolean((order.rawPayload as Record<string, unknown> | null)?.systemMeta && ((order.rawPayload as Record<string, unknown>).systemMeta as Record<string, unknown>)?.mainSystemSelfDelivery && (((order.rawPayload as Record<string, unknown>).systemMeta as Record<string, unknown>).mainSystemSelfDelivery as Record<string, unknown>)?.triggered),
+    shopName: readResolvedAutoPickShop(order.rawPayload)?.name || readShopNameFromRawPayload(order.rawPayload) || null,
+    actualPaid: order.actualPaid,
+    dailySequence: order.dailyPlatformSequence,
+    productSummary: orderProductSummary,
+    productImage: orderProductImage,
+    userAddress: order.userAddress || null,
     at: new Date().toISOString(),
   });
 
@@ -5351,6 +5382,34 @@ function matchSyncedAutoPickOrderItems<T extends SyncedAutoPickOrderItem>(
       used.add(previousIndex);
     });
   }
+
+  // 兜底：对于跑腿/线下单占位商品，或单品订单状态更新导致名称/数量/ID缺失时，
+  // 优先沿用尚未匹配的占位商品或已手动匹配（manualMatchedProduct）的旧商品行，避免误删。
+  incomingKeys.forEach((keys, index) => {
+    if (matches[index]) return;
+    if (keys.productNo === "__manual_delivery_placeholder__") {
+      const placeholderIdx = existingKeys.findIndex(
+        (prev, i) => !used.has(i) && prev.productNo === "__manual_delivery_placeholder__"
+      );
+      if (placeholderIdx >= 0) {
+        matches[index] = existing[placeholderIdx];
+        used.add(placeholderIdx);
+      }
+    }
+  });
+
+  if (incoming.length === 1 && existing.length === 1 && !matches[0] && !used.has(0)) {
+    const existingRaw = readAutoPickRawPayloadRecord(existing[0].rawPayload);
+    if (
+      Boolean(readManualMatchedProductFromOrderItemRawPayload(existingRaw))
+      || incomingKeys[0].productNo === "__manual_delivery_placeholder__"
+      || existingKeys[0].productNo === "__manual_delivery_placeholder__"
+    ) {
+      matches[0] = existing[0];
+      used.add(0);
+    }
+  }
+
   return matches;
 }
 
@@ -6211,12 +6270,29 @@ export async function applyAutoPickProgress(userId: string, payload: unknown) {
     });
   }
 
+  const firstProgressItem = updatedOrder.items?.[0];
+  const totalProgressItemQty = (updatedOrder.items || []).reduce((sum, it) => sum + Math.max(1, Number(it.quantity || 1)), 0);
+  const firstProgressItemName = String(firstProgressItem?.productName || "").trim();
+  const progressProductSummary = firstProgressItemName
+    ? (totalProgressItemQty > 1 ? `${firstProgressItemName} 等${totalProgressItemQty}件` : firstProgressItemName)
+    : null;
+  const progressProductImage = firstProgressItem?.thumb || null;
+
   emitAutoPickOrderEvent({
     type: "progress",
     userId,
     orderId: updatedOrder.id,
     orderNo: updatedOrder.orderNo,
     platform: updatedOrder.platform,
+    status: updatedOrder.status,
+    previousStatus: order.status,
+    isNew: false,
+    shopName: readResolvedAutoPickShop(updatedOrder.rawPayload)?.name || readShopNameFromRawPayload(updatedOrder.rawPayload) || null,
+    actualPaid: updatedOrder.actualPaid,
+    dailySequence: updatedOrder.dailyPlatformSequence,
+    productSummary: progressProductSummary,
+    productImage: progressProductImage,
+    userAddress: updatedOrder.userAddress || null,
     at: new Date().toISOString(),
   });
 
