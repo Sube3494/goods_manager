@@ -3256,20 +3256,21 @@ export default function OrdersPage() {
                     <Plus size={14} className="shrink-0 text-muted-foreground" />
                     <span className="hidden sm:inline">录入线下</span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsNotificationModalOpen(true)}
+                    className={orderToolbarButtonClassName}
+                    title="订单提醒"
+                    aria-label="订单提醒"
+                  >
+                    <Bell size={14} className={isNotificationEnabled ? "shrink-0 text-emerald-500" : "shrink-0 text-muted-foreground"} />
+                    <span className="hidden sm:inline">订单提醒</span>
+                    {isNotificationEnabled ? (
+                      <span className="absolute right-1 top-1 size-1.5 rounded-full bg-emerald-500" />
+                    ) : null}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsNotificationModalOpen(true)}
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-black/10 bg-white px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-black/5 dark:border-white/12 dark:bg-[#111622] dark:hover:bg-white/10"
-                  title="订单提醒"
-                  aria-label="订单提醒"
-                >
-                  <Bell size={14} className={isNotificationEnabled ? "shrink-0 text-emerald-500" : "shrink-0 text-muted-foreground"} />
-                  <span>订单提醒</span>
-                  {isNotificationEnabled ? (
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  ) : null}
-                </button>
                 <button
                   type="button"
                   onClick={syncOrders}

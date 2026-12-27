@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { motion } from "framer-motion";
 import {
   Bell,
   BellRing,
@@ -294,7 +293,7 @@ export function OrderNotificationModal({ isOpen, onClose, availableShops = [] }:
             </div>
           </div>
 
-          {/* 平移弹簧圆胶囊 Tabs */}
+          {/* 分段圆胶囊 Tabs */}
           <div className="grid grid-cols-3 gap-1 rounded-full border border-black/[0.08] bg-black/[0.03] p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
             {tabs.map((tab) => {
               const Icon = tab.icon;
@@ -305,17 +304,12 @@ export function OrderNotificationModal({ isOpen, onClose, availableShops = [] }:
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    "relative z-0 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-xs font-bold whitespace-nowrap transition-colors",
-                    active ? "text-background dark:text-black" : "text-muted-foreground hover:text-foreground"
+                    "inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-xs font-bold whitespace-nowrap transition-colors",
+                    active
+                      ? "bg-foreground text-background shadow-xs dark:bg-white dark:text-black"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  {active ? (
-                    <motion.span
-                      layoutId="order-notification-active-tab"
-                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                      className="absolute inset-0 -z-10 rounded-full bg-foreground shadow-xs dark:bg-white"
-                    />
-                  ) : null}
                   <Icon size={13} className="shrink-0" />
                   <span>{tab.label}</span>
                   {tab.count !== undefined ? (
