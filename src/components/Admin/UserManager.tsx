@@ -1726,7 +1726,7 @@ export function UserManager() {
           {canViewLeaderboard ? (
             <nav
               aria-label="成员管理栏目"
-              className="relative inline-flex w-full rounded-full border border-black/8 bg-black/[0.03] p-1 dark:border-white/10 dark:bg-white/[0.04] sm:w-auto"
+              className="relative inline-flex h-9.5 w-full items-center rounded-full border border-black/8 bg-black/[0.03] p-1 dark:border-white/10 dark:bg-white/[0.04] sm:w-auto"
             >
               <span
                 aria-hidden="true"
@@ -1747,7 +1747,7 @@ export function UserManager() {
                   aria-pressed={activeSection === id}
                   onClick={() => setActiveSection(id)}
                   className={cn(
-                    "relative z-10 flex flex-1 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-bold transition-colors sm:min-w-[116px]",
+                    "relative z-10 flex h-full flex-1 cursor-pointer select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-bold transition-colors sm:min-w-[116px]",
                     activeSection === id
                       ? "text-background dark:text-black"
                       : "text-muted-foreground hover:text-foreground"
@@ -1789,7 +1789,7 @@ export function UserManager() {
                 includeToday
                 hasAllPreset
                 className="h-9.5 min-w-0 flex-1 sm:flex-none"
-                triggerClassName="h-9.5 w-full [&>div>span]:truncate rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-[#111622]"
+                triggerClassName="h-full w-full [&>div>span]:truncate rounded-full border border-black/8 bg-white px-3.5 text-xs font-bold shadow-none dark:border-white/10 dark:bg-[#111622]"
               />
               ) : (
                 <span className="text-xs font-bold text-muted-foreground">今日排行</span>
