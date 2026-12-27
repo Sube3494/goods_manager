@@ -512,8 +512,8 @@ export async function showDesktopNotification(
         actions,
       };
 
-      await reg.showNotification(title, baseOptions as NotificationOptions);
-      if (tag && typeof reg.getNotifications === "function") {
+      const scheduleSwClose = () => {
+        if (!tag || typeof reg.getNotifications !== "function") return;
         window.setTimeout(() => {
           void reg
             .getNotifications({ tag })
@@ -522,7 +522,20 @@ export async function showDesktopNotification(
             })
             .catch(() => {});
         }, 5000);
+      };
+
+      if (options?.image) {
+        try {
+          await reg.showNotification(title, { ...baseOptions, image: options.image } as NotificationOptions);
+          scheduleSwClose();
+          return true;
+        } catch (imgError) {
+          console.warn("[OrderNotification] 带商品图弹窗失败，去掉图片重试:", imgError);
+        }
       }
+
+      await reg.showNotification(title, baseOptions as NotificationOptions);
+      scheduleSwClose();
       return true;
     }
   } catch (swError) {
