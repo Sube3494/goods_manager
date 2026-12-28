@@ -2166,7 +2166,7 @@ export default function OrdersPage() {
   });
   const [maiyatianShops, setMaiyatianShops] = useState<AutoPickMaiyatianShop[]>([]);
   const [localShops, setLocalShops] = useState<LocalShopOption[]>([]);
-  const [isIntegrationOpen, setIsIntegrationOpen] = useState(false);
+  const [isIntegrationOpen, setIsIntegrationOpen] = useState(() => searchParams?.get("integration") === "open");
   const [hasUnresolvedShops, setHasUnresolvedShops] = useState(false);
   const [isBrushSyncPickerOpen, setIsBrushSyncPickerOpen] = useState(false);
   const [isTestingPlugin, setIsTestingPlugin] = useState(false);

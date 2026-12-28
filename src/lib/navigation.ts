@@ -1,4 +1,4 @@
-import { LayoutDashboard, Package, Settings, PlusCircle, Layers, Truck, ShoppingCart, Camera, Users, CreditCard, ArrowUpRight, ShieldAlert, LucideIcon, Store, PanelsTopLeft, Navigation2, Clock, WalletCards, KeyRound, ChartNoAxesCombined } from "lucide-react";
+import { LayoutDashboard, Package, Settings, PlusCircle, Layers, Truck, ShoppingCart, Camera, Users, CreditCard, ArrowUpRight, ShieldAlert, LucideIcon, Store, PanelsTopLeft, Navigation2, Clock, WalletCards, KeyRound, ChartNoAxesCombined, MessagesSquare } from "lucide-react";
 import { AdminCapability, Permission, hasAdminAccess } from "./permissions";
 
 export type NavSectionKey =
@@ -45,6 +45,7 @@ export const navItems: NavItem[] = [
 
   // 订单履约
   { name: "订单管理", href: "/orders", icon: ShoppingCart, adminOnly: true, permission: "order:manage", description: "接收自动推单并处理配送动作", section: "orders" },
+  { name: "客服中心", href: "/customer-service", icon: MessagesSquare, permission: "customer-service:read", description: "麦芽田顾客会话与实时回复", section: "orders" },
   {
     name: "刷单中心",
     href: "/brush",

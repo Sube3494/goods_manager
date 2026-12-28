@@ -7,6 +7,7 @@ export type Permission =
   | "category:manage" | "category:create" | "category:update" | "category:delete"
   | "supplier:manage" | "supplier:create" | "supplier:update" | "supplier:delete"
   | "order:manage" | "order:sync" | "order:delivery" | "order:match" | "order:cost" | "order:promotion"
+  | "customer-service:read" | "customer-service:send" | "customer-service:manage" | "customer-service:reports"
   | "purchase:manage" | "purchase:create" | "purchase:update" | "purchase:delete" | "purchase:inbound" | "purchase:export"
   | "setup_purchase:location" | "setup_purchase:manage" | "setup_purchase:create" | "setup_purchase:update" | "setup_purchase:delete" | "setup_purchase:inbound"
   | "inbound:manage" | "inbound:create" | "inbound:delete" | "inbound:export"
@@ -101,6 +102,16 @@ export const PERMISSION_TREE = [
       { key: "order:match", label: "商品匹配" },
       { key: "order:cost", label: "成本补录" },
       { key: "order:promotion", label: "推广费维护" },
+    ]
+  },
+  {
+    key: "customer-service",
+    label: "客服中心",
+    children: [
+      { key: "customer-service:read", label: "查看客服会话" },
+      { key: "customer-service:send", label: "发送客服回复" },
+      { key: "customer-service:manage", label: "管理客服设置" },
+      { key: "customer-service:reports", label: "查看客服报表" },
     ]
   },
   {
@@ -327,6 +338,13 @@ export const PAGE_PERMISSION_TREE: PagePermissionGroup[] = [
           { key: "order:cost", label: "订单成本补录" },
           { key: "order:promotion", label: "推广费维护" },
         ],
+      },
+      {
+        key: "customer-service",
+        label: "客服中心",
+        description: "查看麦芽田会话并实时回复顾客",
+        accessKey: "customer-service:read",
+        actions: [{ key: "customer-service:send", label: "发送客服回复" }, { key: "customer-service:manage", label: "管理客服设置" }, { key: "customer-service:reports", label: "查看客服报表" }],
       },
       {
         key: "brush_center",
@@ -778,6 +796,7 @@ const DEFAULT_ROUTE_RULES: RouteAccessRule[] = [
   { href: "/categories", permission: "category:manage" },
   { href: "/suppliers", permission: "supplier:manage" },
   { href: "/orders", permission: "order:manage" },
+  { href: "/customer-service", permission: "customer-service:read" },
   { href: "/purchases", permission: "purchase:manage" },
   { href: "/setup-purchases", permission: "setup_purchase:manage" },
   { href: "/distance-calc", permission: "logistics:manage" },
