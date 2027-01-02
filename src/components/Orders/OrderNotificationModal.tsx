@@ -24,6 +24,7 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { Switch } from "@/components/ui/Switch";
+import { OrderBotSettings } from "./OrderBotSettings";
 import { useToast } from "@/components/ui/Toast";
 import { useUser } from "@/hooks/useUser";
 import { cn } from "@/lib/utils";
@@ -48,7 +49,7 @@ type Props = {
   availableShops?: string[];
 };
 
-type TabKey = "mode" | "events" | "scope";
+type TabKey = "mode" | "events" | "scope" | "bot";
 
 const EVENT_ICON_MAP: Record<OrderNotificationEventKey, { Icon: typeof Bell; tone: string }> = {
   new_order: { Icon: ShoppingBag, tone: "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
@@ -207,6 +208,7 @@ export function OrderNotificationModal({ isOpen, onClose, availableShops = [] }:
     { id: "mode", label: "提醒方式", icon: SlidersHorizontal },
     { id: "events", label: "事件与音效", icon: Volume2, count: enabledEventCount },
     { id: "scope", label: "筛选范围", icon: Filter, count: scopeBadge > 0 ? scopeBadge : undefined },
+    { id: "bot", label: "机器人", icon: BellRing },
   ];
 
   return createPortal(
@@ -235,14 +237,14 @@ export function OrderNotificationModal({ isOpen, onClose, availableShops = [] }:
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="truncate text-base font-black tracking-tight sm:text-lg">订单提醒</h2>
-                {settings.enabled ? (
+                {settings.enabled && activeTab !== "bot" ? (
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                     已开启
                   </span>
                 ) : null}
               </div>
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">改动即时生效 · 关闭网页后停止接收浏览器提醒</p>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{activeTab === "bot" ? "机器人独立运行 · 关闭网页后仍可接收" : "改动即时生效 · 关闭网页后停止接收浏览器提醒"}</p>
             </div>
           </div>
           <button
@@ -257,7 +259,7 @@ export function OrderNotificationModal({ isOpen, onClose, availableShops = [] }:
 
         {/* 固定控制条：总开关 + 权限 + 测试 */}
         <div className="shrink-0 space-y-3 border-b border-black/[0.06] bg-black/[0.015] px-5 py-3.5 dark:border-white/[0.07] dark:bg-white/[0.02] sm:px-6">
-          <div className="flex items-center justify-between gap-4">
+          <div className={cn("flex items-center justify-between gap-4", activeTab === "bot" && "hidden")}>
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <span className="text-sm font-bold text-foreground">系统级提醒总开关</span>
               {permission === "granted" ? (
@@ -294,7 +296,7 @@ export function OrderNotificationModal({ isOpen, onClose, availableShops = [] }:
           </div>
 
           {/* 分段圆胶囊 Tabs */}
-          <div className="grid grid-cols-3 gap-1 rounded-full border border-black/[0.08] bg-black/[0.03] p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
+          <div className="grid grid-cols-4 gap-1 rounded-full border border-black/[0.08] bg-black/[0.03] p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -330,6 +332,7 @@ export function OrderNotificationModal({ isOpen, onClose, availableShops = [] }:
 
         {/* Tab 内容区（紧凑几乎零滚动） */}
         <div className="custom-scrollbar flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+          {activeTab === "bot" ? <OrderBotSettings /> : null}
           {activeTab === "mode" ? (
             <div className="divide-y divide-black/[0.06] overflow-hidden rounded-2xl border border-black/[0.08] bg-white dark:divide-white/[0.06] dark:border-white/[0.08] dark:bg-white/[0.02]">
               <div className="flex items-center justify-between gap-4 px-4 py-3.5">

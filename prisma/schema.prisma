@@ -273,6 +273,7 @@ model User {
   shops              Shop[]
   autoPickApiKeys    AutoPickApiKey[]
   autoPickOrders     AutoPickOrder[]
+  orderBotConnection OrderBotConnection?
   autoPickAutoCompleteJobs AutoPickAutoCompleteJob[]
   deviceSessions     UserDeviceSession[]
   roleProfile        RoleProfile?        @relation(fields: [roleProfileId], references: [id])
@@ -786,6 +787,50 @@ model AutoPickOrder {
   @@index([autoCompleteAt])
   @@index([userId, customerIdentityVersion])
   @@index([userId, customerIdentityKey, orderTime])
+}
+
+// Delivery snapshots are written by the SQL trigger in the matching manual migration.
+model OrderBotConnection {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  tokenHash  String   @unique
+  enabled    Boolean  @default(true)
+  lastSeenAt DateTime?
+  createdAt  DateTime @default(dbgenerated("timezone('UTC'::text, CURRENT_TIMESTAMP)"))
+  targets    OrderBotTarget[]
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OrderBotTarget {
+  id           String   @id @default(cuid())
+  connectionId String
+  sessionId    String
+  shops        String[] @default([])
+  platforms    String[] @default([])
+  events       String[] @default(["new_order", "order_cancelled"])
+  onlyReal     Boolean  @default(true)
+  createdAt    DateTime @default(dbgenerated("timezone('UTC'::text, CURRENT_TIMESTAMP)"))
+  connection   OrderBotConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  deliveries   OrderBotDelivery[]
+
+  @@unique([connectionId, sessionId])
+}
+
+model OrderBotDelivery {
+  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  targetId     String
+  kind         String
+  payload      Json
+  createdAt    DateTime @default(dbgenerated("timezone('UTC'::text, CURRENT_TIMESTAMP)"))
+  availableAt  DateTime @default(dbgenerated("timezone('UTC'::text, CURRENT_TIMESTAMP)"))
+  leaseUntil   DateTime?
+  leaseToken   String?
+  attempts     Int      @default(0)
+  sentAt       DateTime?
+  lastError    String?
+  target       OrderBotTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@index([targetId, sentAt, availableAt])
 }
 
 model AutoPickAutoCompleteJob {

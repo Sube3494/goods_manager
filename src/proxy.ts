@@ -20,6 +20,7 @@ export async function proxy(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isPublicApiKeyWebhook =
+    (request.method === "POST" && path === "/api/integrations/order-bot") ||
     ((request.method === "POST" || request.method === "DELETE") && path === "/api/v1/api-key/listened-orders") ||
     (request.method === "POST" && path.startsWith("/api/v1/api-key/listened-orders/"));
 
